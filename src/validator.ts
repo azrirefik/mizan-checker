@@ -1,4 +1,6 @@
 import type {
+    AnswerCheck,
+    AnswerQuote,
     QuranVerse,
     QuranSurah,
     ValidationResult,
@@ -39,7 +41,10 @@ function verseLookupKey(text: string): string {
     s = s.replace(/ئ/g, 'ي');
     s = s.replace(/[\u0640\u06E5\u06E6]/g, '');
     s = s.replace(/\s+/g, ' ').trim();
-    s = s.replace(/^يا ايها/, 'يايها');
+    // The vocative before أيها/أيتها is one word in Uthmani script and two in
+    // modern spelling. Join it everywhere so both spellings produce one key.
+    s = s.replace(/(^| )يا (ايها|ايتها)(?= |$)/g, '$1يا$2');
+    s = s.replace(/(^| )ياايها(?= |$)/g, '$1يايها').replace(/(^| )ياايتها(?= |$)/g, '$1يايتها');
     return s;
 }
 
@@ -100,6 +105,78 @@ function exactKey(text: string): string {
     s = s.replace(/[\u0640\u06E5\u06E6]/g, '');
     s = s.replace(/\s+/g, ' ').trim();
     return s;
+}
+
+const ARABIC_LETTER = /[\u0621-\u064A\u066E-\u06D3\u06D5\u06FA-\u06FC\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFC]/;
+const ARABIC_BLOCK = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+const OTHER_LETTER = /\p{L}/u;
+const DIGITS = '0-9\u0660-\u0669\u06F0-\u06F9';
+const REFERENCE = new RegExp(
+    `(?<![${DIGITS}])([${DIGITS}]{1,3})\\s*[:：]\\s*([${DIGITS}]{1,3})(?:\\s*[-–]\\s*([${DIGITS}]{1,3}))?(?![${DIGITS}])`,
+    'g'
+);
+const toAscii = (s: string) =>
+    s.replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+        .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+
+/** surah:ayah references in the text, with their positions. */
+function findReferences(text: string): Array<{ raw: string; index: number; end: number }> {
+    const out: Array<{ raw: string; index: number; end: number }> = [];
+    for (const m of text.matchAll(REFERENCE)) {
+        const [s, a, b] = [m[1], m[2], m[3]].map((x) => (x ? String(Number(toAscii(x))) : x));
+        out.push({ raw: b ? `${s}:${a}-${b}` : `${s}:${a}`, index: m.index!, end: m.index! + m[0].length });
+    }
+    return out;
+}
+
+/**
+ * Spans of Arabic text that read as separate quotes. A span ends where a
+ * letter from another script or a surah:ayah reference appears. Spans of a
+ * single word are dropped when the answer has longer quotes, since a lone
+ * Arabic word in English prose is a term, not a quotation.
+ */
+function findQuoteSpans(text: string): Array<{ start: number; end: number }> {
+    const breaks = new Array<boolean>(text.length).fill(false);
+    for (const r of findReferences(text)) for (let i = r.index; i < r.end; i++) breaks[i] = true;
+    const spans: Array<{ start: number; end: number }> = [];
+    let start = -1;
+    let end = -1;
+    for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const isBreak = breaks[i] || (!ARABIC_BLOCK.test(ch) && OTHER_LETTER.test(ch));
+        if (isBreak) {
+            if (start !== -1) spans.push({ start, end });
+            start = -1;
+            continue;
+        }
+        if (ARABIC_LETTER.test(ch) || (start !== -1 && ARABIC_BLOCK.test(ch) && /\p{M}/u.test(ch))) {
+            if (start === -1) start = i;
+            end = i + 1;
+        }
+    }
+    if (start !== -1) spans.push({ start, end });
+    // Include combining marks (harakat) right after the last letter.
+    for (const s of spans) while (s.end < text.length && /\p{M}/u.test(text[s.end])) s.end++;
+    const words = (s: { start: number; end: number }) =>
+        cleanQuranInput(text.slice(s.start, s.end)).split(' ').filter(Boolean).length;
+    const multi = spans.filter((s) => words(s) >= 2);
+    return multi.length > 0 ? multi : spans;
+}
+
+/** The lines of a span, each trimmed to its Arabic text. */
+function lineSpans(text: string, span: { start: number; end: number }): Array<{ start: number; end: number }> {
+    const out: Array<{ start: number; end: number }> = [];
+    let lineStart = span.start;
+    for (let i = span.start; i <= span.end; i++) {
+        if (i < span.end && text[i] !== '\n') continue;
+        let a = lineStart;
+        let b = i;
+        while (a < b && !ARABIC_LETTER.test(text[a])) a++;
+        while (b > a && !ARABIC_LETTER.test(text[b - 1]) && !/\p{M}/u.test(text[b - 1])) b--;
+        if (b > a) out.push({ start: a, end: b });
+        lineStart = i + 1;
+    }
+    return out;
 }
 
 // Import bundled data
@@ -185,45 +262,66 @@ export class QuranValidator {
 
         const corpusTexts: string[] = [];
 
+        const addKey = (k: string, verse: QuranVerseWithDisplay) => {
+            const existing = this.normalizedVerseMap.get(k) || [];
+            if (!existing.includes(verse)) existing.push(verse);
+            this.normalizedVerseMap.set(k, existing);
+        };
+
         for (const verse of this.verses) {
             this.verseById.set(verse.id, verse);
-
-            const normalized = verseLookupKey(verse.text);
-            const existing = this.normalizedVerseMap.get(normalized) || [];
-            existing.push(verse);
-            this.normalizedVerseMap.set(normalized, existing);
-
+            addKey(verseLookupKey(verse.text), verse);
+            if (verse.textImlaei) addKey(verseLookupKey(verse.textImlaei), verse);
             corpusTexts.push(normalizeFabrication(verse.text));
         }
+        // Modern spelling corpus, so fabrication analysis does not flag real
+        // words written the way AI and keyboards write them.
+        const imlaeiCorpus = this.verses
+            .filter((v) => v.textImlaei)
+            .map((v) => normalizeFabrication(v.textImlaei!));
 
         // Pre-strip Basmala from verse 1 of each surah (except Al-Fatiha and At-Tawbah).
         // AlQuran.cloud data prepends Basmala to every surah's first verse, so we
         // add a secondary lookup key to the map for the stripped text.
         const basmalaVerse = this.verses.find(v => v.surah === 1 && v.ayah === 1);
+        const imlaeiBody = new Map<QuranVerseWithDisplay, string>();
         if (basmalaVerse) {
             const basmala = basmalaVerse.text;
+            const basmalaImlaei = basmalaVerse.textImlaei;
             for (const verse of this.verses) {
-                if (verse.ayah === 1 && verse.surah !== 1 && verse.text.startsWith(basmala)) {
+                if (verse.ayah !== 1 || verse.surah === 1) continue;
+                if (verse.text.startsWith(basmala)) {
                     const stripped = verse.text.slice(basmala.length).trim();
                     if (stripped) {
                         verse.displayText = stripped;
-                        const sk = verseLookupKey(stripped);
-                        const arr = this.normalizedVerseMap.get(sk) || [];
-                        arr.push(verse);
-                        this.normalizedVerseMap.set(sk, arr);
+                        addKey(verseLookupKey(stripped), verse);
+                    }
+                }
+                if (basmalaImlaei && verse.textImlaei?.startsWith(basmalaImlaei + ' ')) {
+                    const stripped = verse.textImlaei.slice(basmalaImlaei.length).trim();
+                    if (stripped) {
+                        imlaeiBody.set(verse, stripped);
+                        addKey(verseLookupKey(stripped), verse);
                     }
                 }
             }
         }
 
-        // Pre-compute verse-level normalized texts (using displayText if available)
+        // Pre-compute verse-level normalized texts (using displayText if
+        // available). Uthmani keys come first; modern spelling keys follow, so
+        // each verse can be found in either spelling.
         this.verseKeys = this.verses.map(v => [
             v,
             verseLookupKey(v.displayText || v.text),
         ] as [QuranVerseWithDisplay, string]);
+        for (const v of this.verses) {
+            if (!v.textImlaei) continue;
+            const k = verseLookupKey(imlaeiBody.get(v) ?? v.textImlaei);
+            if (k !== verseLookupKey(v.displayText || v.text)) this.verseKeys.push([v, k]);
+        }
 
         // Build concatenated corpus for fabrication detection
-        this.normalizedCorpus = corpusTexts.join(' ');
+        this.normalizedCorpus = corpusTexts.join(' ') + ' ' + imlaeiCorpus.join(' ');
     }
 
     /**
@@ -343,14 +441,15 @@ export class QuranValidator {
         if (!trimmedKey || trimmedKey.length < 2) return { refs: [], total: 0 };
         const noSpace = trimmedKey.replace(/ /g, '');
         const refs: string[] = [];
-        let total = 0;
+        const seen = new Set<QuranVerseWithDisplay>();
         for (const [v, verseKey] of this.verseKeys) {
+            if (seen.has(v)) continue;
             if (wholeWordMatch(verseKey, trimmedKey, noSpace)) {
-                total++;
+                seen.add(v);
                 if (refs.length < limit) refs.push(`${v.surah}:${v.ayah}`);
             }
         }
-        return { refs, total };
+        return { refs, total: seen.size };
     }
 
     /**
@@ -521,6 +620,7 @@ export class QuranValidator {
 
         // Get the expected verse(s)
         let expectedText: string;
+        let expectedImlaei = '';
         let matchedVerse: QuranVerse | undefined;
 
         if (startAyah === endAyah) {
@@ -530,6 +630,7 @@ export class QuranValidator {
                 return this.noMatch(normalizedInput);
             }
             expectedText = matchedVerse.text;
+            expectedImlaei = matchedVerse.textImlaei ?? '';
         } else {
             // Verse range
             const range = this.getVerseRange(surah, startAyah, endAyah);
@@ -537,6 +638,9 @@ export class QuranValidator {
                 return this.noMatch(normalizedInput);
             }
             expectedText = range.text;
+            expectedImlaei = range.verses.every((v) => v.textImlaei)
+                ? range.verses.map((v) => v.textImlaei).join(' ')
+                : '';
             matchedVerse = range.verses[0];
         }
 
@@ -557,7 +661,10 @@ export class QuranValidator {
         // Check for normalized match (use aggressive normalization for ى/ي and hamza variations)
         const inputLookup = normalizeFabrication(trimmedText);
         const expectedLookup = normalizeFabrication(expectedText);
-        if (inputLookup === expectedLookup) {
+        if (
+            inputLookup === expectedLookup ||
+            (expectedImlaei && verseLookupKey(trimmedText) === verseLookupKey(expectedImlaei))
+        ) {
             return {
                 isValid: true,
                 matchType: 'normalized',
@@ -579,6 +686,124 @@ export class QuranValidator {
             expectedNormalized,
             mismatchIndex,
         };
+    }
+
+    /**
+     * Check a whole AI answer: find each Quran quote, validate it, and compare
+     * it with the surah:ayah reference the answer gives for it.
+     *
+     * Quotes are split wherever non-Arabic words (English, Malay, ...) or a
+     * surah:ayah reference sit between Arabic text, so an answer with several
+     * quotes gets one verdict per quote. Ayah numbers and brackets inside a
+     * quoted passage do not split it.
+     *
+     * @example
+     * ```ts
+     * const r = validator.validateAnswer('Allah says: "إن مع العسر يسرا" (94:6)');
+     * r.quotes[0].validation.isValid; // true
+     * r.quotes[0].referenceCheck;     // 'matches'
+     * ```
+     */
+    validateAnswer(text: string): AnswerCheck {
+        // A quote over several lines that is not one real passage is usually
+        // separate verses pasted one per line, so check each line on its own.
+        const spans = findQuoteSpans(text).flatMap((sp) => {
+            const chunk = text.slice(sp.start, sp.end);
+            if (!chunk.includes('\n') || this.validate(chunk).isValid) return [sp];
+            const lines = lineSpans(text, sp);
+            return lines.length > 1 ? lines : [sp];
+        });
+        const refs = findReferences(text);
+
+        // Answers either put the reference after each quote ("...", 2:255) or
+        // before it ("In 2:255, Allah says ..."). Decide from the first one.
+        const cited = new Map<number, { raw: string }>();
+        if (spans.length > 0 && refs.length > 0) {
+            const before = refs[0].index < spans[0].start;
+            for (let i = 0; i < spans.length; i++) {
+                const lo = before ? (i === 0 ? 0 : spans[i - 1].end) : spans[i].end;
+                const hi = before ? spans[i].start : (i + 1 < spans.length ? spans[i + 1].start : text.length);
+                const inGap = refs.filter((r) => r.index >= lo && r.index < hi);
+                const r = before ? inGap[inGap.length - 1] : inGap[0];
+                if (r) cited.set(i, r);
+            }
+        }
+
+        const quotes: AnswerQuote[] = spans.map((span, i) => {
+            const quoteText = text.slice(span.start, span.end);
+            const validation = this.validate(quoteText);
+            const ref = cited.get(i);
+            const quote: AnswerQuote = {
+                text: quoteText,
+                startIndex: span.start,
+                endIndex: span.end,
+                validation,
+                referenceCheck: 'none',
+            };
+            if (!ref) return quote;
+            quote.citedReference = ref.raw;
+            const range = this.citedRange(ref.raw);
+            if (!range) {
+                quote.referenceCheck = 'not_found';
+                return quote;
+            }
+            quote.citedText = range.map((v) => (v as QuranVerseWithDisplay).displayText || v.text).join(' ');
+            quote.citedTranslation = range.map((v) => v.translation).filter(Boolean).join(' ') || undefined;
+            quote.referenceCheck = this.citationFits(quoteText, range) ? 'matches' : 'mismatch';
+            return quote;
+        });
+
+        return {
+            quotes,
+            allValid:
+                quotes.length > 0 &&
+                quotes.every(
+                    (q) => q.validation.isValid && (q.referenceCheck === 'matches' || q.referenceCheck === 'none')
+                ),
+        };
+    }
+
+    /** Verses for a reference like "2:255" or "112:1-4", or null if it does not exist. */
+    private citedRange(ref: string): QuranVerse[] | null {
+        const m = ref.match(/^(\d+):(\d+)(?:-(\d+))?$/);
+        if (!m) return null;
+        const surah = Number(m[1]);
+        const start = Number(m[2]);
+        const end = m[3] ? Number(m[3]) : start;
+        if (end < start) return null;
+        const range = this.getVerseRange(surah, start, end);
+        return range ? range.verses : null;
+    }
+
+    /**
+     * Is the citation right for this quote? Yes when the quote is inside the
+     * cited verse(s), or when it runs on into neighbouring verses but still
+     * includes the cited ones (an answer citing 78:9 for text that spans
+     * 78:9-10). A quote that sits wholly in other verses is a mismatch.
+     */
+    private citationFits(quote: string, range: QuranVerse[]): boolean {
+        if (this.quoteIsIn(quote, range)) return true;
+        const first = range[0];
+        const last = range[range.length - 1];
+        const count = this.getSurah(first.surah)?.versesCount ?? last.ayah;
+        const span = (a: number, b: number) => (a <= b ? this.getVerseRange(first.surah, a, b)?.verses ?? null : null);
+        const around = span(Math.max(1, first.ayah - 5), Math.min(count, last.ayah + 5));
+        if (!around || !this.quoteIsIn(quote, around)) return false;
+        const before = span(Math.max(1, first.ayah - 5), first.ayah - 1);
+        const after = span(last.ayah + 1, Math.min(count, last.ayah + 5));
+        return !(before && this.quoteIsIn(quote, before)) && !(after && this.quoteIsIn(quote, after));
+    }
+
+    /** Does the quote appear, as whole words, in these verses (either spelling)? */
+    private quoteIsIn(quote: string, range: QuranVerse[]): boolean {
+        const k = verseLookupKey(cleanQuranInput(quote));
+        if (!k) return false;
+        const noSpace = k.replace(/ /g, '');
+        const spellings = [
+            range.map((v) => verseLookupKey(v.text)).join(' '),
+            range.every((v) => v.textImlaei) ? range.map((v) => verseLookupKey(v.textImlaei!)).join(' ') : '',
+        ];
+        return spellings.some((s) => s && wholeWordMatch(s, k, noSpace));
     }
 
     /**

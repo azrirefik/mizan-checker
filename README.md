@@ -6,10 +6,10 @@ Turns out the fix is a normalization pipeline and a lookup table. Strip diacriti
 
 ## Try it
 
-- **Web app** - [azri.work/mizan-checker](https://azri.work/mizan-checker/) - paste Arabic text, get instant validation. Installable PWA that works offline after the first visit.
+- **Web app** - [azri.work/mizan-checker](https://azri.work/mizan-checker/) - paste Arabic text or a whole AI answer, get a verdict for each quote and its surah:ayah. Installable PWA that works offline after the first visit.
 - **Chrome extension** - auto-detects and validates Quran quotes on any webpage. Not on the Chrome Web Store yet: load `extension/` unpacked from `chrome://extensions` (Developer mode).
 - **npm package** - [`npm install mizan-checker`](https://www.npmjs.com/package/mizan-checker)
-- **REST API** - FastAPI service (`api/`) with `GET /health`, `POST /validate` and `POST /validate/batch`. Self-host it with the included Dockerfile (a `railway.json` is there for Railway).
+- **REST API** - FastAPI service (`api/`) with `GET /health`, `POST /validate`, `POST /validate/answer` (a whole AI answer, one verdict per quote) and `POST /validate/batch`. Self-host it with the included Dockerfile (a `railway.json` is there for Railway).
 
 ## How it actually works
 
@@ -29,6 +29,8 @@ Match: 1:1 (Al-Fatiha)
 "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ"
 ```
 
+Every verse is indexed twice: in Uthmani script, and in standard modern (imla'i) spelling from Tanzil's simple-clean text. AI models and keyboards write the modern form (الكتاب, الصلاة, يا قوم where the mushaf has ٱلْكِتَٰبُ, ٱلصَّلَوٰةَ, يَٰقَوْمِ), so both have to be real lookups. Both are the actual Quran text, so a match in either can never let invented wording through.
+
 The normalization handles: alef variants (ا/أ/إ/آ/ٱ), yeh/alef maqsura (ي/ى), ta marbuta/heh (ة/ه), hamza carriers, tatweel, and small letters. Basmala is pre-stripped from verse 1 of each surah (except Al-Fatiha where verse 1 IS the Basmala, and At-Tawbah which has no Basmala) so lookups work regardless of whether the input includes it.
 
 If a verse doesn't match at all, fabrication analysis kicks in: greedy longest-contiguous-match against the full Quran corpus to show exactly which words are real and which are invented.
@@ -42,6 +44,21 @@ const validator = new QuranValidator();
 const result = validator.validate("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ");
 // { isValid: true, reference: "1:1", matchType: "exact" }
 ```
+
+### A whole AI answer
+
+People paste what an AI told them: modern spelling, several quotes, English in between, and a surah:ayah that may be wrong. `validateAnswer` finds each quote, validates it, and checks it against the reference given for it.
+
+```ts
+const r = validator.validateAnswer(
+  'The Quran says: "إن مع العسر يسرا" (94:8). It also says: "لا يكلف الله نفسا إلا وسعها" (2:286).'
+);
+r.quotes.map((q) => [q.validation.reference, q.citedReference, q.referenceCheck]);
+// [["94:6", "94:8", "mismatch"], ["2:286", "2:286", "matches"]]
+r.allValid; // false
+```
+
+`referenceCheck` is `matches`, `mismatch` (the cited verse exists but does not contain the quote; `citedText` has what it really says), `not_found` (no such verse) or `none` (no reference given).
 
 ### With LLM output
 
@@ -64,7 +81,8 @@ if (!result.allValid) {
 
 ## Limitations
 
-- Quran data is from [AlQuran.cloud](https://alquran.cloud/api) (Uthmani script). Different Quran texts (Indopak, Simple) may normalize differently.
+- Quran data is from [AlQuran.cloud](https://alquran.cloud/api): Uthmani script, plus Tanzil simple-clean for modern spelling. Text that mixes the two spellings inside one verse, or other scripts such as Indopak, may not match.
+- Separate verses pasted one per line are checked line by line, so each gets its own verdict. Mizan does not claim they form one passage.
 - The LLM benchmark framework (`benchmark/`) is built, but no models have been run yet, so there are no published results.
 - The Chrome extension isn't on the Chrome Web Store yet, and it uses an older copy of the validator (no muqatta'at detection).
 

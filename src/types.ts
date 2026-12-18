@@ -12,6 +12,11 @@ export interface QuranVerse {
     text: string;
     /** Simplified Arabic text without diacritics */
     textSimple: string;
+    /**
+     * The same verse in standard modern (imla'i) spelling, as AI models and
+     * keyboards write it (Tanzil simple-clean text). Used for matching only.
+     */
+    textImlaei?: string;
     /** Page number in standard Uthmani mushaf */
     page: number;
     /** Juz (part) number (1-30) */
@@ -159,4 +164,41 @@ export interface WordAnalysis {
     word: string;
     /** True if this word doesn't exist anywhere in the Quran */
     isFabricated: boolean;
+}
+
+/**
+ * One quote found in an AI answer, with its verdict
+ */
+export interface AnswerQuote {
+    /** The quote as it appears in the answer */
+    text: string;
+    /** Start position in the answer */
+    startIndex: number;
+    /** End position in the answer */
+    endIndex: number;
+    /** Whether the quote is real Quran text, and where it is */
+    validation: ValidationResult;
+    /** The surah:ayah the answer gives for this quote, like "2:255" or "112:1-4" */
+    citedReference?: string;
+    /**
+     * - matches: the quote is in the cited verse(s)
+     * - mismatch: the cited verse exists but does not contain this quote
+     * - not_found: the cited verse does not exist
+     * - none: no reference given
+     */
+    referenceCheck: 'matches' | 'mismatch' | 'not_found' | 'none';
+    /** Uthmani text of the cited verse(s), when the reference exists */
+    citedText?: string;
+    /** Translation of the cited verse(s), when available */
+    citedTranslation?: string;
+}
+
+/**
+ * Result of checking a whole AI answer
+ */
+export interface AnswerCheck {
+    /** Each quote found, in order */
+    quotes: AnswerQuote[];
+    /** True when there is at least one quote and every quote is real and correctly cited */
+    allValid: boolean;
 }

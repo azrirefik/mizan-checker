@@ -268,4 +268,41 @@ describe('QuranValidator', () => {
             expect(['multi_verse', 'partial', 'normalized', 'exact']).toContain(result.matchType);
         });
     });
+
+    describe("muqatta'at (disjointed letters)", () => {
+        const cases: Array<[string, number[]]> = [
+            ['ص', [38]],
+            ['ق', [50]],
+            ['ن', [68]],
+            ['طه', [20]],
+            ['طس', [27]],
+            ['يس', [36]],
+            ['حم', [40, 41, 42, 43, 44, 45, 46]],
+            ['الم', [2, 3, 29, 30, 31, 32]],
+            ['الر', [10, 11, 12, 14, 15]],
+            ['طسم', [26, 28]],
+            ['المص', [7]],
+            ['المر', [13]],
+            ['كهيعص', [19]],
+            ['حم عسق', [42]],
+        ];
+
+        it.each(cases)('validates %s without throwing', (input, surahs) => {
+            const result = validator.validate(input);
+            expect(result.isValid).toBe(true);
+            expect(['muqattaat', 'exact', 'normalized']).toContain(result.matchType);
+            if (result.matchType === 'muqattaat') {
+                expect(result.muqattaatSurahs).toEqual(surahs);
+                expect(result.reference).toBe(`${surahs[0]}:1`);
+                expect(result.matchedVerse).toBeDefined();
+                expect(result.matchedVerse!.surah).toBe(surahs[0]);
+                expect(result.matchedVerse!.ayah).toBe(1);
+            }
+        });
+
+        it('returns the muqattaat match type for bare الم', () => {
+            const result = validator.validate('الم');
+            expect(result.matchType).toBe('muqattaat');
+        });
+    });
 });

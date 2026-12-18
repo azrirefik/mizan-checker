@@ -217,7 +217,7 @@ export class QuranValidator {
         // Step 1b: ponytail: muqatta'at detection, finite known set of 14 combinations
         const muqSurahs = MUQATTAAT[lookupKey];
         if (muqSurahs) {
-            const firstV = this.versesData.find(v => v.surah === muqSurahs[0] && v.ayah === 1);
+            const firstV = this.verses.find((v) => v.surah === muqSurahs[0] && v.ayah === 1);
             return {
                 isValid: true,
                 matchType: 'muqattaat',

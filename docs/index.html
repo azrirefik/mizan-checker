@@ -428,9 +428,18 @@ const MUQATTAAT = {
   "\u062D\u0645 \u0639\u0633\u0642": [42],
 };
 
-async function loadData() {
+// Every caller waits for the same load. Before this, a Validate tap while the
+// 3.5 MB verse file was still downloading returned at once and crashed on a
+// null verseMap, leaving the button stuck on "Checking...".
+let loadPromise = null;
+function loadData() {
+  if (verseMap) return Promise.resolve();
+  if (!loadPromise) loadPromise = loadDataOnce().finally(() => { if (!verseMap) loadPromise = null; });
+  return loadPromise;
+}
+
+async function loadDataOnce() {
   if (verseMap) return;
-  if (loading) return;
   loading = true;
   $('#meta-line').textContent = 'Loading...';
   try {
@@ -501,6 +510,12 @@ function validate() {
   btn.innerHTML = 'Checking...';
   $('#meta-line').textContent = 'Validating...';
   loadData().then(() => {
+    if (!verseMap) {
+      btn.disabled = false;
+      btn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg> Validate';
+      $('#meta-line').textContent = 'Could not load the Quran data. Check your connection and try again.';
+      return;
+    }
     const lines = input.split(/\n/).map(l => l.trim()).filter(Boolean);
     if (lines.length === 0) { btn.disabled = false; btn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg> Validate'; return; }
     if (lines.length === 1) renderSingle(lines[0]);

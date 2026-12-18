@@ -334,6 +334,82 @@ function exactKey(text) {
   return s;
 }
 
+// Same rules as cleanQuranInput in src/normalizer.ts: drop ayah numbers in any
+// script, ayah brackets, the end-of-ayah sign, punctuation, quotes and
+// non-Arabic text, and map Persian ی/ک to Arabic. None of these occur in the
+// Quran text, so removing them cannot make a fake passage match.
+const INVISIBLE = /[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff\u061c]/g;
+const NON_QURAN_CHARS = /[^\u0621-\u063A\u0640-\u065F\u066E\u066F\u0670-\u06D3\u06D5-\u06DC\u06DF-\u06E8\u06EA-\u06EF\u06FA-\u06FC\u0750-\u077F\u08A0-\u08FF\s]/g;
+function cleanQuranInput(text) {
+  return text.normalize('NFKC').replace(INVISIBLE, '')
+    .replace(/\u06CC/g, '\u064A').replace(/\u06A9/g, '\u0643')
+    .replace(NON_QURAN_CHARS, ' ').replace(/\s+/g, ' ').trim();
+}
+
+// Whole-word match only, so a fragment cut from inside a word never counts.
+function wholeWordMatch(verseKey, key, keyNoSpace) {
+  if ((' ' + verseKey + ' ').includes(' ' + key + ' ')) return true;
+  const words = verseKey.split(' ');
+  const starts = new Set(), ends = new Set();
+  let off = 0;
+  for (const w of words) { starts.add(off); off += w.length; ends.add(off); }
+  const vns = words.join('');
+  let i = vns.indexOf(keyNoSpace);
+  while (i !== -1) {
+    if (starts.has(i) && ends.has(i + keyNoSpace.length)) return true;
+    i = vns.indexOf(keyNoSpace, i + 1);
+  }
+  return false;
+}
+
+let surahCounts = null, sameTextIndex = null, keyByRef = null;
+
+// Does cur come straight after prev in the mushaf? (Basmala 1:1 may sit
+// between the end of one surah and the start of the next.)
+function follows(prev, cur) {
+  if (cur.surah === prev.surah && cur.ayah === prev.ayah + 1) return true;
+  const atEnd = prev.ayah === surahCounts.get(prev.surah);
+  if (atEnd && cur.surah === prev.surah + 1 && cur.ayah === 1) return true;
+  if (atEnd && cur.surah === 1 && cur.ayah === 1) return true;
+  return false;
+}
+
+function withoutLeadingBasmalas(segs) {
+  return segs.filter((seg, i) => {
+    const next = segs[i + 1];
+    return !(seg.surah === 1 && seg.ayah === 1 && next && next.ayah === 1 && next.surah !== 1);
+  });
+}
+
+// Segments in mushaf order, or null when the verses were stitched from
+// different places. Verses with identical text (55:13 and its repeats,
+// surahs opening with the same letters) may be swapped to find the order.
+function orderSegments(segs) {
+  const seq = withoutLeadingBasmalas(segs);
+  if (!seq.length) return null;
+  const options = seq.map(seg => {
+    const list = sameTextIndex.get(keyByRef.get(`${seg.surah}:${seg.ayah}`)) || [];
+    const self = list.find(v => v.surah === seg.surah && v.ayah === seg.ayah);
+    return self ? [self, ...list.filter(v => v !== self)] : list;
+  });
+  for (const start of options[0]) {
+    const chain = [start];
+    for (let i = 1; i < seq.length; i++) {
+      const n = options[i].find(v => follows(chain[chain.length - 1], v));
+      if (!n) break;
+      chain.push(n);
+    }
+    if (chain.length !== seq.length) continue;
+    const swap = new Map(seq.map((seg, i) => [seg, chain[i]]));
+    return segs.map(seg => {
+      const v = swap.get(seg);
+      if (!v || (v.surah === seg.surah && v.ayah === seg.ayah)) return seg;
+      return { reference: `${v.surah}:${v.ayah}`, surah: v.surah, ayah: v.ayah, matched_text: v.displayText || v.text };
+    });
+  }
+  return null;
+}
+
 // ponytail: hardcoded muqatta'at, 14 known combinations across 29 surahs
 const MUQATTAAT = {
   "\u0635": [38],
@@ -391,6 +467,16 @@ async function loadData() {
     }
     corpus = parts.join(' ');
     verseKeys = versesData.map(v => [v, normKey(v.displayText || v.text)]);
+    surahCounts = new Map();
+    for (const v of versesData) surahCounts.set(v.surah, Math.max(surahCounts.get(v.surah) || 0, v.ayah));
+    sameTextIndex = new Map(); keyByRef = new Map();
+    for (const [v, vk] of verseKeys) {
+      const k = vk.replace(/ /g, '');
+      keyByRef.set(`${v.surah}:${v.ayah}`, k);
+      const arr = sameTextIndex.get(k) || [];
+      arr.push(v);
+      sameTextIndex.set(k, arr);
+    }
     $('#meta-line').textContent = `Loaded ${versesData.length} verses`;
     loading = false;
   } catch (e) {
@@ -437,8 +523,7 @@ function findPartialMatches(trimmedKey, limit = 3) {
   const verses = [];
   let total = 0;
   for (const [v, verseKey] of verseKeys) {
-    const verseNoSpace = verseKey.replace(/ /g, '');
-    if (verseKey.includes(trimmedKey) || verseNoSpace.includes(noSpace)) {
+    if (wholeWordMatch(verseKey, trimmedKey, noSpace)) {
       total++;
       if (refs.length < limit) {
         refs.push(`${v.surah}:${v.ayah}`);
@@ -489,7 +574,7 @@ function findMultiVerseMatch(trimmedKey) {
 }
 
 function renderSingle(text) {
-  const trimmed = text.trim();
+  const trimmed = cleanQuranInput(text);
   if (!/[\u0600-\u06FF]/.test(trimmed)) {
     document.getElementById('results').innerHTML = `<div class="empty"><h2>No Arabic text</h2><p>The input doesn't contain Arabic characters.</p></div>`;
     return;
@@ -525,6 +610,9 @@ function renderSingle(text) {
     const totalInputWords = key.split(/\s+/).filter(Boolean).length;
     const matchedInputWords = totalInputWords - mv.unmatched.length;
     if (matchedInputWords >= Math.max(3, totalInputWords * 0.5)) {
+      const ordered = orderSegments(mv.segments);
+      mv.consecutive = ordered !== null;
+      if (ordered) mv.segments = ordered;
       document.getElementById('results').innerHTML = renderMultiVerseResult(trimmed, mv);
       return;
     }
@@ -763,9 +851,12 @@ function renderPartialResult(text, partial) {
 
 function renderMultiVerseResult(text, mv) {
   const allMatched = mv.unmatched.length === 0;
-  const status = allMatched ? 'ok' : 'warn';
-  const title = allMatched ? 'Multi-verse match' : 'Partial multi-verse match';
-  const summary = allMatched
+  const stitched = allMatched && mv.consecutive === false;
+  const status = allMatched && !stitched ? 'ok' : (stitched ? 'danger' : 'warn');
+  const title = stitched ? 'Stitched from different verses' : (allMatched ? 'Multi-verse match' : 'Partial multi-verse match');
+  const summary = stitched
+    ? `Each piece below is a real verse, but they do not appear together in this order in the Quran, so this is not one passage.`
+    : allMatched
     ? `The text you entered covers ${mv.segments.length} consecutive verse${mv.segments.length === 1 ? '' : 's'} from the Quran.`
     : `The text matches ${mv.segments.length} verse${mv.segments.length === 1 ? '' : 's'} with ${mv.unmatched.length} word${mv.unmatched.length === 1 ? '' : 's'} not found in the Quran.`;
   let html = `<div class="result">`;
@@ -829,9 +920,10 @@ function renderShare() {
 
 function renderMulti(lines) {
   let html = `<div class="result">`;
-  for (const line of lines) {
+  for (const rawLine of lines) {
+    const line = cleanQuranInput(rawLine);
     if (!/[\u0600-\u06FF]/.test(line)) continue;
-    const key = normKey(line.trim());
+    const key = normKey(line);
     const matches = verseMap.get(key);
     const status = matches ? (line.trim() === matches[0].text ? 'ok' : 'warn') : 'danger';
     const title = matches ? `${matches[0].surah}:${matches[0].ayah}` : 'Not found';

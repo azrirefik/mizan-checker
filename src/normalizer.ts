@@ -6,6 +6,38 @@ export type { NormalizeOptions };
 // Bidi / zero-width control characters often present in pasted text
 const BIDI_CONTROLS = /[\u200c\u200d\u200e\u200f\u061c]/g;
 
+// Zero-width and direction marks: deleted outright so they never split a word.
+const INVISIBLE = /[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff\u061c]/g;
+
+// Everything that can appear in Quran text: Arabic letters, harakat, dagger
+// alef, alef wasla, extended letters and Quranic annotation marks. Anything
+// else (digits in any script, ayah brackets, the end-of-ayah sign, rub el
+// hizb, sajdah sign, punctuation, quotes, Latin text) becomes a space.
+const NON_QURAN_CHARS =
+    /[^\u0621-\u063A\u0640-\u065F\u066E\u066F\u0670-\u06D3\u06D5-\u06DC\u06DF-\u06E8\u06EA-\u06EF\u06FA-\u06FC\u0750-\u077F\u08A0-\u08FF\s]/g;
+
+/**
+ * Clean pasted input before any lookup: drops ayah numbers (١٢٣, ۱۲۳, 123),
+ * ayah brackets ﴿ ﴾, the ۝ end-of-ayah sign, punctuation, quotes and any
+ * non-Arabic text, and maps Persian ی and ک to Arabic ي and ك.
+ *
+ * The Quran text itself never contains any of these, so removing them cannot
+ * turn a fabricated passage into a match.
+ *
+ * @example
+ * cleanQuranInput('«قُلْ هُوَ ٱللَّهُ أَحَدٌ ﴿١﴾»') // 'قُلْ هُوَ ٱللَّهُ أَحَدٌ'
+ */
+export function cleanQuranInput(text: string): string {
+    return text
+        .normalize('NFKC')
+        .replace(INVISIBLE, '')
+        .replace(/\u06CC/g, '\u064A')
+        .replace(/\u06A9/g, '\u0643')
+        .replace(NON_QURAN_CHARS, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
 /**
  * Normalize Arabic text for comparison
  *

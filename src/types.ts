@@ -96,6 +96,11 @@ export interface ValidationResult {
     multiVerse?: VerseSegment[];
     /** Words that didn't match in a multi-verse passthrough */
     unmatchedWords?: string[];
+    /**
+     * For multi_verse: true when the verses appear in this order in the Quran.
+     * Verses stitched together from different places are never reported valid.
+     */
+    consecutive?: boolean;
     /** Surah numbers for muqatta'at (disjointed letters) match */
     muqattaatSurahs?: number[];
 }

@@ -47,6 +47,7 @@ export {
 
 // Normalization utilities
 export {
+    cleanQuranInput,
     normalizeArabic,
     removeDiacritics,
     containsArabic,

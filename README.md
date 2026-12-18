@@ -9,6 +9,7 @@ Turns out the fix is a normalization pipeline and a lookup table. Strip diacriti
 - **Web app** - [azri.work/mizan-checker](https://azri.work/mizan-checker/) - paste Arabic text or a whole AI answer, get a verdict for each quote and its surah:ayah. Installable PWA that works offline after the first visit.
 - **Chrome extension** - auto-detects and validates Quran quotes on any webpage. Not on the Chrome Web Store yet: load `extension/` unpacked from `chrome://extensions` (Developer mode).
 - **npm package** - [`npm install mizan-checker`](https://www.npmjs.com/package/mizan-checker)
+- **Browser script** - `https://azri.work/mizan-checker/mizan.js` exposes `window.Mizan.QuranValidator`, the same engine with the verse data built in (about 1.1 MB gzipped). Rebuilt from `src/` with `npm run build:browser`; CI fails if it drifts.
 - **REST API** - FastAPI service (`api/`) with `GET /health`, `POST /validate`, `POST /validate/answer` (a whole AI answer, one verdict per quote) and `POST /validate/batch`. Self-host it with the included Dockerfile (a `railway.json` is there for Railway).
 
 ## How it actually works

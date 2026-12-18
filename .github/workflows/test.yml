@@ -23,6 +23,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # docs/mizan.js is the browser build azri.work loads; it must match src/
+      - run: npm run build:browser && git diff --exit-code docs/mizan.js
 
   api:
     runs-on: ubuntu-latest

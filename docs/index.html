@@ -70,8 +70,14 @@ button{font:inherit;color:inherit;cursor:pointer} ::selection{background:var(--a
 .field-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:12px}
 .field-head label{font-size:13px;color:var(--muted);font-family:var(--font-mono);letter-spacing:0.04em}
 .field-head .dir{font-size:12px;color:var(--muted);font-family:var(--font-mono)}
-textarea#input{width:100%;min-height:148px;resize:vertical;font-family:var(--font-arabic);font-size:26px;line-height:1.9;direction:rtl;text-align:right;color:var(--fg);background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:18px 20px;outline:none;transition:border-color .15s,box-shadow .15s}
+textarea#input{width:100%;min-height:148px;resize:vertical;font-family:var(--font-arabic);font-size:26px;line-height:1.9;text-align:start;color:var(--fg);background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:18px 20px;outline:none;transition:border-color .15s,box-shadow .15s}
 textarea#input::placeholder{color:var(--border-2);font-size:22px}
+textarea#input.latin{font-family:var(--font);font-size:17px;line-height:1.7}
+textarea#input.latin::placeholder{font-size:17px}
+.quote-ar{font-family:var(--font-arabic);font-size:clamp(22px,3vw,28px);line-height:1.9;direction:rtl;text-align:right;color:var(--fg)}
+.cite{margin-top:10px;font-size:15px;color:var(--muted)}
+.cite strong{color:var(--fg);font-weight:600}
+.answer-quote + .answer-quote{border-top:1px solid var(--border);padding-top:22px}
 textarea#input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .actions{margin-top:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .btn{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:500;padding:11px 18px;border-radius:var(--r);border:1px solid transparent;transition:background .15s,border-color .15s,color .15s}
@@ -224,16 +230,16 @@ textarea#input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accen
 <section class="intro">
   <div class="eyebrow">Validator</div>
   <h1>Verify an Arabic verse is truly from the Quran.</h1>
-  <p class="lede">Paste a passage and Mizan checks it against the authentic Uthmani text, flagging fabricated wording, identifying the surah and ayah, and restoring correct spelling where a simplified form was used.</p>
+  <p class="lede">Paste what an AI told you, or any Arabic passage. Mizan finds each Quran quote, checks it against all 6,236 verses in Uthmani and modern spelling, and tells you whether the surah and ayah it was given are right.</p>
 </section>
 
 <main class="validator">
   <div class="input-card">
     <div class="field-head">
-      <label for="input">Arabic text to check</label>
-      <span class="dir">RTL · Scheherazade New</span>
+      <label for="input">Text to check</label>
+      <span class="dir">Arabic, or a whole AI answer</span>
     </div>
-    <textarea id="input" dir="rtl" lang="ar" placeholder="ألصق النص العربي هنا…" spellcheck="false" autocomplete="off"></textarea>
+    <textarea id="input" dir="auto" placeholder="Paste the AI answer, or Arabic text" spellcheck="false" autocomplete="off"></textarea>
     <div class="actions">
       <button class="btn primary" id="validate-btn" onclick="validate()">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>
@@ -320,7 +326,10 @@ function normKey(text) {
   s = s.replace(/ئ/g, 'ي');
   s = s.replace(/[\u0640\u06E5\u06E6]/g, '');
   s = s.replace(/\s+/g, ' ').trim();
-  s = s.replace(/^يا ايها/, 'يايها');
+  // The vocative before أيها/أيتها is one word in Uthmani script and two in
+  // modern spelling. Join it everywhere so both spellings produce one key.
+  s = s.replace(/(^| )يا (ايها|ايتها)(?= |$)/g, '$1يا$2');
+  s = s.replace(/(^| )ياايها(?= |$)/g, '$1يايها').replace(/(^| )ياايتها(?= |$)/g, '$1يايتها');
   return s;
 }
 
@@ -450,37 +459,44 @@ async function loadDataOnce() {
     versesData = vres;
     surahData = sres;
     verseMap = new Map();
-    const parts = [];
+    const addKey = (k, v) => { const arr = verseMap.get(k) || []; if (!arr.includes(v)) arr.push(v); verseMap.set(k, arr); };
+    const parts = [], partsImlaei = [];
     for (const v of versesData) {
       const key = normKey(v.text);
-      const arr = verseMap.get(key) || [];
-      arr.push(v);
-      verseMap.set(key, arr);
+      addKey(key, v);
       parts.push(key);
+      // Same verse in modern (imla'i) spelling, the way AI writes it
+      if (v.textImlaei) { const ik = normKey(v.textImlaei); addKey(ik, v); partsImlaei.push(ik); }
     }
+    const imlaeiBody = new Map();
     const bv = versesData.find(v => v.surah === 1 && v.ayah === 1);
     if (bv) {
-      const basmala = bv.text;
+      const basmala = bv.text, basmalaImlaei = bv.textImlaei;
       for (const v of versesData) {
-        if (v.ayah === 1 && v.surah !== 1 && v.text.startsWith(basmala)) {
+        if (v.ayah !== 1 || v.surah === 1) continue;
+        if (v.text.startsWith(basmala)) {
           const stripped = v.text.slice(basmala.length).trim();
-          if (stripped) {
-            v.displayText = stripped;
-            const sk = normKey(stripped);
-            const arr = verseMap.get(sk) || [];
-            arr.push(v);
-            verseMap.set(sk, arr);
-          }
+          if (stripped) { v.displayText = stripped; addKey(normKey(stripped), v); }
+        }
+        if (basmalaImlaei && v.textImlaei && v.textImlaei.startsWith(basmalaImlaei + ' ')) {
+          const stripped = v.textImlaei.slice(basmalaImlaei.length).trim();
+          if (stripped) { imlaeiBody.set(v, stripped); addKey(normKey(stripped), v); }
         }
       }
     }
-    corpus = parts.join(' ');
+    corpus = parts.join(' ') + ' ' + partsImlaei.join(' ');
     verseKeys = versesData.map(v => [v, normKey(v.displayText || v.text)]);
+    for (const v of versesData) {
+      if (!v.textImlaei) continue;
+      const k = normKey(imlaeiBody.get(v) || v.textImlaei);
+      if (k !== normKey(v.displayText || v.text)) verseKeys.push([v, k]);
+    }
     surahCounts = new Map();
     for (const v of versesData) surahCounts.set(v.surah, Math.max(surahCounts.get(v.surah) || 0, v.ayah));
     sameTextIndex = new Map(); keyByRef = new Map();
     for (const [v, vk] of verseKeys) {
       const k = vk.replace(/ /g, '');
+      if (keyByRef.has(`${v.surah}:${v.ayah}`)) continue;
       keyByRef.set(`${v.surah}:${v.ayah}`, k);
       const arr = sameTextIndex.get(k) || [];
       arr.push(v);
@@ -516,10 +532,16 @@ function validate() {
       $('#meta-line').textContent = 'Could not load the Quran data. Check your connection and try again.';
       return;
     }
-    const lines = input.split(/\n/).map(l => l.trim()).filter(Boolean);
-    if (lines.length === 0) { btn.disabled = false; btn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg> Validate'; return; }
-    if (lines.length === 1) renderSingle(lines[0]);
-    else renderMulti(lines);
+    // An AI answer (several quotes, or a surah:ayah reference) gets one
+    // verdict per quote. Plain Arabic gets the detailed single-text view.
+    const spans = answerSpans(input);
+    if (spans.length >= 2 || (spans.length === 1 && findReferences(input).length > 0)) {
+      document.getElementById('results').innerHTML = renderAnswer(checkAnswer(input));
+    } else if (spans.length === 1) {
+      renderSingle(input.slice(spans[0].start, spans[0].end));
+    } else {
+      renderSingle(input);
+    }
     const encoded = btoa(unescape(encodeURIComponent(input)));
     const url = new URL(window.location);
     url.searchParams.set('q', encoded);
@@ -536,17 +558,18 @@ function findPartialMatches(trimmedKey, limit = 3) {
   const noSpace = trimmedKey.replace(/ /g, '');
   const refs = [];
   const verses = [];
-  let total = 0;
+  const seen = new Set();
   for (const [v, verseKey] of verseKeys) {
+    if (seen.has(v)) continue;
     if (wholeWordMatch(verseKey, trimmedKey, noSpace)) {
-      total++;
+      seen.add(v);
       if (refs.length < limit) {
         refs.push(`${v.surah}:${v.ayah}`);
         verses.push(v);
       }
     }
   }
-  return { refs, total, verses };
+  return { refs, total: seen.size, verses };
 }
 
 function findMultiVerseMatch(trimmedKey) {
@@ -588,37 +611,22 @@ function findMultiVerseMatch(trimmedKey) {
   return { segments, unmatched };
 }
 
-function renderSingle(text) {
-  const trimmed = cleanQuranInput(text);
-  if (!/[\u0600-\u06FF]/.test(trimmed)) {
-    document.getElementById('results').innerHTML = `<div class="empty"><h2>No Arabic text</h2><p>The input doesn't contain Arabic characters.</p></div>`;
-    return;
-  }
+// The engine's verdict for one piece of Arabic text (already cleaned).
+function checkQuote(trimmed) {
   const key = normKey(trimmed);
-
   // ponytail: muqatta'at detection, finite known set of 14 combinations
   const muqSuras = MUQATTAAT[key];
-  if (muqSuras) {
-    document.getElementById('results').innerHTML = renderMuqattaatResult(trimmed, key, muqSuras);
-    return;
-  }
+  if (muqSuras) return { kind: 'muqattaat', valid: true, key, surahs: muqSuras, refs: [`${muqSuras[0]}:1`] };
 
   const matches = verseMap.get(key);
-
   if (matches && matches.length > 0) {
     const verse = matches[0];
-    const displayText = verse.displayText || verse.text;
-    const isExact = exactKey(trimmed) === exactKey(displayText);
-    const surah = getSurahName(verse.surah);
-    document.getElementById('results').innerHTML = renderMatchResult(verse, trimmed, isExact, surah, matches);
-    return;
+    const isExact = exactKey(trimmed) === exactKey(verse.displayText || verse.text);
+    return { kind: 'match', valid: true, verse, isExact, matches, refs: matches.map(v => `${v.surah}:${v.ayah}`) };
   }
 
   const partial = findPartialMatches(key);
-  if (partial.refs.length > 0) {
-    document.getElementById('results').innerHTML = renderPartialResult(trimmed, partial);
-    return;
-  }
+  if (partial.refs.length > 0) return { kind: 'partial', valid: true, partial, refs: partial.refs };
 
   const mv = findMultiVerseMatch(key);
   if (mv.segments.length >= 2) {
@@ -628,13 +636,214 @@ function renderSingle(text) {
       const ordered = orderSegments(mv.segments);
       mv.consecutive = ordered !== null;
       if (ordered) mv.segments = ordered;
-      document.getElementById('results').innerHTML = renderMultiVerseResult(trimmed, mv);
-      return;
+      return { kind: 'multi', valid: mv.unmatched.length === 0 && mv.consecutive, mv, refs: [verseRange(mv.segments)] };
     }
   }
+  return { kind: 'none', valid: false, fab: analyzeFabrication(trimmed), refs: [] };
+}
 
-  const fab = analyzeFabrication(trimmed);
-  document.getElementById('results').innerHTML = renderNotMatchResult(trimmed, fab);
+// "112:1-4" for consecutive verses in one surah, else "first-last".
+function verseRange(allSegs) {
+  const segs = withoutLeadingBasmalas(allSegs);
+  const a = segs[0], b = segs[segs.length - 1];
+  if (a.surah === b.surah) return a.ayah === b.ayah ? a.reference : `${a.surah}:${a.ayah}-${b.ayah}`;
+  return `${a.reference}-${b.reference}`;
+}
+
+function renderSingle(text) {
+  const trimmed = cleanQuranInput(text);
+  if (!/[\u0600-\u06FF]/.test(trimmed)) {
+    document.getElementById('results').innerHTML = `<div class="empty"><h2>No Arabic text</h2><p>Paste the Arabic text, or the whole AI answer that quotes it.</p></div>`;
+    return;
+  }
+  const c = checkQuote(trimmed);
+  let html;
+  if (c.kind === 'muqattaat') html = renderMuqattaatResult(trimmed, c.key, c.surahs);
+  else if (c.kind === 'match') html = renderMatchResult(c.verse, trimmed, c.isExact, getSurahName(c.verse.surah), c.matches);
+  else if (c.kind === 'partial') html = renderPartialResult(trimmed, c.partial);
+  else if (c.kind === 'multi') html = renderMultiVerseResult(trimmed, c.mv);
+  else html = renderNotMatchResult(trimmed, c.fab);
+  document.getElementById('results').innerHTML = html;
+}
+
+// ---- AI answers: split into quotes, check each, compare with its reference.
+// Same rules as validateAnswer in src/validator.ts.
+const ARABIC_LETTER = /[\u0621-\u064A\u066E-\u06D3\u06D5\u06FA-\u06FC\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFC]/;
+const ARABIC_BLOCK = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+const DIGITS = '0-9\u0660-\u0669\u06F0-\u06F9';
+const REFERENCE = new RegExp(`(?<![${DIGITS}])([${DIGITS}]{1,3})\\s*[:：]\\s*([${DIGITS}]{1,3})(?:\\s*[-–]\\s*([${DIGITS}]{1,3}))?(?![${DIGITS}])`, 'g');
+const toAscii = s => s.replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660)).replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06f0));
+
+function findReferences(text) {
+  const out = [];
+  for (const m of text.matchAll(REFERENCE)) {
+    const [a, b, c] = [m[1], m[2], m[3]].map(x => (x ? String(Number(toAscii(x))) : x));
+    out.push({ raw: c ? `${a}:${b}-${c}` : `${a}:${b}`, index: m.index, end: m.index + m[0].length });
+  }
+  return out;
+}
+
+function findQuoteSpans(text) {
+  const breaks = new Array(text.length).fill(false);
+  for (const r of findReferences(text)) for (let i = r.index; i < r.end; i++) breaks[i] = true;
+  const spans = [];
+  let start = -1, end = -1;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (breaks[i] || (!ARABIC_BLOCK.test(ch) && /\p{L}/u.test(ch))) {
+      if (start !== -1) spans.push({ start, end });
+      start = -1;
+      continue;
+    }
+    if (ARABIC_LETTER.test(ch) || (start !== -1 && ARABIC_BLOCK.test(ch) && /\p{M}/u.test(ch))) {
+      if (start === -1) start = i;
+      end = i + 1;
+    }
+  }
+  if (start !== -1) spans.push({ start, end });
+  for (const s of spans) while (s.end < text.length && /\p{M}/u.test(text[s.end])) s.end++;
+  const words = s => cleanQuranInput(text.slice(s.start, s.end)).split(' ').filter(Boolean).length;
+  const multi = spans.filter(s => words(s) >= 2);
+  return multi.length > 0 ? multi : spans;
+}
+
+function citedRange(ref) {
+  const m = ref.match(/^(\d+):(\d+)(?:-(\d+))?$/);
+  if (!m) return null;
+  const s = Number(m[1]), a = Number(m[2]), b = m[3] ? Number(m[3]) : a;
+  if (b < a || !surahCounts.has(s) || b > surahCounts.get(s) || a < 1) return null;
+  const out = [];
+  for (let i = a; i <= b; i++) out.push(versesData.find(v => v.surah === s && v.ayah === i));
+  return out;
+}
+
+function quoteIsIn(quote, range) {
+  const k = normKey(cleanQuranInput(quote));
+  if (!k) return false;
+  const ns = k.replace(/ /g, '');
+  const spellings = [range.map(v => normKey(v.text)).join(' '),
+    range.every(v => v.textImlaei) ? range.map(v => normKey(v.textImlaei)).join(' ') : ''];
+  return spellings.some(sp => sp && wholeWordMatch(sp, k, ns));
+}
+
+// Right when the quote is inside the cited verse(s), or runs on into
+// neighbouring verses but still includes the cited ones (78:9 cited for 78:9-10).
+function citedSpan(s, a, b) {
+  if (a > b) return null;
+  const out = [];
+  for (let i = a; i <= b; i++) out.push(versesData.find(v => v.surah === s && v.ayah === i));
+  return out;
+}
+function citationFits(quote, range) {
+  if (quoteIsIn(quote, range)) return true;
+  const s = range[0].surah, a = range[0].ayah, b = range[range.length - 1].ayah, n = surahCounts.get(s);
+  if (!quoteIsIn(quote, citedSpan(s, Math.max(1, a - 5), Math.min(n, b + 5)))) return false;
+  const before = citedSpan(s, Math.max(1, a - 5), a - 1), after = citedSpan(s, b + 1, Math.min(n, b + 5));
+  return !(before && quoteIsIn(quote, before)) && !(after && quoteIsIn(quote, after));
+}
+
+function lineSpans(text, span) {
+  const out = [];
+  let lineStart = span.start;
+  for (let i = span.start; i <= span.end; i++) {
+    if (i < span.end && text[i] !== '\n') continue;
+    let a = lineStart, b = i;
+    while (a < b && !ARABIC_LETTER.test(text[a])) a++;
+    while (b > a && !ARABIC_LETTER.test(text[b - 1]) && !/\p{M}/u.test(text[b - 1])) b--;
+    if (b > a) out.push({ start: a, end: b });
+    lineStart = i + 1;
+  }
+  return out;
+}
+
+// A quote over several lines that is not one real passage is usually separate
+// verses pasted one per line, so check each line on its own.
+function answerSpans(text) {
+  return findQuoteSpans(text).flatMap(sp => {
+    const chunk = text.slice(sp.start, sp.end);
+    if (!chunk.includes('\n') || checkQuote(cleanQuranInput(chunk)).valid) return [sp];
+    const lines = lineSpans(text, sp);
+    return lines.length > 1 ? lines : [sp];
+  });
+}
+
+function checkAnswer(text) {
+  const spans = answerSpans(text);
+  const refs = findReferences(text);
+  const cited = new Map();
+  if (spans.length && refs.length) {
+    const before = refs[0].index < spans[0].start;
+    for (let i = 0; i < spans.length; i++) {
+      const lo = before ? (i === 0 ? 0 : spans[i - 1].end) : spans[i].end;
+      const hi = before ? spans[i].start : (i + 1 < spans.length ? spans[i + 1].start : text.length);
+      const inGap = refs.filter(r => r.index >= lo && r.index < hi);
+      const r = before ? inGap[inGap.length - 1] : inGap[0];
+      if (r) cited.set(i, r);
+    }
+  }
+  return spans.map((span, i) => {
+    const quote = cleanQuranInput(text.slice(span.start, span.end));
+    const q = { quote, check: checkQuote(quote), referenceCheck: 'none' };
+    const r = cited.get(i);
+    if (!r) return q;
+    q.cited = r.raw;
+    const range = citedRange(r.raw);
+    if (!range) { q.referenceCheck = 'not_found'; return q; }
+    q.citedVerses = range;
+    q.referenceCheck = citationFits(quote, range) ? 'matches' : 'mismatch';
+    return q;
+  });
+}
+
+function renderAnswer(quotes) {
+  const okCount = quotes.filter(q => q.check.valid && (q.referenceCheck === 'matches' || q.referenceCheck === 'none')).length;
+  const all = okCount === quotes.length;
+  const n = quotes.length;
+  let html = `<div class="result">`;
+  html += `<div class="block"><div class="kicker">Result</div><div class="status">
+    <span class="badge ${all ? 'ok' : 'danger'}"><span class="dot"></span>${all
+      ? (n === 1 ? 'The quote checks out' : `All ${n} quotes check out`)
+      : `${n - okCount} of ${n} quote${n === 1 ? '' : 's'} ${n - okCount === 1 ? 'has' : 'have'} a problem`}</span>
+    <p class="summary">Each Arabic quote in the answer was checked against all 6,236 verses, and against the reference the answer gives for it.</p></div></div>`;
+  quotes.forEach((q, i) => {
+    const c = q.check;
+    let status, title;
+    if (!c.valid) { status = 'danger'; title = c.kind === 'multi' && c.mv.unmatched.length === 0 ? 'Stitched from different verses' : 'Not in the Quran'; }
+    else if (q.referenceCheck === 'mismatch') { status = 'warn'; title = 'Real verse, wrong reference'; }
+    else if (q.referenceCheck === 'not_found') { status = 'warn'; title = 'Real verse, reference does not exist'; }
+    else { status = 'ok'; title = 'Real verse'; }
+    html += `<div class="block answer-quote"><div class="kicker">Quote ${i + 1}${n > 1 ? ` of ${n}` : ''}</div>
+      <div class="status"><span class="badge ${status}"><span class="dot"></span>${title}</span></div>
+      <div class="quote-ar" style="margin-top:14px">${esc(q.quote)}</div>`;
+    if (c.valid) {
+      const refs = c.refs.slice(0, 3).map(r => `<span class="ref-pill">${esc(r)}</span>`).join(' ');
+      const more = c.refs.length > 3 ? ` and ${c.refs.length - 3} more` : '';
+      html += `<p class="cite">Found at ${refs}${more}</p>`;
+    } else if (c.kind === 'none') {
+      const fake = c.fab.words.filter(w => w.isFabricated).map(w => w.word);
+      html += `<p class="cite">${fake.length
+        ? `Words that appear nowhere in the Quran: <span lang="ar" style="font-family:var(--font-arabic);font-size:19px">${esc(fake.join('، '))}</span>`
+        : 'Every word is in the Quran, but not in this order.'}</p>`;
+    } else if (c.kind === 'multi') {
+      html += `<p class="cite">Pieces of ${c.mv.segments.map(s => esc(s.reference)).join(', ')}, which do not appear together in this order.</p>`;
+    }
+    if (q.referenceCheck === 'matches') {
+      html += `<p class="cite">The answer cites <strong>${esc(q.cited)}</strong>, which is correct.</p>`;
+    } else if (q.referenceCheck === 'not_found') {
+      const s = Number(q.cited.split(':')[0]);
+      const su = getSurahName(s);
+      html += `<p class="cite">The answer cites <strong>${esc(q.cited)}</strong>, which does not exist.${su ? ` ${esc(su.englishName)} has ${surahCounts.get(s)} verses.` : ' The Quran has 114 surahs.'}</p>`;
+    } else if (q.referenceCheck === 'mismatch') {
+      html += `<p class="cite">The answer cites <strong>${esc(q.cited)}</strong>, but that verse says:</p>
+        <div class="verse-frame" style="margin-top:10px"><div class="text">${esc(q.citedVerses.map(v => v.displayText || v.text).join(' '))}<span class="end-mark" aria-hidden="true"></span></div></div>`;
+      const tr = q.citedVerses.map(v => v.translation).filter(Boolean).join(' ');
+      if (tr) html += `<div class="verse-frame" style="margin-top:8px"><div class="text translation">${esc(tr)}</div></div>`;
+    }
+    html += `</div>`;
+  });
+  html += renderShare();
+  html += `</div>`;
+  return html;
 }
 
 function renderMatchResult(verse, input, isExact, surah, allMatches) {
@@ -933,24 +1142,6 @@ function renderShare() {
     <button class="btn ghost sm" onclick="copyText()">Copy as text</button></div>`;
 }
 
-function renderMulti(lines) {
-  let html = `<div class="result">`;
-  for (const rawLine of lines) {
-    const line = cleanQuranInput(rawLine);
-    if (!/[\u0600-\u06FF]/.test(line)) continue;
-    const key = normKey(line);
-    const matches = verseMap.get(key);
-    const status = matches ? (line.trim() === matches[0].text ? 'ok' : 'warn') : 'danger';
-    const title = matches ? `${matches[0].surah}:${matches[0].ayah}` : 'Not found';
-    html += `<div class="block">
-      <div class="status"><span class="badge ${status}"><span class="dot"></span>${title}</span>
-        <p class="summary" style="font-family:var(--font-arabic);font-size:18px;direction:rtl;text-align:right">${esc(line.trim().slice(0, 80))}</p>
-      </div></div>`;
-  }
-  html += renderShare();
-  html += `</div>`;
-  document.getElementById('results').innerHTML = html;
-}
 
 function analyzeFabrication(text) {
   const key = normKey(text);
@@ -972,7 +1163,7 @@ function analyzeFabrication(text) {
 }
 
 function clearAll() {
-  document.getElementById('input').value = '';
+  setInput('');
   document.getElementById('results').innerHTML = `<div class="empty">
     <svg class="mark" viewBox="0 0 100 100" fill="none" aria-hidden="true"><rect x="18" y="18" width="64" height="64" rx="2" stroke="currentColor" stroke-width="2.5"/><rect x="18" y="18" width="64" height="64" rx="2" stroke="currentColor" stroke-width="2.5" transform="rotate(45 50 50)"/></svg>
     <h2>Awaiting a verse</h2><p>Paste Arabic text above, or choose one of the examples to see how Mizan reads a result.</p></div>`;
@@ -999,17 +1190,21 @@ function loadHistory() {
   const el = $('#drawer-body');
   if (h.length === 0) { el.className = 'h-empty'; el.textContent = 'No checks yet.'; return; }
   el.className = '';
-  el.innerHTML = h.map(item => {
+  el.innerHTML = h.map((item, i) => {
     const d = new Date(item.time);
     const dot = item.text.length > 20 ? 'warn' : 'ok';
-    return `<div class="h-item" onclick="loadFromHistory('${esc(item.text).replace(/'/g, "\\'")}')">
+    return `<div class="h-item" role="button" tabindex="0" onclick="loadFromHistory(${i})" onkeydown="if(event.key==='Enter')loadFromHistory(${i})">
       <span class="dot ${dot}"></span>
       <div class="body"><div class="href">${item.text.length} char${item.text.length!==1?'s':''}</div>
         <div class="snip">${esc(item.text.slice(0,60))}</div></div>
       <span class="when">${d.toLocaleDateString()}</span></div>`;
   }).join('');
 }
-function loadFromHistory(t) { document.getElementById('input').value = t; closeDrawer(); validate(); }
+function loadFromHistory(i) {
+  const item = JSON.parse(localStorage.getItem('mizan_hist') || '[]')[i];
+  if (!item) return;
+  setInput(item.text); closeDrawer(); validate();
+}
 function clearHistory() { localStorage.removeItem('mizan_hist'); loadHistory(); }
 function toggleDrawer() {
   const open = $('#drawer').classList.toggle('open');
@@ -1021,27 +1216,39 @@ function closeDrawer() { $('#drawer').classList.remove('open'); $('#scrim').clas
 async function loadFromUrl() {
   const q = new URLSearchParams(window.location.search).get('q');
   if (!q) return;
-  try { document.getElementById('input').value = decodeURIComponent(escape(atob(q))); validate(); } catch (e) {}
+  try { setInput(decodeURIComponent(escape(atob(q)))); validate(); } catch (e) {}
 }
 
 function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
 
 // Examples
 const examples = [
-  { text: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ', ref: 'Al-Fatihah 1:1', hint: 'Exact' },
   { text: 'قُلْ هُوَ اللَّهُ أَحَدٌ', ref: 'Al-Ikhlas 112:1', hint: 'Exact' },
-  { text: 'بسم الله الرحمن الرحيم', ref: 'Al-Fatihah 1:1 (simplified)', hint: 'Spelling restored' },
-  { text: 'ان الله غفور ودود', ref: 'Hallucinated phrase', hint: 'Not found' },
+  { text: 'ذلك الكتاب لا ريب فيه هدى للمتقين', ref: 'Al-Baqarah 2:2, as AI writes it', hint: 'Modern spelling' },
+  { text: 'ان الله غفور ودود', ref: 'Invented by an AI', hint: 'Not found' },
+  { text: 'The Quran says: "إن مع العسر يسرا" (94:8). It also says: "لا يكلف الله نفسا إلا وسعها" (2:286).', ref: 'An AI answer with two quotes', hint: 'Wrong reference' },
 ];
 
+function useExample(i) { setInput(examples[i].text); validate(); }
+
 const exEl = $('#ex-grid');
-examples.forEach(ex => {
-  exEl.innerHTML += `<div class="ex" onclick="document.getElementById('input').value='${esc(ex.text)}';validate()">
-    <div class="verse">${esc(ex.text)}</div>
+examples.forEach((ex, i) => {
+  const isAnswer = /[A-Za-z]/.test(ex.text);
+  exEl.innerHTML += `<div class="ex" role="button" tabindex="0" onclick="useExample(${i})" onkeydown="if(event.key==='Enter')useExample(${i})">
+    <div class="verse" dir="auto"${isAnswer ? ' style="font-family:var(--font);font-size:15px;line-height:1.6;text-align:left"' : ''}>${esc(ex.text)}</div>
     <div class="ref"><span class="where">${ex.ref}</span><span class="try">${ex.hint}</span></div></div>`;
 });
 
+// English answers read better in the UI font; Arabic keeps the large naskh.
+function syncInputFont() {
+  const el = document.getElementById('input');
+  const first = (el.value.match(/[A-Za-z\u0600-\u06FF]/) || [''])[0];
+  el.classList.toggle('latin', /[A-Za-z]/.test(first));
+}
+function setInput(t) { document.getElementById('input').value = t; syncInputFont(); }
+
 // Init
+document.getElementById('input').addEventListener('input', syncInputFont);
 document.getElementById('input').addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') validate();
 });

@@ -53,7 +53,11 @@ def norm_key(text: str) -> str:
     s = re.sub(r"[ئ]", "ي", s)
     s = re.sub(r"[\u0640\u06E5\u06E6]", "", s)
     s = re.sub(r"\s+", " ", s).strip()
-    s = re.sub(r"^يا ايها", "يايها", s)  # ponytail: vocative join, add more if reported
+    # The vocative before أيها/أيتها is one word in Uthmani script and two in
+    # modern spelling. Join it everywhere so both spellings produce one key.
+    s = re.sub(r"(^| )يا (ايها|ايتها)(?= |$)", r"\1يا\2", s)
+    s = re.sub(r"(^| )ياايها(?= |$)", r"\1يايها", s)
+    s = re.sub(r"(^| )ياايتها(?= |$)", r"\1يايتها", s)
     return s
 
 def exact_key(text: str) -> str:
@@ -69,33 +73,59 @@ def load_data():
     global verses, verse_map, corpus_text
     with open(DATA_PATH, "r", encoding="utf-8") as f:
         verses = json.load(f)
-    parts = []
+    parts, parts_imlaei = [], []
+
+    def add_key(k: str, v: dict) -> None:
+        lst = verse_map.setdefault(k, [])
+        if not any(x is v for x in lst):
+            lst.append(v)
+
     for v in verses:
         key = norm_key(v["text"])
-        verse_map.setdefault(key, []).append(v)
+        add_key(key, v)
         parts.append(key)
+        # Same verse in modern (imla'i) spelling, the way AI writes it
+        if v.get("textImlaei"):
+            ik = norm_key(v["textImlaei"])
+            add_key(ik, v)
+            parts_imlaei.append(ik)
 
     # Pre-compute Basmala-stripped keys for verse-1s
     # AlQuran.cloud prepends Basmala to verse 1 of every Surah (except At-Tawbah).
     # Without this, "قُلْ هُوَ ٱللَّهُ أَحَدٌ" won't match 112:1 because the stored
     # text is "بسمله + قُلْ هُوَ ٱللَّهُ أَحَدٌ".
-    basmala = next((v["text"] for v in verses if v["surah"] == 1 and v["ayah"] == 1), None)
-    if basmala:
-        basmala_len = len(basmala)
+    first = next((v for v in verses if v["surah"] == 1 and v["ayah"] == 1), None)
+    if first:
+        basmala = first["text"]
+        basmala_imlaei = first.get("textImlaei")
         for v in verses:
-            if v["ayah"] == 1 and v["surah"] != 1 and v["text"].startswith(basmala):
-                stripped = v["text"][basmala_len:].strip()
+            if v["ayah"] != 1 or v["surah"] == 1:
+                continue
+            if v["text"].startswith(basmala):
+                stripped = v["text"][len(basmala):].strip()
                 if stripped:
                     v["displayText"] = stripped
-                    sk = norm_key(stripped)
-                    verse_map.setdefault(sk, []).append(v)
+                    add_key(norm_key(stripped), v)
+            if basmala_imlaei and v.get("textImlaei", "").startswith(basmala_imlaei + " "):
+                stripped = v["textImlaei"][len(basmala_imlaei):].strip()
+                if stripped:
+                    v["_imlaeiBody"] = stripped
+                    add_key(norm_key(stripped), v)
 
-    corpus_text = " ".join(parts)
+    corpus_text = " ".join(parts) + " " + " ".join(parts_imlaei)
 
 # Pre-compute verse-level normalized texts for partial + multi-verse matching
 def _populate_verse_keys():
     global verse_keys
     verse_keys = [(v, norm_key(v.get("displayText", v["text"]))) for v in verses]
+    # Modern spelling keys follow the Uthmani ones, so a verse can be found in
+    # either spelling.
+    for v in verses:
+        if not v.get("textImlaei"):
+            continue
+        k = norm_key(v.get("_imlaeiBody", v["textImlaei"]))
+        if k != norm_key(v.get("displayText", v["text"])):
+            verse_keys.append((v, k))
 
 load_data()
 _populate_verse_keys()
@@ -109,6 +139,8 @@ same_text_index: dict[str, list[dict]] = {}
 key_by_ref: dict[str, str] = {}
 for _v, _vk in verse_keys:
     _k = _vk.replace(" ", "")
+    if f"{_v['surah']}:{_v['ayah']}" in key_by_ref:
+        continue
     key_by_ref[f"{_v['surah']}:{_v['ayah']}"] = _k
     same_text_index.setdefault(_k, []).append(_v)
 
@@ -170,6 +202,23 @@ class ValidationResult(BaseModel):
     # Verses stitched together from different places are never reported valid.
     consecutive: bool | None = None
 
+class AnswerQuote(BaseModel):
+    text: str
+    start_index: int
+    end_index: int
+    validation: ValidationResult
+    cited_reference: str | None = None
+    # "matches" | "mismatch" | "not_found" | "none"
+    reference_check: str = "none"
+    cited_text: str | None = None
+    cited_translation: str | None = None
+
+
+class AnswerCheck(BaseModel):
+    quotes: list[AnswerQuote]
+    all_valid: bool
+
+
 # ── Logic ──
 def analyze_fabrication(text: str) -> tuple[list[WordAnalysis], FabricationResult]:
     key = norm_key(text)
@@ -214,13 +263,15 @@ def find_partial_matches(trimmed_key: str, limit: int = 3) -> tuple[list[str], i
         return [], 0
     no_space = trimmed_key.replace(" ", "")
     refs = []
-    total = 0
+    seen: set[int] = set()
     for v, verse_key in verse_keys:
+        if id(v) in seen:
+            continue
         if whole_word_match(verse_key, trimmed_key, no_space):
-            total += 1
+            seen.add(id(v))
             if len(refs) < limit:
                 refs.append(f"{v['surah']}:{v['ayah']}")
-    return refs, total
+    return refs, len(seen)
 
 
 def whole_word_match(verse_key: str, key: str, key_no_space: str) -> bool:
@@ -444,6 +495,157 @@ def validate_text(text: str) -> ValidationResult:
     )
 
 
+# ── AI answers: split into quotes, check each, compare with its reference ──
+# Same rules as validateAnswer in src/validator.ts.
+_DIGITS = "0-9\u0660-\u0669\u06F0-\u06F9"
+_REFERENCE = re.compile(
+    rf"(?<![{_DIGITS}])([{_DIGITS}]{{1,3}})\s*[:：]\s*([{_DIGITS}]{{1,3}})"
+    rf"(?:\s*[-–]\s*([{_DIGITS}]{{1,3}}))?(?![{_DIGITS}])"
+)
+_ARABIC_LETTER = re.compile(
+    r"[\u0621-\u064A\u066E-\u06D3\u06D5\u06FA-\u06FC\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFC]"
+)
+_ARABIC_BLOCK = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]")
+
+
+def _to_int(s: str) -> int:
+    return int("".join(str(unicodedata.digit(c)) for c in s))
+
+
+def find_references(text: str) -> list[tuple[str, int, int]]:
+    out = []
+    for m in _REFERENCE.finditer(text):
+        a, b, c = m.group(1), m.group(2), m.group(3)
+        raw = f"{_to_int(a)}:{_to_int(b)}" + (f"-{_to_int(c)}" if c else "")
+        out.append((raw, m.start(), m.end()))
+    return out
+
+
+def find_quote_spans(text: str) -> list[tuple[int, int]]:
+    breaks = [False] * len(text)
+    for _, a, b in find_references(text):
+        for i in range(a, b):
+            breaks[i] = True
+    spans: list[list[int]] = []
+    start = end = -1
+    for i, ch in enumerate(text):
+        cat = unicodedata.category(ch)
+        if breaks[i] or (not _ARABIC_BLOCK.match(ch) and cat.startswith("L")):
+            if start != -1:
+                spans.append([start, end])
+            start = -1
+            continue
+        if _ARABIC_LETTER.match(ch) or (start != -1 and _ARABIC_BLOCK.match(ch) and cat.startswith("M")):
+            if start == -1:
+                start = i
+            end = i + 1
+    if start != -1:
+        spans.append([start, end])
+    for sp in spans:
+        while sp[1] < len(text) and unicodedata.category(text[sp[1]]).startswith("M"):
+            sp[1] += 1
+    multi = [sp for sp in spans if len(clean_quran_input(text[sp[0]:sp[1]]).split()) >= 2]
+    return [tuple(sp) for sp in (multi or spans)]
+
+
+def cited_range(ref: str) -> list[dict] | None:
+    m = re.fullmatch(r"(\d+):(\d+)(?:-(\d+))?", ref)
+    if not m:
+        return None
+    s, a = int(m.group(1)), int(m.group(2))
+    b = int(m.group(3)) if m.group(3) else a
+    if b < a or a < 1 or s not in surah_counts or b > surah_counts[s]:
+        return None
+    by_ref = {(v["surah"], v["ayah"]): v for v in verses if v["surah"] == s}
+    return [by_ref[(s, i)] for i in range(a, b + 1)]
+
+
+def quote_is_in(quote: str, rng: list[dict]) -> bool:
+    k = norm_key(clean_quran_input(quote))
+    if not k:
+        return False
+    ns = k.replace(" ", "")
+    spellings = [" ".join(norm_key(v["text"]) for v in rng)]
+    if all(v.get("textImlaei") for v in rng):
+        spellings.append(" ".join(norm_key(v["textImlaei"]) for v in rng))
+    return any(whole_word_match(sp, k, ns) for sp in spellings)
+
+
+def citation_fits(quote: str, rng: list[dict]) -> bool:
+    """Right when the quote is inside the cited verse(s), or runs on into
+    neighbouring verses but still includes the cited ones (78:9 cited for 78:9-10)."""
+    if quote_is_in(quote, rng):
+        return True
+    s, a, b = rng[0]["surah"], rng[0]["ayah"], rng[-1]["ayah"]
+    n = surah_counts[s]
+
+    def span(x: int, y: int) -> list[dict] | None:
+        return cited_range(f"{s}:{x}-{y}") if x <= y else None
+
+    around = span(max(1, a - 5), min(n, b + 5))
+    if not around or not quote_is_in(quote, around):
+        return False
+    before, after = span(max(1, a - 5), a - 1), span(b + 1, min(n, b + 5))
+    return not (before and quote_is_in(quote, before)) and not (after and quote_is_in(quote, after))
+
+
+def line_spans(text: str, span: tuple[int, int]) -> list[tuple[int, int]]:
+    """The lines of a span, each trimmed to its Arabic text."""
+    out = []
+    line_start = span[0]
+    for i in range(span[0], span[1] + 1):
+        if i < span[1] and text[i] != "\n":
+            continue
+        a, b = line_start, i
+        while a < b and not _ARABIC_LETTER.match(text[a]):
+            a += 1
+        while b > a and not _ARABIC_LETTER.match(text[b - 1]) and not unicodedata.category(text[b - 1]).startswith("M"):
+            b -= 1
+        if b > a:
+            out.append((a, b))
+        line_start = i + 1
+    return out
+
+
+def validate_answer(text: str) -> AnswerCheck:
+    # A quote over several lines that is not one real passage is usually
+    # separate verses pasted one per line, so check each line on its own.
+    spans = []
+    for sp in find_quote_spans(text):
+        chunk = text[sp[0]:sp[1]]
+        lines = line_spans(text, sp) if "\n" in chunk and not validate_text(chunk).is_valid else []
+        spans.extend(lines if len(lines) > 1 else [sp])
+    refs = find_references(text)
+    cited: dict[int, str] = {}
+    if spans and refs:
+        before = refs[0][1] < spans[0][0]
+        for i, (a, b) in enumerate(spans):
+            lo = (0 if i == 0 else spans[i - 1][1]) if before else b
+            hi = a if before else (spans[i + 1][0] if i + 1 < len(spans) else len(text))
+            in_gap = [r for r in refs if lo <= r[1] < hi]
+            if in_gap:
+                cited[i] = (in_gap[-1] if before else in_gap[0])[0]
+    quotes = []
+    for i, (a, b) in enumerate(spans):
+        quote_text = text[a:b]
+        q = AnswerQuote(text=quote_text, start_index=a, end_index=b, validation=validate_text(quote_text))
+        ref = cited.get(i)
+        if ref:
+            q.cited_reference = ref
+            rng = cited_range(ref)
+            if rng is None:
+                q.reference_check = "not_found"
+            else:
+                q.cited_text = " ".join(v.get("displayText", v["text"]) for v in rng)
+                q.cited_translation = " ".join(v["translation"] for v in rng if v.get("translation")) or None
+                q.reference_check = "matches" if citation_fits(quote_text, rng) else "mismatch"
+        quotes.append(q)
+    all_valid = bool(quotes) and all(
+        q.validation.is_valid and q.reference_check in ("matches", "none") for q in quotes
+    )
+    return AnswerCheck(quotes=quotes, all_valid=all_valid)
+
+
 # ── Routes ──
 @app.get("/health")
 def health():
@@ -465,3 +667,12 @@ def validate_batch(req: ValidateRequest):
     if not lines:
         raise HTTPException(status_code=400, detail="No valid lines found")
     return [validate_text(line) for line in lines]
+
+
+@app.post("/validate/answer", response_model=AnswerCheck)
+def validate_answer_route(req: ValidateRequest):
+    """Check a whole AI answer: one verdict per Quran quote, plus whether each
+    quote matches the surah:ayah reference the answer gives for it."""
+    if not req.text or len(req.text.strip()) == 0:
+        raise HTTPException(status_code=400, detail="Text cannot be empty")
+    return validate_answer(req.text)

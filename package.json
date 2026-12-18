@@ -1,6 +1,6 @@
 {
     "name": "mizan-checker",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "description": "Validate and verify Quranic verses in LLM-generated text. Catches hallucinated verses, misquoted references, and fabricated Arabic that LLMs confidently invent.",
     "main": "dist/index.js",
     "module": "dist/index.mjs",
@@ -25,7 +25,8 @@
         "typecheck": "tsc --noEmit",
         "fetch-quran": "tsx scripts/fetch-quran-data.ts && node scripts/sync-data.mjs",
         "sync-data": "node scripts/sync-data.mjs",
-        "check-data": "node scripts/sync-data.mjs --check"
+        "check-data": "node scripts/sync-data.mjs --check",
+        "add-imlaei": "node scripts/add-imlaei.mjs && node scripts/sync-data.mjs"
     },
     "keywords": [
         "quran",

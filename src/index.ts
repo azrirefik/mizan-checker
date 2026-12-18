@@ -68,6 +68,9 @@ export type {
     MatchType,
     FabricationAnalysis,
     WordAnalysis,
+    VerseSegment,
+    AnswerQuote,
+    AnswerCheck,
 } from './types';
 
 export type {

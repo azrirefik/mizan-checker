@@ -1,5 +1,5 @@
 """Correctness checks for the FastAPI engine (mirrors src/correctness.test.ts)."""
-from api.main import validate_text, verses
+from api.main import validate_answer, validate_text, verses
 
 BYREF = {f"{v['surah']}:{v['ayah']}": v for v in verses}
 BASMALA = BYREF["1:1"]["text"]
@@ -54,3 +54,35 @@ def test_fakes_are_never_valid():
     assert not validate_text("حمن").is_valid  # fragment from inside الرحمن
     assert not validate_text("ان الله غفور ودود").is_valid
     assert not validate_text("١٢٣").is_valid
+
+
+def test_modern_spelling_as_ai_writes_it():
+    for text, ref in [
+        ("ذلك الكتاب لا ريب فيه هدى للمتقين", "2:2"),
+        ("وأقيموا الصلاة وآتوا الزكاة واركعوا مع الراكعين", "2:43"),
+        ("يا أيها الذين آمنوا كتب عليكم الصيام", "2:183"),
+    ]:
+        r = validate_text(text)
+        assert r.is_valid and (r.reference == ref or ref in (r.partial_matches or [])), (text, r)
+    assert not validate_text("إن الله غفور ودود").is_valid
+    assert not validate_text("ذلك الكتاب لا شك فيه هدى للمتقين").is_valid
+
+
+def test_validate_answer_per_quote_and_references():
+    r = validate_answer('The Quran says: "إن مع العسر يسرا" (94:6). Also: "لا يكلف الله نفسا إلا وسعها" (2:286).')
+    assert [q.reference_check for q in r.quotes] == ["matches", "matches"]
+    assert r.all_valid
+    r = validate_answer('Allah says: "إن مع العسر يسرا" (94:8)')
+    assert r.quotes[0].validation.is_valid and r.quotes[0].reference_check == "mismatch"
+    r = validate_answer('The Quran says: "إِنَّ اللَّهَ غَفُورٌ وَدُودٌ" (85:14)')
+    assert not r.quotes[0].validation.is_valid and r.quotes[0].reference_check == "mismatch"
+    assert r.quotes[0].cited_text
+    assert validate_answer('In 2:300: "لا يكلف الله نفسا إلا وسعها"').quotes[0].reference_check == "not_found"
+    r = validate_answer("(١١٢:١-٢) قل هو الله أحد الله الصمد")
+    assert r.quotes[0].cited_reference == "112:1-2" and r.quotes[0].reference_check == "matches"
+    assert validate_answer('"وجعلنا نومكم سباتا وجعلنا الليل لباسا" (78:9)').quotes[0].reference_check == "matches"
+    assert validate_answer('"ربنا آتنا في الدنيا حسنة وفي الآخرة حسنة" (2:200)').quotes[0].reference_check == "mismatch"
+    r = validate_answer("قل هو الله أحد\nإن مع العسر يسرا")
+    assert [q.validation.reference for q in r.quotes] == ["112:1", "94:6"] and r.all_valid
+    r = validate_answer("قل هو الله أحد\nإن الله غفور ودود")
+    assert [q.validation.is_valid for q in r.quotes] == [True, False]

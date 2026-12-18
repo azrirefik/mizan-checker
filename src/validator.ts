@@ -12,8 +12,7 @@ import type {
 import {
     normalizeArabic,
     containsArabic,
-    extractArabicSegments,
-} from './normalizer';
+    extractArabicSegments, cleanQuranInput } from './normalizer';
 
 /**
  * Aggressive normalization for fabrication checking using stripHamza option.
@@ -48,6 +47,51 @@ function verseLookupKey(text: string): string {
  * Structural normalization for isExact comparison. Handles Unicode encoding
  * variants (alef wasla U+0671 vs U+0627+U+0670) but keeps diacritics.
  */
+/**
+ * Does `key` appear in `verseKey` as whole words? Also tries the same text
+ * with spaces removed (some words are joined in one spelling and split in
+ * another), but only when the match starts and ends on a word boundary of the
+ * verse, so a fragment cut from the middle of a word never counts.
+ */
+function wholeWordMatch(verseKey: string, key: string, keyNoSpace: string): boolean {
+    if ((' ' + verseKey + ' ').includes(' ' + key + ' ')) return true;
+    const words = verseKey.split(' ');
+    const starts = new Set<number>();
+    const ends = new Set<number>();
+    let offset = 0;
+    for (const w of words) {
+        starts.add(offset);
+        offset += w.length;
+        ends.add(offset);
+    }
+    const verseNoSpace = words.join('');
+    let idx = verseNoSpace.indexOf(keyNoSpace);
+    while (idx !== -1) {
+        if (starts.has(idx) && ends.has(idx + keyNoSpace.length)) return true;
+        idx = verseNoSpace.indexOf(keyNoSpace, idx + 1);
+    }
+    return false;
+}
+
+/** "112:1-4" for consecutive verses in one surah, else "first-last" like "1:7-2:1". */
+/** Drop Basmala segments (1:1) that sit directly before the first ayah of another surah. */
+function withoutLeadingBasmalas(segments: VerseSegment[]): VerseSegment[] {
+    return segments.filter((seg, i) => {
+        const next = segments[i + 1];
+        return !(seg.surah === 1 && seg.ayah === 1 && next !== undefined && next.ayah === 1 && next.surah !== 1);
+    });
+}
+
+function verseRange(allSegments: VerseSegment[]): string {
+    const segments = withoutLeadingBasmalas(allSegments);
+    const first = segments[0];
+    const last = segments[segments.length - 1];
+    if (first.surah === last.surah) {
+        return first.ayah === last.ayah ? first.reference : `${first.surah}:${first.ayah}-${last.ayah}`;
+    }
+    return `${first.reference}-${last.reference}`;
+}
+
 function exactKey(text: string): string {
     let s = text.normalize('NFKD');
     s = s.replace(/[\u200c\u200d\u200e\u200f\u061c]/g, '');
@@ -198,7 +242,7 @@ export class QuranValidator {
      * ```
      */
     validate(text: string): ValidationResult {
-        const trimmedText = text.trim();
+        const trimmedText = cleanQuranInput(text);
         const normalizedInput = normalizeArabic(trimmedText);
         // Use verse-safe normalization for lookup (preserves alef wasla)
         const lookupKey = verseLookupKey(trimmedText);
@@ -261,6 +305,7 @@ export class QuranValidator {
                 isValid: true,
                 matchType: 'partial',
                 normalizedInput,
+                reference: partial.refs[0],
                 partialMatches: partial.refs,
                 partialCount: partial.total,
             };
@@ -272,11 +317,16 @@ export class QuranValidator {
             const totalInputWords = lookupKey.split(/\s+/).filter(Boolean).length;
             const matchedInputWords = totalInputWords - mv.unmatched.length;
             if (matchedInputWords >= Math.max(3, totalInputWords * 0.5)) {
+                const ordered = this.orderSegments(mv.segments);
+                const segmentsOut = ordered ?? mv.segments;
+                const consecutive = ordered !== null;
                 return {
-                    isValid: mv.unmatched.length === 0,
+                    isValid: mv.unmatched.length === 0 && consecutive,
+                    consecutive,
                     matchType: 'multi_verse',
                     normalizedInput,
-                    multiVerse: mv.segments,
+                    reference: verseRange(segmentsOut),
+                    multiVerse: segmentsOut,
                     unmatchedWords: mv.unmatched.length > 0 ? mv.unmatched : undefined,
                 };
             }
@@ -295,13 +345,91 @@ export class QuranValidator {
         const refs: string[] = [];
         let total = 0;
         for (const [v, verseKey] of this.verseKeys) {
-            const verseNoSpace = verseKey.replace(/ /g, '');
-            if (verseKey.includes(trimmedKey) || verseNoSpace.includes(noSpace)) {
+            if (wholeWordMatch(verseKey, trimmedKey, noSpace)) {
                 total++;
                 if (refs.length < limit) refs.push(`${v.surah}:${v.ayah}`);
             }
         }
         return { refs, total };
+    }
+
+    /**
+     * True when the segments follow mushaf order: next ayah in the same surah,
+     * or the last ayah of a surah followed by the first ayah of the next one.
+     * A Basmala segment (1:1) directly before the first ayah of a surah is
+     * allowed, since it is recited and written at the start of surahs.
+     */
+    /**
+     * Return the segments in mushaf order, or null if they are not a real
+     * consecutive passage. Verses with identical text (55:13 and its repeats,
+     * surahs that open with the same letters) are interchangeable, so each
+     * segment may be swapped for another verse with exactly the same text to
+     * find an in-order chain. Swapping never changes what text matched.
+     */
+    private orderSegments(segments: VerseSegment[]): VerseSegment[] | null {
+        const seq = withoutLeadingBasmalas(segments);
+        if (seq.length === 0) return null;
+        const options = seq.map((seg) => this.sameTextVerses(seg.surah, seg.ayah));
+        for (const start of options[0]) {
+            const chain = [start];
+            for (let i = 1; i < seq.length; i++) {
+                const nextV = options[i].find((v) => this.follows(chain[chain.length - 1], v));
+                if (!nextV) break;
+                chain.push(nextV);
+            }
+            if (chain.length !== seq.length) continue;
+            const swap = new Map(seq.map((seg, i) => [seg, chain[i]]));
+            return segments.map((seg) => {
+                const v = swap.get(seg);
+                if (!v || (v.surah === seg.surah && v.ayah === seg.ayah)) return seg;
+                return {
+                    ...seg,
+                    reference: `${v.surah}:${v.ayah}`,
+                    surah: v.surah,
+                    ayah: v.ayah,
+                    translation: v.translation,
+                };
+            });
+        }
+        return null;
+    }
+
+    private sameTextIndex?: Map<string, QuranVerseWithDisplay[]>;
+    private keyByRef?: Map<string, string>;
+
+    /** All verses whose normalized text is identical to this verse's (itself first). */
+    private sameTextVerses(surah: number, ayah: number): QuranVerseWithDisplay[] {
+        if (!this.sameTextIndex || !this.keyByRef) {
+            this.sameTextIndex = new Map();
+            this.keyByRef = new Map();
+            for (const [v, vk] of this.verseKeys) {
+                const k = vk.replace(/ /g, '');
+                const ref = `${v.surah}:${v.ayah}`;
+                if (this.keyByRef.has(ref)) continue;
+                this.keyByRef.set(ref, k);
+                const list = this.sameTextIndex.get(k) ?? [];
+                list.push(v);
+                this.sameTextIndex.set(k, list);
+            }
+        }
+        const k = this.keyByRef.get(`${surah}:${ayah}`);
+        const list = (k && this.sameTextIndex.get(k)) || [];
+        const self = list.find((v) => v.surah === surah && v.ayah === ayah);
+        return self ? [self, ...list.filter((v) => v !== self)] : list;
+    }
+
+    /** Does `cur` come straight after `prev` in the mushaf (or is a Basmala before the next surah)? */
+    private follows(
+        prev: { surah: number; ayah: number },
+        cur: { surah: number; ayah: number }
+    ): boolean {
+        if (cur.surah === prev.surah && cur.ayah === prev.ayah + 1) return true;
+        const prevCount = this.surahs.find((s) => s.number === prev.surah)?.versesCount;
+        const atSurahEnd = prev.ayah === prevCount;
+        if (atSurahEnd && cur.surah === prev.surah + 1 && cur.ayah === 1) return true;
+        // Basmala (1:1) between the end of one surah and the start of the next
+        if (atSurahEnd && cur.surah === 1 && cur.ayah === 1) return true;
+        return false;
     }
 
     private findMultiVerseMatch(
@@ -323,12 +451,21 @@ export class QuranValidator {
             const wordIdx = cumulative.findIndex((c, i) => i > 0 && c > pos);
             let bestV: QuranVerseWithDisplay | null = null;
             let bestMatchChars = 0;
+            // Some verses share identical text (e.g. 55:13 repeats through
+            // surah 55, and several surahs open with the same letters). Among
+            // equally long matches, prefer the verse that follows the previous
+            // segment, so a real passage is never reported out of order.
+            const prevSeg = segments[segments.length - 1];
             for (const [v, vw] of verseWordLists) {
                 if (vw.length === 0) continue;
                 const vNoSpace = vw.join('');
                 if (pos + vNoSpace.length > totalChars) continue;
                 if (noSpace.slice(pos, pos + vNoSpace.length) === vNoSpace) {
-                    if (vNoSpace.length > bestMatchChars) {
+                    const better = vNoSpace.length > bestMatchChars;
+                    const tieButFollows =
+                        vNoSpace.length === bestMatchChars && prevSeg !== undefined &&
+                        bestV !== null && !this.follows(prevSeg, bestV) && this.follows(prevSeg, v);
+                    if (better || tieButFollows) {
                         bestMatchChars = vNoSpace.length;
                         bestV = v;
                     }
@@ -369,7 +506,7 @@ export class QuranValidator {
      * ```
      */
     validateAgainst(text: string, reference: string): ValidationResult {
-        const trimmedText = text.trim();
+        const trimmedText = cleanQuranInput(text);
         const normalizedInput = normalizeArabic(trimmedText);
 
         // Parse the reference
@@ -615,7 +752,8 @@ export class QuranValidator {
      * console.log(analysis.stats.fabricatedWords); // 1
      * ```
      */
-    analyzeFabrication(text: string): FabricationAnalysis {
+    analyzeFabrication(rawText: string): FabricationAnalysis {
+        const text = cleanQuranInput(rawText);
         const normalizedInput = normalizeArabic(text);
         // Use aggressive normalization for matching against corpus
         const fabricationNormalized = normalizeFabrication(text);

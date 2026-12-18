@@ -6,10 +6,10 @@ Turns out the fix is a normalization pipeline and a lookup table. Strip diacriti
 
 ## Try it
 
-- **Web app** - [azrirefik.github.io/mizan-checker](https://azrirefik.github.io/mizan-checker) - paste Arabic text, get instant validation. Works offline (PWA).
-- **Chrome extension** - auto-detects and validates Quran quotes on any webpage.
-- **npm package** - `npm install mizan-checker`
-- **REST API** - FastAPI, deployed via Docker on Railway.
+- **Web app** - [azri.work/mizan-checker](https://azri.work/mizan-checker/) - paste Arabic text, get instant validation. Installable PWA that works offline after the first visit.
+- **Chrome extension** - auto-detects and validates Quran quotes on any webpage. Not on the Chrome Web Store yet: load `extension/` unpacked from `chrome://extensions` (Developer mode).
+- **npm package** - [`npm install mizan-checker`](https://www.npmjs.com/package/mizan-checker)
+- **REST API** - FastAPI service (`api/`) with `GET /health`, `POST /validate` and `POST /validate/batch`. Self-host it with the included Dockerfile (a `railway.json` is there for Railway).
 
 ## How it actually works
 
@@ -65,9 +65,21 @@ if (!result.allValid) {
 ## Limitations
 
 - Quran data is from [AlQuran.cloud](https://alquran.cloud/api) (Uthmani script). Different Quran texts (Indopak, Simple) may normalize differently.
-- The benchmark framework exists but needs API keys to run against live models. Sample results are placeholders.
-- Chrome extension works but isn't on the Chrome Web Store yet (needs $5 developer fee).
+- The LLM benchmark framework (`benchmark/`) is built, but no models have been run yet, so there are no published results.
+- The Chrome extension isn't on the Chrome Web Store yet, and it uses an older copy of the validator (no muqatta'at detection).
+
+## Development
+
+```bash
+npm ci
+npm test            # vitest
+npm run typecheck
+npm run build       # tsup -> dist/
+npm run check-data  # all Quran data copies match data/
+```
+
+`data/` is the source of truth. After changing it, run `npm run sync-data` to update the copies in `docs/`, `extension/` and `api/`.
 
 ## License
 
-MIT
+[MIT](LICENSE)

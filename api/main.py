@@ -22,6 +22,25 @@ verses = []
 verse_map: dict[str, list[dict]] = {}
 corpus_text = ""
 
+# Same rules as cleanQuranInput in src/normalizer.ts: drop ayah numbers in any
+# script, ayah brackets, the end-of-ayah sign, punctuation, quotes and
+# non-Arabic text, and map Persian ی/ک to Arabic. None of these occur in the
+# Quran text, so removing them cannot make a fake passage match.
+_INVISIBLE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff\u061c]")
+_NON_QURAN_CHARS = re.compile(
+    r"[^\u0621-\u063A\u0640-\u065F\u066E\u066F\u0670-\u06D3\u06D5-\u06DC"
+    r"\u06DF-\u06E8\u06EA-\u06EF\u06FA-\u06FC\u0750-\u077F\u08A0-\u08FF\s]"
+)
+
+
+def clean_quran_input(text: str) -> str:
+    s = unicodedata.normalize("NFKC", text)
+    s = _INVISIBLE.sub("", s)
+    s = s.replace("\u06CC", "\u064A").replace("\u06A9", "\u0643")
+    s = _NON_QURAN_CHARS.sub(" ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
 def norm_key(text: str) -> str:
     s = unicodedata.normalize("NFKD", text)
     s = re.sub(r"[\u200c\u200d\u200e\u200f\u061c]", "", s)
@@ -81,6 +100,18 @@ def _populate_verse_keys():
 load_data()
 _populate_verse_keys()
 
+# Ayah count per surah, and verses grouped by identical normalized text
+# (55:13 and its repeats, surahs that open with the same letters).
+surah_counts: dict[int, int] = {}
+for _v in verses:
+    surah_counts[_v["surah"]] = max(surah_counts.get(_v["surah"], 0), _v["ayah"])
+same_text_index: dict[str, list[dict]] = {}
+key_by_ref: dict[str, str] = {}
+for _v, _vk in verse_keys:
+    _k = _vk.replace(" ", "")
+    key_by_ref[f"{_v['surah']}:{_v['ayah']}"] = _k
+    same_text_index.setdefault(_k, []).append(_v)
+
 # ── Models ──
 class ValidateRequest(BaseModel):
     text: str
@@ -135,6 +166,9 @@ class ValidationResult(BaseModel):
     multi_verse: list[VerseSegment] | None = None
     unmatched_words: list[str] | None = None
     muqattaat_surahs: list[int] | None = None
+    # multi_verse only: True when the verses appear in this order in the Quran.
+    # Verses stitched together from different places are never reported valid.
+    consecutive: bool | None = None
 
 # ── Logic ──
 def analyze_fabrication(text: str) -> tuple[list[WordAnalysis], FabricationResult]:
@@ -182,12 +216,94 @@ def find_partial_matches(trimmed_key: str, limit: int = 3) -> tuple[list[str], i
     refs = []
     total = 0
     for v, verse_key in verse_keys:
-        verse_no_space = verse_key.replace(" ", "")
-        if trimmed_key in verse_key or no_space in verse_no_space:
+        if whole_word_match(verse_key, trimmed_key, no_space):
             total += 1
             if len(refs) < limit:
                 refs.append(f"{v['surah']}:{v['ayah']}")
     return refs, total
+
+
+def whole_word_match(verse_key: str, key: str, key_no_space: str) -> bool:
+    """Whole words only, so a fragment cut from inside a word never counts."""
+    if f" {key} " in f" {verse_key} ":
+        return True
+    words = verse_key.split(" ")
+    starts, ends, off = set(), set(), 0
+    for w in words:
+        starts.add(off)
+        off += len(w)
+        ends.add(off)
+    vns = "".join(words)
+    i = vns.find(key_no_space)
+    while i != -1:
+        if i in starts and i + len(key_no_space) in ends:
+            return True
+        i = vns.find(key_no_space, i + 1)
+    return False
+
+
+def follows(prev, cur) -> bool:
+    """Does cur come straight after prev in the mushaf? A Basmala (1:1) may sit
+    between the end of one surah and the start of the next."""
+    if cur["surah"] == prev["surah"] and cur["ayah"] == prev["ayah"] + 1:
+        return True
+    at_end = prev["ayah"] == surah_counts.get(prev["surah"])
+    if at_end and cur["surah"] == prev["surah"] + 1 and cur["ayah"] == 1:
+        return True
+    return at_end and cur["surah"] == 1 and cur["ayah"] == 1
+
+
+def _without_leading_basmalas(segs: list[VerseSegment]) -> list[VerseSegment]:
+    out = []
+    for i, seg in enumerate(segs):
+        nxt = segs[i + 1] if i + 1 < len(segs) else None
+        if seg.surah == 1 and seg.ayah == 1 and nxt and nxt.ayah == 1 and nxt.surah != 1:
+            continue
+        out.append(seg)
+    return out
+
+
+def order_segments(segs: list[VerseSegment]) -> list[VerseSegment] | None:
+    """Segments in mushaf order, or None when the verses were stitched together
+    from different places. Verses with identical text may be swapped to find
+    the order; swapping never changes what text matched."""
+    seq = _without_leading_basmalas(segs)
+    if not seq:
+        return None
+    options = []
+    for seg in seq:
+        lst = same_text_index.get(key_by_ref.get(f"{seg.surah}:{seg.ayah}", ""), [])
+        self_v = [v for v in lst if v["surah"] == seg.surah and v["ayah"] == seg.ayah]
+        options.append(self_v + [v for v in lst if v not in self_v])
+    for start in options[0]:
+        chain = [start]
+        for opts in options[1:]:
+            nxt = next((v for v in opts if follows(chain[-1], v)), None)
+            if nxt is None:
+                break
+            chain.append(nxt)
+        if len(chain) != len(seq):
+            continue
+        swap = {id(seg): v for seg, v in zip(seq, chain)}
+        out = []
+        for seg in segs:
+            v = swap.get(id(seg))
+            if v is None or (v["surah"] == seg.surah and v["ayah"] == seg.ayah):
+                out.append(seg)
+            else:
+                out.append(VerseSegment(reference=f"{v['surah']}:{v['ayah']}", surah=v["surah"],
+                                        ayah=v["ayah"], matched_text=v.get("displayText", v["text"])))
+        return out
+    return None
+
+
+def verse_range(segs: list[VerseSegment]) -> str:
+    """'112:1-4' for one surah, else 'first-last' like '1:7-2:1'."""
+    seq = _without_leading_basmalas(segs) or segs
+    a, b = seq[0], seq[-1]
+    if a.surah == b.surah:
+        return a.reference if a.ayah == b.ayah else f"{a.surah}:{a.ayah}-{b.ayah}"
+    return f"{a.reference}-{b.reference}"
 
 
 def find_multi_verse_match(trimmed_key: str) -> tuple[list[VerseSegment], list[str]]:
@@ -243,7 +359,7 @@ def find_multi_verse_match(trimmed_key: str) -> tuple[list[VerseSegment], list[s
 
 
 def validate_text(text: str) -> ValidationResult:
-    trimmed = text.strip()
+    trimmed = clean_quran_input(text)
     if not re.search(r"[\u0600-\u06FF]", trimmed):
         return ValidationResult(is_valid=False, match_type="none")
 
@@ -288,6 +404,7 @@ def validate_text(text: str) -> ValidationResult:
         return ValidationResult(
             is_valid=True,
             match_type="partial",
+            reference=partial_refs[0],
             normalized_input=key,
             partial_matches=partial_refs,
             partial_count=partial_count,
@@ -304,11 +421,16 @@ def validate_text(text: str) -> ValidationResult:
             len(mv_segments) >= 2
             and matched_input_words >= max(3, total_input_words * 0.5)
         ):
+            ordered = order_segments(mv_segments)
+            consecutive = ordered is not None
+            segs = ordered or mv_segments
             return ValidationResult(
-                is_valid=(len(mv_unmatched) == 0),
+                is_valid=(len(mv_unmatched) == 0 and consecutive),
+                consecutive=consecutive,
                 match_type="multi_verse",
+                reference=verse_range(segs),
                 normalized_input=key,
-                multi_verse=mv_segments,
+                multi_verse=segs,
                 unmatched_words=mv_unmatched if mv_unmatched else None,
             )
 

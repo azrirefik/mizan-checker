@@ -21,8 +21,10 @@ export interface QuranVerse {
     page: number;
     /** Juz (part) number (1-30) */
     juz: number;
-    /** English translation (Sahih International) */
+    /** English translation (Saheeh International, via QuranEnc.com), word for word */
     translation?: string;
+    /** The translation's own footnotes. Show them wherever you show `translation`. */
+    translationNotes?: string;
 }
 
 /**
@@ -64,7 +66,7 @@ export interface VerseSegment {
     ayah: number;
     /** Display text of the matched verse */
     matchedText: string;
-    /** English translation (Sahih International) */
+    /** English translation (Saheeh International, via QuranEnc.com), word for word */
     translation?: string;
 }
 
@@ -80,7 +82,7 @@ export interface ValidationResult {
     matchedVerse?: QuranVerse;
     /** Reference string like "2:255" */
     reference?: string;
-    /** English translation (Sahih International) */
+    /** English translation (Saheeh International, via QuranEnc.com), word for word */
     translation?: string;
     /** The normalized (stripped) input text that was checked */
     normalizedInput?: string;
@@ -191,6 +193,8 @@ export interface AnswerQuote {
     citedText?: string;
     /** Translation of the cited verse(s), when available */
     citedTranslation?: string;
+    /** Footnotes of the cited translation, when it has any */
+    citedTranslationNotes?: string;
 }
 
 /**

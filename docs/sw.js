@@ -1,7 +1,7 @@
 // Mizan service worker: makes the validator work fully offline after one visit.
 // Bump CACHE when the precached file list changes. Data and pages also refresh
 // in the background (stale-while-revalidate), so content updates still arrive.
-const CACHE = 'mizan-v5';
+const CACHE = 'mizan-v6';
 
 const PRECACHE = [
   './',

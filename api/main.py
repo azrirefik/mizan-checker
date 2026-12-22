@@ -188,6 +188,8 @@ class ValidationResult(BaseModel):
     reference: str | None = None
     matched_text: str | None = None
     translation: str | None = None
+    # Footnotes that belong to the translation. Show both together.
+    translation_notes: str | None = None
     corrected_text: str | None = None
     normalized_input: str | None = None
     word_analysis: list[WordAnalysis] | None = None
@@ -212,6 +214,7 @@ class AnswerQuote(BaseModel):
     reference_check: str = "none"
     cited_text: str | None = None
     cited_translation: str | None = None
+    cited_translation_notes: str | None = None
 
 
 class AnswerCheck(BaseModel):
@@ -428,6 +431,7 @@ def validate_text(text: str) -> ValidationResult:
             reference=ref,
             matched_text=matched,
             translation=first_v.get("translation") if first_v else None,
+            translation_notes=first_v.get("translationNotes") if first_v else None,
             normalized_input=key,
             muqattaat_surahs=muq_surahs,
         )
@@ -444,6 +448,7 @@ def validate_text(text: str) -> ValidationResult:
             reference=f"{verse['surah']}:{verse['ayah']}",
             matched_text=display_text,
             translation=verse.get("translation"),
+            translation_notes=verse.get("translationNotes"),
             corrected_text=None if is_exact else display_text,
             normalized_input=key,
             suggestions=[f"{v['surah']}:{v['ayah']}" for v in matches[1:4]] if len(matches) > 1 else None,
@@ -638,6 +643,7 @@ def validate_answer(text: str) -> AnswerCheck:
             else:
                 q.cited_text = " ".join(v.get("displayText", v["text"]) for v in rng)
                 q.cited_translation = " ".join(v["translation"] for v in rng if v.get("translation")) or None
+                q.cited_translation_notes = "\n".join(v["translationNotes"] for v in rng if v.get("translationNotes")) or None
                 q.reference_check = "matches" if citation_fits(quote_text, rng) else "mismatch"
         quotes.append(q)
     all_valid = bool(quotes) and all(

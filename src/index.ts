@@ -78,3 +78,8 @@ export type {
     QuoteAnalysis,
     LLMProcessorOptions,
 } from './llm-integration';
+
+import translationSource from '../data/translation-source.json';
+
+/** Credit for the English translation. Show it wherever you show a translation. */
+export const TRANSLATION_SOURCE = translationSource;

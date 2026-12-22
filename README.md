@@ -83,6 +83,7 @@ if (!result.allValid) {
 ## Limitations
 
 - Quran data is from [AlQuran.cloud](https://alquran.cloud/api): Uthmani script, plus Tanzil simple-clean for modern spelling. Text that mixes the two spellings inside one verse, or other scripts such as Indopak, may not match.
+- The English translation is Saheeh International (Noor International Center) from [QuranEnc.com](https://quranenc.com/en/browse/english_saheeh), version 1.1.2, unchanged and with its footnotes. If you show `translation`, also show `translationNotes` and the credit in `TRANSLATION_SOURCE`. The MIT license covers the code, not the translation. Update it with `npm run add-translation`.
 - Separate verses pasted one per line are checked line by line, so each gets its own verdict. Mizan does not claim they form one passage.
 - The LLM benchmark framework (`benchmark/`) is built, but no models have been run yet, so there are no published results.
 - The Chrome extension isn't on the Chrome Web Store yet, and it uses an older copy of the validator (no muqatta'at detection).

@@ -749,6 +749,7 @@ export class QuranValidator {
             }
             quote.citedText = range.map((v) => (v as QuranVerseWithDisplay).displayText || v.text).join(' ');
             quote.citedTranslation = range.map((v) => v.translation).filter(Boolean).join(' ') || undefined;
+            quote.citedTranslationNotes = range.map((v) => v.translationNotes).filter(Boolean).join('\n') || undefined;
             quote.referenceCheck = this.citationFits(quoteText, range) ? 'matches' : 'mismatch';
             return quote;
         });

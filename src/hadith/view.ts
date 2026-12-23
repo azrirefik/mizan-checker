@@ -6,7 +6,7 @@ import type { Collection, Hadith } from './types';
 // Turns a check result into plain data for the page. The page only escapes and
 // draws it, so every decision about what to show is here, where it is tested.
 
-export type Mark = 'match' | 'changed' | 'added' | 'missing';
+export type Mark = 'match' | 'spelled' | 'changed' | 'added' | 'missing';
 /** A piece of text, with a mark or without */
 export interface Seg {
     t: string;
@@ -31,8 +31,14 @@ export interface ResultView {
     wording: Wording;
     title: string;
     text: string;
-    /** Says that only a part was compared. Shown right beside the title. */
+    /** Says that only a part was compared, or that the quote is cut or joined. Shown right beside the title. */
     aside?: string;
+    /** Must be easy to see: the narrator, or "Allah said", is not in this narration */
+    warnings: string[];
+    /** The end of the matched part, marked, and the words of the hadith that come after it */
+    goesOn?: { note: string; text: Seg[] };
+    /** Matched words that the source spells in another way */
+    spelling?: { yours: string; source: string }[];
     notes: string[];
     yours: Seg[];
     /** Only for "differs": the same part of the hadith */
@@ -116,6 +122,34 @@ function spaceAfter(t: string, i: number): number {
 }
 const spaceBefore = (t: string, i: number) => t.slice(0, i).search(/\s\S*$/) + 1;
 
+/** One matched part, with the words that are spelled differently marked in their own way. */
+function matchMarks(text: string, start: number, end: number, spelled: [number, number][]): { start: number; end: number; k: Mark }[] {
+    const out: { start: number; end: number; k: Mark }[] = [];
+    let at = start;
+    const match = (to: number) => {
+        if (HAS_WORD.test(text.slice(at, to))) out.push({ start: at, end: to, k: 'match' });
+    };
+    for (const [a, b] of spelled) {
+        // Up to the last word before it. A mark that ends where a word starts would take that word too.
+        match(at + text.slice(at, a).replace(/[^\p{L}\p{M}\p{N}]+$/u, '').length);
+        out.push({ start: a, end: b, k: 'spelled' });
+        at = b;
+    }
+    match(end);
+    return out;
+}
+
+/** The last words of the match and what the hadith says next. */
+function nextWords(text: string, start: number, [from, to]: [number, number]): Seg[] {
+    const matched = text.slice(start, from).trimEnd();
+    const cut = matched.length > CONTEXT ? spaceBefore(matched, matched.length - CONTEXT) : 0;
+    return [
+        ...(cut ? [{ t: '… ' }] : []),
+        { t: matched.slice(cut), k: 'match' },
+        { t: text.slice(start + matched.length, to) + (HAS_WORD.test(text.slice(to)) ? ' …' : '') },
+    ];
+}
+
 /** The pasted quote with the compared part marked. Long text is shortened with "…". */
 function yourQuote(text: string, r: HadithResult): Seg[] {
     const out: Seg[] = [];
@@ -125,10 +159,10 @@ function yourQuote(text: string, r: HadithResult): Seg[] {
         const from = before.length > CONTEXT ? spaceBefore(before, before.length - CONTEXT) : 0;
         out.push({ t: (from ? '… ' : '') + before.slice(from) });
     }
-    const k: { k?: Mark } = r.wording === 'same' || r.part ? { k: 'match' } : {};
     const q = r.quote;
-    if (q.length <= LONG) out.push({ t: q, ...k });
-    else out.push({ t: q.slice(0, spaceAfter(q, 250)), ...k }, { t: ' … ' }, { t: q.slice(spaceBefore(q, q.length - 125)), ...k });
+    const marks = r.wording === 'same' || r.part ? matchMarks(q, 0, q.length, (r.spelling ?? []).map((s) => s.quoteRange)) : [];
+    if (q.length <= LONG) out.push(...segments(q, 0, q.length, marks));
+    else out.push(...segments(q, 0, spaceAfter(q, 250), marks), { t: ' … ' }, ...segments(q, spaceBefore(q, q.length - 125), q.length, marks));
     if (r.part && after.trim()) {
         const to = after.length > CONTEXT ? spaceAfter(after, CONTEXT) : after.length;
         out.push({ t: after.slice(0, to) + (to < after.length ? ' …' : '') });
@@ -166,34 +200,41 @@ function linkTo(h: Hadith): string | undefined {
     return /^\d+[a-z]*$/.test(h.n) && !NO_LINK.has(`${h.c}:${h.n}`) ? `https://sunnah.com/${h.c}:${h.n}` : undefined;
 }
 
-function card(h: Hadith, start: number, end: number, full = true): HadithCard {
+function card(h: Hadith, start: number, end: number, full = true, spelled: [number, number][] = []): HadithCard {
     const link = linkTo(h);
     return {
         c: h.c,
         n: h.n,
         source: sourceName(h),
-        ...(full && { text: segments(h.text, 0, h.text.length, [{ start, end, k: 'match' }]) }),
+        ...(full && { text: segments(h.text, 0, h.text.length, matchMarks(h.text, start, end, spelled)) }),
         ...(full && h.attribution && { attribution: h.attribution }),
         grade: gradeView(h),
         ...(link && { link }),
     };
 }
 
+const WARNINGS = [NOTE_TEXT.narrator, NOTE_TEXT.god];
+/** Notes that are not in the list of small notes. They have a place of their own. The one about spelling is said by the sentence under the title. */
+const OWN_PLACE = [NOTE_TEXT.part, NOTE_TEXT.cut, NOTE_TEXT.many, NOTE_TEXT.goesOn, NOTE_TEXT.spelling, ...WARNINGS];
+
 function resultView(text: string, r: HadithResult, uncheckedText: boolean): ResultView {
     const found = r.match ?? r.close;
     const words = wordingView(r);
-    const aside = r.part ? NOTE_TEXT.part : uncheckedText && found ? PAGE_TEXT.onlyQuote : undefined;
+    const aside = [r.joined && NOTE_TEXT[r.joined], r.part ? NOTE_TEXT.part : uncheckedText && found && PAGE_TEXT.onlyQuote].filter(Boolean).join(' ');
     const view: ResultView = {
         wording: r.wording,
         title: words.title,
         text: words.text,
         ...(aside && { aside }),
-        notes: words.notes.filter((n) => n !== NOTE_TEXT.part),
+        warnings: words.notes.filter((n) => WARNINGS.includes(n)),
+        ...(r.match && r.goesOn && { goesOn: { note: NOTE_TEXT.goesOn, text: nextWords(r.match.hadith.text, r.match.start, r.goesOn) } }),
+        ...(r.spelling?.length && { spelling: r.spelling.map(({ yours, source }) => ({ yours, source })) }),
+        notes: words.notes.filter((n) => !OWN_PLACE.includes(n)),
         yours: yourQuote(text, r),
         differences: [],
         ...(r.grade && { grade: { ...r.grade, notes: r.grade.notes.filter((n) => n !== GRADE_TEXT.original) } }),
         ...(r.grade?.notes.includes(GRADE_TEXT.original) && { gradeOf: GRADE_TEXT.original }),
-        ...(found && { hadith: card(found.hadith, found.start, found.end) }),
+        ...(found && { hadith: card(found.hadith, found.start, found.end, true, r.spelling?.map((s) => s.textRange)) }),
         others: r.others.map((m, i) => card(m.hadith, m.start, m.end, i < MAX_FULL)),
     };
     if (r.wording === 'verse' || r.alsoVerse) view.verse = r.quote;

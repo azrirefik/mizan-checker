@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
-import { checkHadith, MAX_QUOTES, MESSAGE_TEXT, NOTE_TEXT } from './check';
+import { checkHadith, MAX_QUOTES, MESSAGE_TEXT, NOTE_TEXT, SPELLING_TEXT } from './check';
 import { GRADE_TEXT, gradeView } from './grade';
 import { HadithIndex } from './index';
 import type { Collection, Grade, Hadith } from './types';
@@ -13,6 +13,9 @@ const list = [
     make('hadeethenc', 'عن عمر رضي الله عنه قال: «إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى»، متفق عليه', 'source', sahih),
     make('bukhari', 'المسلم من سلم المسلمون من لسانه ويده والمهاجر من هجر ما نهى الله عنه', 'collection'),
     make('bukhari', 'فقرأ قل هو الله أحد الله الصمد ثم ركع', 'collection'),
+    make('bukhari', 'عن أبي أيوب قال لا يحل لرجل أن يهجر أخاه فوق ثلاث ليال يلتقيان فيعرض هذا', 'collection'),
+    make('bukhari', 'كُلُّ أُمَّتِي يَدْخُلُونَ الْجَنَّةَ إِلَّا مَنْ أَبَى', 'collection'),
+    make('bukhari', 'لا يؤمن أحدكم حتى يحب لأخيه ما يحب لنفسه', 'collection'),
 ];
 const index = new HadithIndex(list);
 const isVerse = (t: string) => ['إن الله مع الصابرين', 'قل هو الله أحد الله الصمد'].includes(t.trim());
@@ -52,6 +55,43 @@ describe('what the page shows', () => {
         expect([marked(r.theirs!, 'changed'), marked(r.theirs!, 'missing')]).toEqual([['المسلمون'], ['هجر']]);
         expect(r.gradeOf).toBe(GRADE_TEXT.original);
         expect(r.grade!.notes).not.toContain(GRADE_TEXT.original);
+    });
+
+    it('says beside the title that a quote is cut, or joins different hadiths', () => {
+        const cut = see('«المسلم من سلم المسلمون ... والمهاجر من هجر ما نهى الله عنه»').results;
+        expect(cut.map((r) => [r.wording, r.aside])).toEqual([['same', NOTE_TEXT.cut], ['same', NOTE_TEXT.cut]]);
+        const many = see('كل أمتي يدخلون الجنة إلا من أبى لا يؤمن أحدكم حتى يحب لأخيه ما يحب لنفسه').results;
+        expect(many.map((r) => [r.wording, r.aside])).toEqual([['same', NOTE_TEXT.many], ['same', NOTE_TEXT.many]]);
+        for (const r of [...cut, ...many]) for (const n of [NOTE_TEXT.cut, NOTE_TEXT.many]) expect(r.notes).not.toContain(n);
+    });
+
+    it('shows what comes next when the quote stops before a condition', () => {
+        const [r] = see('لا يحل لرجل أن يهجر أخاه').results;
+        expect(r.goesOn!.note).toBe(NOTE_TEXT.goesOn);
+        expect(r.goesOn!.text[0]).toEqual({ t: 'لا يحل لرجل أن يهجر أخاه', k: 'match' });
+        expect(r.goesOn!.text[1].t).toMatch(/^ فوق ثلاث ليال/);
+        expect(r.goesOn!.text[1].k).toBeUndefined();
+        expect(list[3].text).toContain(join(r.goesOn!.text).replace(' …', ''));
+        expect(r.notes).not.toContain(NOTE_TEXT.goesOn);
+        expect(see('إنما الأعمال بالنيات').results[0].goesOn).toBeUndefined();
+    });
+
+    it('marks a word that is spelled differently in both texts, and lists the pair', () => {
+        const [r] = see('كل أمتي يدخلون الجنة إلا من أبي').results;
+        expect(r.wording).toBe('same');
+        expect(r.spelling).toEqual([{ yours: 'أبي', source: 'أَبَى' }]);
+        expect(r.text).toBe(SPELLING_TEXT);
+        expect([marked(r.yours, 'spelled'), marked(r.hadith!.text!, 'spelled')]).toEqual([['أبي'], ['أَبَى']]);
+        expect([join(r.yours), join(r.hadith!.text!)]).toEqual(['كل أمتي يدخلون الجنة إلا من أبي', list[4].text]);
+        expect(r.notes).not.toContain(NOTE_TEXT.spelling);
+    });
+
+    it('a narrator or "Allah said" that is not in the narration is a warning, not a small note', () => {
+        const narrator = see('عن عائشة رضي الله عنها قالت: قال رسول الله ﷺ: «إنما الأعمال بالنيات»').results[0];
+        expect([narrator.warnings, narrator.notes.includes(NOTE_TEXT.narrator)]).toEqual([[NOTE_TEXT.narrator], false]);
+        const god = see('قال الله تعالى: «إنما الأعمال بالنيات»').results[0];
+        expect([god.warnings, god.notes.includes(NOTE_TEXT.god)]).toEqual([[NOTE_TEXT.god], false]);
+        expect(see('إنما الأعمال بالنيات').results[0].warnings).toEqual([]);
     });
 
     it('several quotes: a summary and what was not checked', () => {

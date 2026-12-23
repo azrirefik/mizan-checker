@@ -1,11 +1,19 @@
 // Mizan service worker: makes the validator work fully offline after one visit.
 // Bump CACHE when the precached file list changes. Data and pages also refresh
 // in the background (stale-while-revalidate), so content updates still arrive.
-const CACHE = 'mizan-v7';
+const CACHE = 'mizan-v8';
+
+// The hadith collections are large. mizan-hadith.js checks each file against the
+// hash in its manifest, and only then keeps it here. The address of a file holds
+// its hash, so new data never mixes with old. This worker leaves the cache alone.
+const HADITH_CACHE = 'mizan-hadith-v1';
 
 const PRECACHE = [
   './',
   'index.html',
+  'hadith.html',
+  // npm run build:browser writes this number, and the same one in hadith.html
+  'mizan-hadith.js?v=87e9122b0382',
   'about.html',
   'methodology.html',
   'manifest.json',
@@ -24,10 +32,10 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  // Delete only old Mizan caches, never the current one.
+  // Delete only old Mizan caches, never the current ones.
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('mizan-') && k !== CACHE && k !== HADITH_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -45,6 +53,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // fonts etc. go straight to the network
+
+  if (url.pathname.includes('/hadith-data/')) return; // mizan-hadith.js keeps its own checked copy
 
   // Page loads: network first so new versions show up, cached page when offline.
   // ignoreSearch so old links with a query string still open offline.

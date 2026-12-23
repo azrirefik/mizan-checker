@@ -74,6 +74,10 @@ button{font:inherit;color:inherit;cursor:pointer} ::selection{background:var(--a
 .intro{max-width:var(--maxw);margin:0 auto;padding:clamp(40px,7vw,72px) clamp(16px,4vw,32px) clamp(20px,3vw,32px)}
 .eyebrow{font-family:var(--font-mono);font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:var(--accent);margin-bottom:14px;display:flex;align-items:center;gap:10px}
 .eyebrow::before{content:"";width:22px;height:1px;background:var(--accent)}
+.modules{display:inline-flex;gap:4px;padding:4px;margin-bottom:26px;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface)}
+.modules a{padding:8px 20px;border-radius:var(--r);font-size:15px;color:var(--muted);text-decoration:none}
+.modules a:hover{color:var(--fg);background:var(--accent-soft)}
+.modules a[aria-current]{background:var(--accent);color:var(--accent-fg);font-weight:600}
 .intro h1{font-size:clamp(30px,5vw,46px);max-width:18ch;letter-spacing:-0.02em}
 .intro .lede{margin-top:14px;max-width:52ch;color:var(--muted);font-size:clamp(15px,1.6vw,17px)}
 
@@ -245,6 +249,7 @@ textarea#input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accen
 </header>
 
 <section class="intro">
+  <nav class="modules" aria-label="What to check"><a href="index.html" aria-current="page">Quran</a><a href="hadith.html">Hadith</a></nav>
   <div class="eyebrow">Validator</div>
   <h1>Verify an Arabic verse is truly from the Quran.</h1>
   <p class="lede">Paste what an AI told you, or any Arabic passage. Mizan finds each Quran quote, checks it against all 6,236 verses in Uthmani and modern spelling, and tells you whether the surah and ayah it was given are right.</p>
@@ -855,6 +860,7 @@ function renderAnswer(quotes) {
     } else if (c.kind === 'multi') {
       html += `<p class="cite">Pieces of ${c.mv.segments.map(s => esc(s.reference)).join(', ')}, which do not appear together in this order.</p>`;
     }
+    if (title === 'Not in the Quran') html += hadithLine(q.quote);
     if (q.referenceCheck === 'matches') {
       html += `<p class="cite">The answer cites <strong>${esc(q.cited)}</strong>, which is correct.</p>`;
     } else if (q.referenceCheck === 'not_found') {
@@ -1136,13 +1142,18 @@ function renderMultiVerseResult(text, mv) {
   return html;
 }
 
+// The part after # is never sent to a server.
+function hadithLine(text) {
+  return `<p class="cite">Is this a hadith? <a href="hadith.html#q=${btoa(unescape(encodeURIComponent(text)))}">Check it in the Hadith module.</a></p>`;
+}
+
 function renderNotMatchResult(text, fab) {
   let html = `<div class="result">`;
   html += `<div class="block"><div class="kicker">Result</div>
     <div class="status"><span class="badge danger"><span class="dot"></span>Not found in the Quran</span><p class="summary">This exact sequence does not match any verse in the Uthmani corpus. The word-by-word analysis below distinguishes Quranic vocabulary from fabricated wording.</p></div></div>`;
 
   html += `<div class="block"><div class="kicker">Entered text</div>
-    <div class="verse-frame"><div class="text">${esc(text)}</div></div></div>`;
+    <div class="verse-frame"><div class="text">${esc(text)}</div></div>${hadithLine(text)}</div>`;
 
   if (fab.words.length > 0) {
     html += `<div class="block"><div class="kicker">Word-by-word analysis</div><div class="words">`;

@@ -75,6 +75,23 @@ describe('grades', () => {
         expect(data.nasai.find((h) => h.n === '5439')?.levelDiffers).toBe(true);
     });
 
+    it('flags a shown grade that another scholar in the same source disputes', () => {
+        const get = (c: Collection, n: string) => data[c].find((h) => h.n === n)!;
+        // Zubair Ali Zai: not weak. Al-Albani, Al Arnaut and Abd al-Baqi: weak.
+        expect(get('ibnmajah', '2018').othersDiffer).toBe('weak');
+        // Every scholar in the entry says it is not weak.
+        expect(get('ibnmajah', '1067').gradeState).toBe('confirmed');
+        expect(get('ibnmajah', '1067')).not.toHaveProperty('othersDiffer');
+        for (const h of all) {
+            if (h.othersDiffer === undefined) continue;
+            expect(h.gradeState, `${h.c} ${h.n}`).toBe('confirmed');
+            if (h.grades[0].cls === 'weak' || h.grades[0].cls === 'fabricated') expect(h.othersDiffer).toBe('not weak');
+            if (h.grades[0].cls === 'sound' || h.grades[0].cls === 'good') expect(h.othersDiffer).toBe('weak');
+        }
+        for (const c of FOUR)
+            expect(count(data[c].flatMap((h) => h.othersDiffer ?? [])), c).toEqual(audit.grades[c].othersDiffer.all);
+    });
+
     it('gives Bukhari and Muslim a collection status and no grade', () => {
         for (const h of [...data.bukhari, ...data.muslim]) expect(h.grades).toEqual([]);
         expect(new Set(data.bukhari.map((h) => h.gradeState))).toEqual(new Set(['collection']));
@@ -254,6 +271,21 @@ describe.skipIf(!existsSync(`${CACHE}/hadith-api/info.json`))('against the raw f
             const h = raw[Math.floor(next() * raw.length)];
             const built = byId.get(h.id)!;
             expect([built.text, built.grades[0].text, built.attribution]).toEqual([h.hadeeth, h.grade, h.attribution]);
+        }
+    });
+
+    it('flags exactly the hadiths where the raw entry has a grade on the other side', () => {
+        const weak = (g: string) => /daif|munkar|shadh|mawdu|batil/i.test(g);
+        const notWeak = (g: string) => /sahih|hasan/i.test(g) && !weak(g);
+        for (const c of FOUR) {
+            const raw = new Map<string, any[]>();
+            for (const h of json(`${CACHE}/hadith-api/${c}.json`).hadiths) raw.set(h.text, [...(raw.get(h.text) ?? []), h]);
+            for (const h of data[c]) {
+                if (h.gradeState !== 'confirmed') continue;
+                const others = raw.get(h.text)![0].grades.filter((g: any) => g.name !== h.grades[0].by).map((g: any) => g.grade);
+                const want = weak(h.grades[0].text) ? (others.some(notWeak) ? 'not weak' : undefined) : others.some(weak) ? 'weak' : undefined;
+                if (h.othersDiffer !== want) expect(h.othersDiffer, `${c} ${h.n}: ${others}`).toBe(want);
+            }
         }
     });
 

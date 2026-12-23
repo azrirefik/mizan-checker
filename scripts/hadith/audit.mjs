@@ -11,6 +11,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BOOKS, SCHOLAR, cache, carries, grader, kept, letter, loadBook, loadConfirming, loadHadeethEnc, readJson, root, sha256, weakOrNot, wordList } from './lib.mjs';
 
+const LIMITED = /isnaad|sanad|maqtu|mauquf|muquf|mursal/i; // only the chain, or not the Prophet's words
 const RUN = 5; // words in a row that another text must also have
 const gradeMap = kept('grade-map.json');
 const excluded = kept('excluded.json');
@@ -143,6 +144,13 @@ for (const book of BOOKS) {
     h.soundOrGood = a === 'ok' && mine !== theirs ? `${mine}, check set says ${theirs}` : null;
     h.weakOrFabricated = a === 'weak' && cls !== 'fabricated' && saysFabricated;
     h.levelDiffers = Boolean(h.soundOrGood || h.weakOrFabricated);
+    // Another scholar in the same entry is on the other side of weak or not weak.
+    // A grade of only the chain, or of a companion's words, counts by its side too:
+    // a reader must not think that nobody disputes the grade.
+    const against = h.grades.filter((g) => g.name !== scholar.by && weakOrNot(g.grade) && weakOrNot(g.grade) !== a);
+    const direction = a === 'ok' ? 'weak' : 'not weak';
+    if (against.length) h.othersDiffer = direction;
+    h.othersDifferOnTheWhole = !LIMITED.test(own[0].grade) && against.some((g) => !LIMITED.test(g.grade)) ? direction : null;
   }
   const because = (why) => list.filter((h) => h.why === why).map((h) => h.n);
   gradeAudit[book] = {
@@ -153,6 +161,10 @@ for (const book of BOOKS) {
     levelDiffers: {
       soundAgainstGood: tally(list.map((h) => h.soundOrGood).filter(Boolean)),
       weakAgainstFabricated: list.filter((h) => h.weakOrFabricated).map((h) => h.n),
+    },
+    othersDiffer: {
+      all: tally(list.map((h) => h.othersDiffer).filter(Boolean)),
+      withoutGradesOfOnlyAPart: tally(list.map((h) => h.othersDifferOnTheWhole).filter(Boolean)),
     },
   };
 }
@@ -230,7 +242,7 @@ writeFileSync(join(root, 'hadith-data', 'audit.json'), pretty + '\n');
 const results = Object.fromEntries(
   Object.entries(lists).map(([c, list]) => [
     c,
-    list.map((h) => ({ id: h.id ?? h.hadithnumber, n: h.n, gradeState: h.gradeState, grade: h.grade, levelDiffers: h.levelDiffers, unconfirmed: h.unconfirmed })),
+    list.map((h) => ({ id: h.id ?? h.hadithnumber, n: h.n, gradeState: h.gradeState, grade: h.grade, levelDiffers: h.levelDiffers, othersDiffer: h.othersDiffer, unconfirmed: h.unconfirmed })),
   ])
 );
 writeFileSync(join(cache, 'audit-results.json'), JSON.stringify(results));

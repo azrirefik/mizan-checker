@@ -28,3 +28,6 @@ smoke-test.js
 *.tgz
 __pycache__/
 mizan-extension-*.zip
+
+# Hadith source downloads
+.cache/

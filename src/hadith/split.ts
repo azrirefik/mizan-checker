@@ -1,0 +1,80 @@
+import { isBookName, startsComment, startsIntro } from './frame';
+import { words } from './words';
+
+// An answer without quotation marks can still hold several hadiths, with labels
+// and comments between them. This file finds the places where one may end.
+// Cutting here proves nothing: each piece is still compared word by word.
+
+export interface Atom {
+    start: number;
+    end: number;
+    /** A new line or a full stop stands before it. Otherwise it is part of the same sentence. */
+    hard: boolean;
+    /** The first one after an opening bracket, the last one before a closing bracket */
+    opens: boolean;
+    closes: boolean;
+    /** First one of a list item */
+    item: boolean;
+    /** A label, a heading, a source note or the start of a comment */
+    comment: boolean;
+}
+
+/** Most pieces looked at in one text. The rest counts as not checked. */
+const MAX_ATOMS = 1000;
+
+const LIST_MARK = /^[ \t>]*(?:[-*•–]|[\d٠-٩]{1,3}[.)-])[ \t]+/;
+// A question mark is not here: in a hadith the answer follows it.
+const HARD = /\n|<(?:br|\/?(?:p|div|li|h\d))\b[^<>]*>|(?<!\.)[.!](?![.])(?=\s|$|[»"”*)\]])/;
+const SEPARATOR = new RegExp(`${HARD.source}|\\*\\*|__|[:؛;()（）\\[\\]]`, 'g');
+
+/** Dots that show a cut */
+export const DOTS = /…|\.{2,}/;
+
+export function atoms(text: string, from: number, to: number): Atom[] {
+    const out: Atom[] = [];
+    let hard = true;
+    let item = false;
+    let heading = false;
+    let opens = false;
+    const add = (start: number, end: number, label: boolean) => {
+        const piece = text.slice(start, end);
+        const list = words(piece);
+        if (!list.length) return;
+        let at = 0;
+        let comment = heading || label || startsComment(list, 0) || (isBookName(list, 0) && list.length < 6);
+        for (let i = 1; i <= list.length; i++) {
+            // Inside a sentence, a comment or the next introduction can start with no mark before it.
+            const next = i < list.length && startsComment(list, i);
+            if (i < list.length && !next && !(comment && startsIntro(list, i))) continue;
+            out.push({ start: start + list[at].start, end: start + list[i - 1].end, hard, item, comment, opens, closes: false });
+            hard = item = opens = false;
+            comment = next;
+            at = i;
+        }
+    };
+    const open = (at: number) => {
+        const line = text.slice(at, to);
+        if (/^[ \t]*#/.test(line)) heading = true;
+        const m = LIST_MARK.exec(line);
+        if (m) item = true;
+        return at + (m?.[0].length ?? 0);
+    };
+    let at = open(from);
+    SEPARATOR.lastIndex = at;
+    for (let m = SEPARATOR.exec(text); m && m.index < to && out.length < MAX_ATOMS; m = SEPARATOR.exec(text)) {
+        if (m.index < at) continue;
+        // "Hadiths about knowledge:" at the end of a line is a label.
+        const label = m[0] === ':' && /^[\s*_]*(\n|$)/.test(text.slice(m.index + 1, m.index + 20)) && !words(text.slice(at, m.index)).some((_, i, l) => startsIntro(l, i));
+        add(at, m.index, label);
+        at = m.index + m[0].length;
+        if (/[)）]/.test(m[0]) && out.length) out[out.length - 1].closes = true;
+        opens = /[(（]/.test(m[0]) || (opens && m[0] !== '\n');
+        if (new RegExp(`^(?:${HARD.source})$`).test(m[0]) || /^[.!]$/.test(m[0])) hard = true;
+        if (m[0] === '\n') {
+            heading = item = false;
+            at = open(at);
+        }
+    }
+    if (out.length < MAX_ATOMS) add(at, to, false);
+    return out;
+}

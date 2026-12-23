@@ -82,6 +82,9 @@ ul.refs a{font-family:var(--font-mono);font-size:12px}
 .foot .sep{color:var(--border-2)}
 .foot .right{margin-left:auto;font-family:var(--font-mono);font-size:11px;letter-spacing:0.06em}
 @media (max-width:420px){ .brand-name .ar{display:none} }
+section .plain{padding-left:20px;margin:0 0 1em} section .plain li{margin:5px 0}
+#hadith{scroll-margin-top:64px}
+@media (max-width:420px){ .site-inner{gap:8px} .nav{gap:0} .nav a{padding:8px} }
 </style>
 </head>
 <body>
@@ -131,6 +134,18 @@ ul.refs a{font-family:var(--font-mono);font-size:12px}
     </div>
   </section>
 
+  <section id="hadith">
+    <h2>The Hadith module</h2>
+    <p>AI tools also misquote hadiths. And a quote can be word for word correct and still be a weak hadith. The <a href="hadith.html">Hadith module</a> compares a pasted Arabic hadith with 37,605 hadiths from seven collections. It says if the wording is the same, and shows the grade that named sources gave.</p>
+    <ul class="plain">
+      <li>It is new. The texts and grades were compared between data sources by computer. A hadith specialist has not reviewed them yet, and no grade was checked against a printed book.</li>
+      <li>It does not give its own grades or rulings. For religious decisions, ask a scholar.</li>
+      <li>&ldquo;Not found&rdquo; means only that the text is not in these collections. It does not prove that it is false.</li>
+      <li>Your text stays on your device. The page downloads the collections, about 7.5 MB, and your browser keeps a copy for offline use. The copy takes about 45 MB.</li>
+    </ul>
+    <p>The <a href="methodology.html#hadith">methodology</a> has the rules, the numbers and the limits. If you see a mistake, please <a href="https://github.com/azrirefik/mizan-checker/issues/new?title=Hadith%20module" target="_blank" rel="noopener noreferrer">report it</a>.</p>
+  </section>
+
   <section>
     <h2>Data &amp; attribution</h2>
     <p>The Qur&rsquo;anic text is not Mizan&rsquo;s own; it is derived from the publicly maintained Uthmani transcription by the Tanzil project, accessed via the AlQuran.cloud API. Full credit for the text data belongs to Tanzil.</p>
@@ -138,13 +153,15 @@ ul.refs a{font-family:var(--font-mono);font-size:12px}
       <li><span class="t">Tanzil: Quran text project</span><span class="d">Uthmani orthography, the authoritative source of all verse text used here.</span><a href="https://tanzil.net" target="_blank" rel="noopener">tanzil.net ↗</a></li>
       <li><span class="t">AlQuran.cloud: Quran API</span><span class="d">REST API providing Tanzil Uthmani text in JSON format for programmatic access.</span><a href="https://alquran.cloud" target="_blank" rel="noopener">alquran.cloud ↗</a></li>
       <li><span class="t">QuranEnc.com: English translation</span><span class="d">Saheeh International, published by Noor International Center, version 1.1.2, shown unchanged with its footnotes.</span><a href="https://quranenc.com/en/browse/english_saheeh" target="_blank" rel="noopener">quranenc.com</a></li>
-      <li><span class="t">Scheherazade New</span><span class="d">Arabic typeface by SIL International, used for verse display.</span><a href="https://fonts.google.com/specimen/Scheherazade+New" target="_blank" rel="noopener">Google Fonts ↗</a></li>
+      <li><span class="t">HadeethEnc.com: hadiths</span><span class="d">Arabic v1.8.0 and English v1.25.0. Hadith texts, grades, English and explanations, shown unchanged.</span><a href="https://hadeethenc.com" target="_blank" rel="noopener noreferrer">hadeethenc.com</a></li>
+      <li><span class="t">hadith-api by fawazahmed0</span><span class="d">Version df57907. Texts of six hadith books, and scholars&rsquo; grades for four of them.</span><a href="https://github.com/fawazahmed0/hadith-api" target="_blank" rel="noopener noreferrer">github.com/fawazahmed0/hadith-api</a></li>
+      <li><span class="t">Scheherazade New</span><span class="d">Arabic typeface by SIL International, used for Arabic text.</span><a href="https://fonts.google.com/specimen/Scheherazade+New" target="_blank" rel="noopener">Google Fonts ↗</a></li>
     </ul>
   </section>
 
   <section>
     <h2>The project</h2>
-    <p>Mīzān is open source, a single static HTML file, no build step, no framework, no server. It loads the corpus once and runs entirely in the browser. Contributions and corrections are welcome.</p>
+    <p>Mīzān is open source. It is a small static site with no framework and no server. It loads its data once and runs entirely in the browser. Contributions and corrections are welcome.</p>
     <div class="contact">
       <a class="btn solid" href="https://github.com/azrirefik/mizan-checker" target="_blank" rel="noopener">View on GitHub →</a>
       <a class="btn" href="methodology.html">Read the methodology</a>
@@ -156,6 +173,7 @@ ul.refs a{font-family:var(--font-mono);font-size:12px}
   <span>Mīzān, a Qur&rsquo;an text validation tool.</span>
   <span class="sep">·</span>
   <a href="index.html">Validator</a>
+  <a href="hadith.html">Hadith</a>
   <a href="methodology.html">Methodology</a>
   <span class="right">Uthmani text · Tanzil</span>
 </footer>

@@ -1,0 +1,55 @@
+{
+  "hadeethenc": {
+    "name": "HadeethEnc.com",
+    "url": "https://hadeethenc.com",
+    "licence": "Free to republish if the content is not modified, added to or deleted, HadeethEnc.com is credited, and the version number is stated. Offline use in applications is allowed. See https://hadeethenc.com/llms.txt and the terms on the home page.",
+    "version": { "ar": "v1.8.0", "en": "v1.25.0" },
+    "updated": { "ar": "2026-10-14", "en": "2026-05-10" },
+    "fetched": "2026-12-23",
+    "shipped": true
+  },
+  "hadith-api": {
+    "name": "hadith-api by fawazahmed0",
+    "url": "https://github.com/fawazahmed0/hadith-api",
+    "licence": "Unlicense. The text and grades were gathered from other sites.",
+    "version": "df57907be35291c91ad6a6691180e22ca9920784",
+    "fetched": "2026-12-23",
+    "shipped": true
+  },
+  "open-hadith-data": {
+    "name": "Open-Hadith-Data",
+    "url": "https://github.com/mhashim6/Open-Hadith-Data",
+    "licence": "ODbL 1.0",
+    "version": "1515f6cba21efed20d8916bf55acef1dffa0d2d5",
+    "fetched": "2026-12-23",
+    "shipped": false,
+    "usedFor": "Yes or no: is this run of words in a second text"
+  },
+  "islamiceval": {
+    "name": "IslamicEval 2026, six hadith books",
+    "url": "https://github.com/Watheq9/IslamicEval2026",
+    "licence": "CC BY 4.0",
+    "version": "d2db5e28253e3cd6da4495c9cd96edda2e6f7c50",
+    "fetched": "2026-12-23",
+    "shipped": false,
+    "usedFor": "Yes or no: is this run of words in a second text"
+  },
+  "sunnah-check": {
+    "name": "Sunnah Hadith Dataset by meeAtif, gathered from Sunnah.com",
+    "url": "https://huggingface.co/datasets/meeAtif/hadith_datasets",
+    "licence": "Marked MIT by the person who gathered it. The content comes from Sunnah.com.",
+    "version": "cd62605e4fef3c46968a5f9fdcccbbbffdf631b5",
+    "fetched": "2026-12-23",
+    "shipped": false,
+    "usedFor": "Yes or no: does the grade agree, and is the hadith number right"
+  },
+  "leeds-ksu": {
+    "name": "LK Hadith Corpus, Leeds University and King Saud University",
+    "url": "https://github.com/ShathaTm/LK-Hadith-Corpus",
+    "licence": "No licence stated. The authors ask for a citation of their paper.",
+    "version": "c45fa64aa40bf1d4a34b9b35359640a583b02881",
+    "fetched": "2026-12-23",
+    "shipped": false,
+    "usedFor": "A separate spot check of shown grades. The scripts do not read it."
+  }
+}

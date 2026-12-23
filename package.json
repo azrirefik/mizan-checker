@@ -19,7 +19,7 @@
     ],
     "scripts": {
         "build": "tsup src/index.ts --format cjs,esm --dts --clean",
-        "build:browser": "esbuild src/browser.ts --bundle --format=iife --global-name=Mizan --minify --charset=utf8 --target=es2020 --outfile=docs/mizan.js",
+        "build:browser": "esbuild src/browser.ts --bundle --format=iife --global-name=Mizan --minify --charset=utf8 --target=es2020 --outfile=docs/mizan.js && node scripts/build-hadith-worker.mjs",
         "dev": "tsup src/index.ts --format cjs,esm --dts --watch",
         "test": "vitest run",
         "test:watch": "vitest",
@@ -28,7 +28,10 @@
         "sync-data": "node scripts/sync-data.mjs",
         "check-data": "node scripts/sync-data.mjs --check",
         "add-translation": "node scripts/add-translation.mjs && node scripts/sync-data.mjs",
-        "add-imlaei": "node scripts/add-imlaei.mjs && node scripts/sync-data.mjs"
+        "add-imlaei": "node scripts/add-imlaei.mjs && node scripts/sync-data.mjs",
+        "hadith:fetch": "node scripts/hadith/fetch.mjs",
+        "hadith:audit": "tsx scripts/hadith/audit.mjs",
+        "hadith:build": "tsx scripts/hadith/build.mjs"
     },
     "keywords": [
         "quran",

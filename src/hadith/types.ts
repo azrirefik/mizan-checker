@@ -31,6 +31,8 @@ export interface Hadith {
     gradeState: 'source' | 'collection' | 'intro' | 'confirmed' | 'unconfirmed' | 'none';
     /** Ranges of words(text) that no other text confirms, as [start, end) */
     unconfirmed: [number, number][];
+    /** Sources agree on weak or not weak, but not on the level (sahih or hasan, weak or fabricated) */
+    levelDiffers?: true;
     /** HadeethEnc's source line, such as "Agreed upon", unchanged */
     attribution?: string;
 }

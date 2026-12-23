@@ -32,14 +32,15 @@ const NAMES = set(`ابي ابو ابا ابن بن بنت ام امير الم�
 const base = (w: string, s: Set<string>) => s.has(w) || (/^[وف]/.test(w) && s.has(w.slice(1)));
 const phrase = (list: Word[], i: number, all: string[][]) => all.find((p) => p.every((w, k) => list[i + k]?.w === w))?.length ?? 0;
 
-/**
- * Places where the hadith may start, after an introduction or a chain of
- * narrators, in order. A place is the index of the first word after it.
- */
-export function starts(list: Word[], isName: (w: string) => boolean): number[] {
+type IsName = (w: string) => boolean;
+
+/** Read an introduction from the first word on. `to` is the first word that is not part of it. */
+function read(list: Word[], isName: IsName): { heads: number[]; to: number; god: boolean } {
     const out = new Set<number>();
+    let god = false;
+    let i = 0;
     let after: '' | 'said' | 'link' = '';
-    for (let i = 0; i < list.length; ) {
+    while (i < list.length) {
         const w = list[i].w;
         if (base(w, SAID)) {
             after = 'said';
@@ -47,8 +48,10 @@ export function starts(list: Word[], isName: (w: string) => boolean): number[] {
             if (i < list.length && TO.has(list[i].w)) out.add(++i);
             continue;
         }
-        const who = (after && phrase(list, i, SPEAKER)) || (after === 'said' && phrase(list, i, GOD)) || 0;
+        const speaker = after && phrase(list, i, SPEAKER);
+        const who = speaker || (after === 'said' && phrase(list, i, GOD)) || 0;
         if (who) {
+            god = !speaker;
             i += who;
             out.add(i);
         } else if (base(w, LINK)) {
@@ -57,8 +60,51 @@ export function starts(list: Word[], isName: (w: string) => boolean): number[] {
         } else if (NAMES.has(w) || base(w, PROSE) || isName(w)) i++;
         else break;
     }
-    return [...out];
+    return { heads: [...out], to: i, god };
 }
+
+/**
+ * Places where the hadith may start, after an introduction or a chain of
+ * narrators, in order. A place is the index of the first word after it.
+ */
+export function starts(list: Word[], isName: IsName): number[] {
+    return read(list, isName).heads;
+}
+
+/** Longest introduction looked for before a quote, in words */
+const MAX_INTRO = 40;
+
+/** The introduction that ends where a quote starts. `list` holds the words before the quote. */
+export function introduction(list: Word[], isName: IsName): { words: string[]; god: boolean } {
+    const near = list.slice(-MAX_INTRO);
+    for (let i = 0; i < near.length; i++) {
+        const part = near.slice(i);
+        const { to, god } = read(part, isName);
+        if (to === part.length) return { words: part.map((x) => x.w), god };
+    }
+    return { words: [], god: false };
+}
+
+const SPEAKER_WORDS = new Set([...SPEAKER, ...GOD].flat());
+/** Could this word belong to an introduction? Then it says little about which hadith a text is. */
+export const isFrameWord = (w: string): boolean => base(w, SAID) || base(w, LINK) || base(w, PROSE) || NAMES.has(w) || SPEAKER_WORDS.has(w) || TO.has(w);
+
+/** Words that start the comment of an answer, not a hadith. */
+const COMMENT = phrases([
+    'هذا الحديث', 'وهذا الحديث', 'هذا حديث', 'وهذا حديث', 'وهو حديث', 'فهذا الحديث', 'وهو يدل', 'وهذا يدل', 'يدل', 'ويدل', 'وهذا', 'وهذه', 'وهذان', 'معني', 'ومعني', 'المعني', 'والمعني',
+    'معناه', 'ومعناه', 'وفي هذا', 'في هذا الحديث', 'وفي الحديث', 'شرح', 'الشرح', 'المصدر', 'الراوي', 'الدرجه', 'درجه', 'حكم', 'الحكم', 'التخريج', 'تخريج', 'الفوايد', 'الفايده',
+    'من فوايد', 'ملاحظه', 'ملحوظه', 'والله اعلم', 'اي ان', 'يعني', 'يبين', 'ويبين', 'يستفاد', 'ويستفاد', 'وفي روايه', 'وفي لفظ', 'روايه', 'ولفظه', 'او كما قال',
+]);
+const FROM = set('عن روي');
+/** The few that can also follow a hadith with no full stop between them */
+const COMMENT_INSIDE = phrases(['وهذا الحديث', 'وهذا حديث', 'وهو حديث', 'وهو يدل', 'وهذا يدل', 'وهذا', 'وهذه', 'والله اعلم', 'وفي هذا الحديث', 'وفي روايه', 'وفي لفظ', 'او كما قال']);
+/** Is word i the start of a comment, or of a source note? */
+export const startsComment = (list: Word[], i: number): boolean =>
+    phrase(list, i, i ? COMMENT_INSIDE : COMMENT) > 0 || (base(list[i].w, REPORTED) && (i + 1 >= list.length || BOOKS.has(list[i + 1].w))) || (list[i].w === 'متفق' && list[i + 1]?.w === 'عليه');
+/** Book names and gradings stand alone after a hadith: "Sahih al-Bukhari". */
+export const isBookName = (list: Word[], i: number): boolean => phrase(list, i, BOOK_NAME) > 0;
+/** Does an introduction start here: "and he said", "and from Anas"? */
+export const startsIntro = (list: Word[], i: number): boolean => base(list[i].w, SAID) || base(list[i].w, FROM);
 
 const REPORTED = set('رواه اخرجه خرجه رواهما اخرجهما رواها اخرجها');
 const BOOKS = set(`البخاري مسلم الشيخان الشيخين الامام احمد ابو ابي ابن الترمذي النسائي النسايي مالك الطبراني البيهقي الحاكم الدارقطني الدارمي

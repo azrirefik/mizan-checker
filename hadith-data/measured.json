@@ -1,0 +1,13 @@
+{
+ "date": "2026-12-23",
+ "note": "The measured results that docs/methodology.html and README.md show. src/hadith/page.test.ts compares them. 2026 comes from src/hadith/real-answers.test.ts, 2025 from scripts/hadith/measure-2025.mjs, altered from src/hadith/attack.test.ts with HADITH_ATTACKS=1000.",
+ "islamicEval2026": {
+  "correct": { "total": 2919, "same": 2311, "samePart": 27, "differs": 350, "not_found": 257, "verse": 0, "too_short": 1 },
+  "incorrect": { "total": 4656, "same": 80, "samePart": 20, "differs": 308, "not_found": 4262, "verse": 5, "too_short": 1, "readByUs": { "wordsInSource": 72, "unclear": 7, "clearError": 1 } }
+ },
+ "islamicEval2025": {
+  "correct": { "total": 90, "same": 52, "differs": 22, "not_found": 16, "verse": 0, "too_short": 0 },
+  "incorrect": { "total": 154, "same": 16, "differs": 20, "not_found": 117, "verse": 1, "too_short": 0 }
+ },
+ "altered": { "total": 13000, "same": 0, "sameAfterIntroduction": 729 }
+}

@@ -4,6 +4,7 @@ import { MIN_SAME, rank, type Close, type HadithIndex, type Match } from './inde
 import { mayName, namesIn, saysGodSaid } from './names';
 import { goesOn, spelling, type Spelling } from './source';
 import { atoms, DOTS, type Atom } from './split';
+import type { Hadith } from './types';
 import { words } from './words';
 
 export const MAX_CHARS = 50_000;
@@ -47,6 +48,12 @@ export interface HadithResult {
     narratorDiffers?: true;
     /** The text says that Allah said it, and no narration found says so */
     godDiffers?: true;
+    /**
+     * This is one part of a longer quote. 'cut': one hadith has every part, and the
+     * quote shows with "..." that words are left out. 'many': the parts stand side by
+     * side, and are from different hadiths.
+     */
+    joined?: 'cut' | 'many';
 }
 
 export interface CheckResult {
@@ -81,11 +88,21 @@ export const NOTE_TEXT = {
     alsoVerse: 'This text is also a Quran verse',
     goesOn: 'Your quote stops in the middle of a sentence. Read what comes next, it can change the meaning.',
     spelling: 'Some words are spelled differently from the source.',
+    cut: 'Your quote is cut at "...". Each part was checked on its own. The words left out can change the meaning.',
+    many: 'Your text joins parts of different hadiths. They are not one narration.',
     narrator: 'The narrator named in your text is not in this narration.',
     god: 'Your text says that Allah said these words. This narration does not say that.',
 };
 /** Instead of the text for "same" when goesOn is set. */
 export const GOES_ON_TEXT = 'Every word you pasted is in this hadith, but the hadith goes on.';
+/** Instead of the text for "same" when the quote has more parts. */
+export const JOINED_TEXT = 'Every word of this part is in this hadith.';
+/**
+ * Instead of the text for "same" when spelling is set. There is no other title for
+ * two real words (أبي and أبى). The data cannot tell them from one word with two
+ * spellings (ورياء and ورئاء): the sources use both spellings in both cases.
+ */
+export const SPELLING_TEXT = 'The words match this hadith, but some are spelled differently. Check them, because spelling can change the meaning.';
 export const MESSAGE_TEXT = {
     no_arabic: 'Paste the hadith in Arabic.',
     too_long: 'This text is too long. Paste up to 50,000 characters at a time.',
@@ -95,6 +112,7 @@ export const MESSAGE_TEXT = {
 export function wordingView(r: HadithResult): { title: string; text: string; notes: string[] } {
     const notes: string[] = [];
     if (r.part) notes.push(NOTE_TEXT.part);
+    if (r.joined) notes.push(NOTE_TEXT[r.joined]);
     if (r.goesOn) notes.push(NOTE_TEXT.goesOn);
     if (r.spelling) notes.push(NOTE_TEXT.spelling);
     if (r.narratorDiffers) notes.push(NOTE_TEXT.narrator);
@@ -107,7 +125,8 @@ export function wordingView(r: HadithResult): { title: string; text: string; not
         notes.push(NOTE_TEXT.speaker);
     }
     if (r.alsoVerse) notes.push(NOTE_TEXT.alsoVerse);
-    return { ...WORDING_TEXT[r.wording], ...(r.goesOn && { text: GOES_ON_TEXT }), notes };
+    const text = r.spelling ? SPELLING_TEXT : r.goesOn ? GOES_ON_TEXT : r.joined && r.wording === 'same' ? JOINED_TEXT : WORDING_TEXT[r.wording].text;
+    return { title: WORDING_TEXT[r.wording].title, text, notes };
 }
 
 // ---------- quotes ----------
@@ -259,11 +278,13 @@ interface Place {
     before?: number;
     /** Only look for the same wording, with every word in it or in the introduction */
     onlySame?: boolean;
+    /** Show one of these hadiths first. The text around this place is in them too. */
+    lead?: Set<Hadith>;
 }
 
 function checkSpan(c: Checker, place: Place): HadithResult;
 function checkSpan(c: Checker, place: Place & { onlySame: true }): HadithResult | undefined;
-function checkSpan({ text, index, isVerse }: Checker, { start, end, verse = false, before = start, onlySame }: Place): HadithResult | undefined {
+function checkSpan({ text, index, isVerse }: Checker, { start, end, verse = false, before = start, onlySame, lead: wanted }: Place): HadithResult | undefined {
     const piece = text.slice(start, end);
     const list = words(piece);
     const n = list.length;
@@ -308,11 +329,11 @@ function checkSpan({ text, index, isVerse }: Checker, { start, end, verse = fals
         };
         const view = (m: Match) => gradeView(m.hadith, found.filter((x) => x.hadith !== m.hadith).map((x) => x.hadith), core[1] - core[0]);
         const alsoVerse = isVerse(cut(core));
-        let { lead, flags } = choose(found, introTo(core[0]), alsoVerse, view);
+        let { lead, flags } = choose(wanted ? found.filter((m) => wanted.has(m.hadith)) : found, introTo(core[0]), alsoVerse, view);
         // A pasted chain of narrators belongs to one narration. Show that one.
         if (list.slice(0, core[0]).some((w) => CHAIN.has(w.w))) {
             const own = fit(() => true);
-            if (list.slice(own.p[0], core[0]).some((w) => CHAIN.has(w.w))) {
+            if ((!wanted || wanted.has(own.m.hadith)) && list.slice(own.p[0], core[0]).some((w) => CHAIN.has(w.w))) {
                 lead = own.m;
                 flags = {};
             }
@@ -385,11 +406,11 @@ const TO_THE_END = new Set('الحديث الخ انتهي اخره الي'.spli
 function betweenDots(c: Checker, s: Pick<Span, 'start' | 'end'> & { verse?: boolean }, before: number): HadithResult[] | undefined {
     const text = c.text.slice(s.start, s.end);
     if (!DOTS.test(text)) return undefined;
-    const out: HadithResult[] = [];
+    const places: (Place & { onlySame: true })[] = [];
     let at = s.start;
     let last: Match[] | undefined;
     for (const piece of text.split(/(…|\.{2,})/)) {
-        const place = { start: at, end: at + piece.length, verse: s.verse, before: out.length ? at : before, onlySame: true as const };
+        const place = { start: at, end: at + piece.length, verse: s.verse, before: places.length ? at : before, onlySame: true as const };
         at = place.end;
         const list = words(piece);
         if (list.every((w) => TO_THE_END.has(w.w))) continue;
@@ -398,9 +419,13 @@ function betweenDots(c: Checker, s: Pick<Span, 'start' | 'end'> & { verse?: bool
         const here = [r.match!, ...r.others].filter((m) => !last || last.some((x) => x.hadith === m.hadith && x.to <= m.from));
         if (!here.length) return undefined;
         last = here;
-        out.push(r);
+        places.push(place);
     }
-    return out.length ? out : undefined;
+    if (!last) return undefined;
+    // Each part must lead to a hadith that has them all. The grade of a hadith with
+    // only one of the parts says nothing about the quote.
+    const lead = new Set(last.map((m) => m.hadith));
+    return places.map((p) => ({ ...checkSpan(c, { ...p, lead })!, ...(places.length > 1 && { joined: 'cut' as const }) }));
 }
 
 /**
@@ -490,7 +515,9 @@ function checkPieces(c: Checker, from: number, to: number): HadithResult[] {
             r = one ? [one] : betweenDots(c, place, from);
             // "Good hadith" and "this is a hadith that .." are also in at-Tirmidhi's own notes.
             const label = all[i].comment && words(r?.[0].quote ?? '').length < 2 * MIN_SAME;
-            if (r && (label || !alone(i, j, r[r.length - 1]))) r = undefined;
+            // A story can quote a verse. The same verse in a hadith does not prove the story.
+            const verse = r?.some((x) => x.alsoVerse) && !(all[i].hard && (j >= all.length || all[j].hard));
+            if (r && (label || verse || !alone(i, j, r[r.length - 1]))) r = undefined;
         }
         if (!r) {
             left.push(all[i++]);
@@ -563,7 +590,10 @@ function sideBySide(c: Checker, u: { start: number; end: number; before: number 
     };
     const tiles = fill(first, new Set());
     if (!tiles || tiles.length < 2) return undefined;
-    return tiles.map(([a, b], i) => checkSpan(c, { start: u.start + list[i ? a : 0].start, end: u.start + list[b - 1].end, before: i ? u.start + list[a].start : u.before }));
+    return tiles.map(([a, b], i) => ({
+        ...checkSpan(c, { start: u.start + list[i ? a : 0].start, end: u.start + list[b - 1].end, before: i ? u.start + list[a].start : u.before }),
+        joined: 'many' as const,
+    }));
 }
 
 /** The matched words are a whole saying in the source: they start one, and end at a pause. */

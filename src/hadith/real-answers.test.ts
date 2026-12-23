@@ -29,14 +29,19 @@ describe.skipIf(missing.length > 0)('hadith quotes from real AI answers', () => 
         expect((real.engine.same + real.engine.differs) / real.total).toBeGreaterThanOrEqual(0.9);
         expect((same(real) + real.seen.differs) / real.total).toBeGreaterThanOrEqual(0.9);
     });
-    // The page finds more than the engine alone: a hadith inside a longer answer, and
-    // the pieces of a quote with "...". Each piece is right word by word, and the page
-    // says what was not compared. So its limit is a little higher.
-    it('gives "same wording" to at most 1.5% of the quotes marked as incorrect, and 2% with parts', () => {
+    // Two limits, because the page makes two different claims. "Whole": every word of
+    // the quote was compared. This includes a quote cut with "...", when one hadith has
+    // all its parts in order. The page says there that words are left out.
+    // "Part": the page says that the other words were not checked. Such a quote is
+    // often marked as incorrect because of those other words, not because of the part.
+    // All 80 were read against the source (60 whole, 20 part): 72 right, 7 unclear,
+    // 1 wrong. The list is in design/same-wording-review.md of mizan-checker. Read the
+    // new ones before you raise a limit.
+    it('gives "same wording" to at most 1.5% of the quotes marked as incorrect', () => {
         expect(wrong.engine.same / wrong.total).toBeLessThanOrEqual(0.015);
         expect(wrong.seen.same / wrong.total).toBeLessThanOrEqual(0.015);
-        expect(same(wrong) / wrong.total).toBeLessThanOrEqual(0.02);
     });
+    it('gives it for only a part of the quote to at most 0.5% more', () => expect(wrong.seen.same_part / wrong.total).toBeLessThanOrEqual(0.005));
     it('shows a grade or a collection status for at least 95% of the real quotes with the same wording', () =>
         expect(real.withGrade / same(real)).toBeGreaterThanOrEqual(0.95));
 }, 120_000);

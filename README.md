@@ -7,10 +7,45 @@ Turns out the fix is a normalization pipeline and a lookup table. Strip diacriti
 ## Try it
 
 - **Web app** - [azri.work/mizan-checker](https://azri.work/mizan-checker/) - paste Arabic text or a whole AI answer, get a verdict for each quote and its surah:ayah. Installable PWA that works offline after the first visit.
+- **Hadith module** (new in V2, web only) - [azri.work/mizan-checker/hadith.html](https://azri.work/mizan-checker/hadith.html) - paste an Arabic hadith, see if the wording is the same as a known one, and the grade scholars gave it. [More below](#hadith-module).
 - **Chrome extension** - auto-detects and validates Quran quotes on any webpage. Not on the Chrome Web Store yet: load `extension/` unpacked from `chrome://extensions` (Developer mode).
 - **npm package** - [`npm install mizan-checker`](https://www.npmjs.com/package/mizan-checker)
 - **Browser script** - `https://azri.work/mizan-checker/mizan.js` exposes `window.Mizan.QuranValidator`, the same engine with the verse data built in (about 1.1 MB gzipped). Rebuilt from `src/` with `npm run build:browser`; CI fails if it drifts.
 - **REST API** - FastAPI service (`api/`) with `GET /health`, `POST /validate`, `POST /validate/answer` (a whole AI answer, one verdict per quote) and `POST /validate/batch`. Self-host it with the included Dockerfile (a `railway.json` is there for Railway).
+
+## Hadith module
+
+V2 adds a Hadith page to the web app, and only there. The npm package, the REST API and the Chrome extension do not check hadiths.
+
+You paste the Arabic text an AI gave you. Mizan compares the wording with 37,605 hadiths from seven collections: HadeethEnc, Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasa'i and Ibn Majah. It answers in this order: wording, grade, details. Everything runs in the browser, in a web worker. The text is not sent anywhere.
+
+It is new. The texts and grades were compared between data sources by computer. A hadith specialist has not reviewed them yet, and no grade was checked against a printed book. Mizan does not give its own grades. For Abu Dawud, Tirmidhi, Nasa'i and Ibn Majah, a grade shows only when two copies of the scholar's grades agree on weak or not weak. That is 17,177 of 19,169 hadiths. The two copies may come from the same original, so this shows that the copy is consistent, not what the printed book says.
+
+"Not found" means the text is not in these collections. It does not prove that it is false.
+
+Measured on hadith quotes of 3 words or more from real AI answers, labelled by the authors of the sets:
+
+| Mizan says | IslamicEval 2026, correct (2,919) | IslamicEval 2026, incorrect (4,656) | IslamicEval 2025, correct (90) | IslamicEval 2025, incorrect (154) |
+|---|---|---|---|---|
+| Same wording | 2,300 (79%) | 69 (1.5%) | 52 | 16 |
+| Wording differs | 356 (12%) | 300 (6%) | 22 | 20 |
+| Not found | 263 (9%) | 4,283 (92%) | 16 | 117 |
+| Quran verse | 0 | 4 | 0 | 1 |
+
+- The rules were chosen with the 2026 set. The 2025 set was not used while building, and its results are weaker: 82% of the correct quotes were found, against 91%.
+- We read the 69. In most, the quote is in the source word for word and the label is about something else. 1 is a clear error and 7 are unclear. 13 of the 16 in the 2025 set are one hadith whose grade is disputed. No hadith specialist has checked this.
+- For 15 of the 2,300, only a part of the quote was compared. The page says when this happens.
+- 13,000 real hadiths were changed on purpose. None was reported as the same wording. Changed texts that are themselves in a source are not counted.
+
+Limits: vowel marks and some spelling differences are not compared, translations are not checked, and the book or number the AI named is not checked. The [methodology page](https://azri.work/mizan-checker/methodology.html#hadith) has the rules and the audit.
+
+Sources:
+
+- [HadeethEnc.com](https://hadeethenc.com), Arabic v1.8.0 and English v1.25.0: texts, grades, English and explanations, unchanged.
+- [hadith-api by fawazahmed0](https://github.com/fawazahmed0/hadith-api), version `df57907`: texts of the six books and scholars' grades.
+- [IslamicEval 2026](https://github.com/Watheq9/IslamicEval2026), CC BY 4.0: only for measuring and comparing. `test-data/hadith-quotes.json` holds its hadith quotes and labels.
+
+The MIT license covers the code, not the hadith texts, grades or translations. The credits and the audit are in `hadith-data/`. To report a mistake, [open an issue](https://github.com/azrirefik/mizan-checker/issues/new?title=Hadith%20module).
 
 ## How it actually works
 
@@ -96,6 +131,7 @@ npm test            # vitest
 npm run typecheck
 npm run build       # tsup -> dist/
 npm run check-data  # all Quran data copies match data/
+npm run build:browser  # docs/mizan.js and docs/mizan-hadith.js
 ```
 
 `data/` is the source of truth. After changing it, run `npm run sync-data` to update the copies in `docs/`, `extension/` and `api/`.

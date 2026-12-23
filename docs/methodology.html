@@ -85,6 +85,15 @@ ul.refs a{font-family:var(--font-mono);font-size:12px}
 .btn{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:500;padding:11px 18px;border-radius:var(--r);border:1px solid var(--accent);color:var(--accent);background:transparent}
 .btn:hover{background:var(--accent-soft);text-decoration:none}
 @media (max-width:420px){ .brand-name .ar{display:none} }
+.table{overflow-x:auto;margin:14px 0 18px}
+.table table{width:100%;border-collapse:collapse;font-size:15px}
+.table th,.table td{padding:9px 12px 9px 0;text-align:left;vertical-align:top;border-bottom:1px solid var(--border)}
+.table th{font-size:13px;color:var(--muted);font-weight:600}
+.table td.n,.table th.n{text-align:right;font-variant-numeric:tabular-nums}
+section h3{font-size:19px;margin:26px 0 8px}
+section .plain{padding-left:20px;margin:0 0 1em} section .plain li{margin:5px 0}
+#hadith{scroll-margin-top:64px}
+@media (max-width:420px){ .site-inner{gap:8px} .nav{gap:0} .nav a{padding:8px} }
 </style>
 </head>
 <body>
@@ -109,7 +118,7 @@ ul.refs a{font-family:var(--font-mono);font-size:12px}
 <article class="page">
   <div class="eyebrow">Methodology</div>
   <h1>How Mīzān checks a verse.</h1>
-  <p class="lede">A plain explanation of what happens between pasting Arabic text and seeing a verdict, what the tool can and cannot say, and the text it compares against.</p>
+  <p class="lede">A plain explanation of what happens between pasting Arabic text and seeing a verdict, what the tool can and cannot say, and the text it compares against. The Hadith module works in another way, and has <a href="#hadith">its own part below</a>.</p>
 
   <section>
     <h2>The four steps</h2>
@@ -148,6 +157,114 @@ ul.refs a{font-family:var(--font-mono);font-size:12px}
     </ul>
   </section>
 
+  <section id="hadith">
+    <h2>How Mīzān checks a hadith</h2>
+    <p>The <a href="hadith.html">Hadith module</a> is new. It is separate from the Quran module. It answers two questions, in this order: is the wording the same as a known hadith, and what grade did scholars give that hadith?</p>
+    <p>Mīzān does not grade hadiths. It shows grades that named sources gave. <strong>A hadith specialist has not reviewed it yet, and no grade was checked against a printed book.</strong></p>
+
+    <h3>Wording</h3>
+    <ul class="plain">
+      <li><strong>Same wording.</strong> Every word is in one hadith, in the same order. At least 3 words are needed. A leading &ldquo;and&rdquo; or &ldquo;so&rdquo; and phrases of praise, such as &ldquo;peace be upon him&rdquo;, do not count as a change.</li>
+      <li><strong>Wording differs.</strong> At least 6 words, and at least 75% of them line up with one hadith. The differences are marked. The grade shown is that of the original hadith, not of the changed text.</li>
+      <li><strong>Not found.</strong> Neither of these. It means only that the text is not in the collections we checked. It does not prove that it is false. Many hadiths are in other books. No grade is shown.</li>
+      <li><strong>This is a verse.</strong> The text is in the Quran, and it does not have the same wording as a hadith in our collections.</li>
+    </ul>
+    <p>If a quote leaves out a &ldquo;not&rdquo; just before it, or an &ldquo;except&rdquo; just after it, it is not called the same wording, because the meaning can change.</p>
+
+    <h3>Grade</h3>
+    <ul class="plain">
+      <li>If HadeethEnc.com has the hadith, its grade is shown in its own words. We use the Arabic page, because in a few entries the English page says less.</li>
+      <li>If the hadith is in Sahih al-Bukhari or Sahih Muslim, the page says so. Scholars accept these two collections as sound. The introduction of Sahih Muslim does not have that status, and the page says so for the 3 entries we have from it.</li>
+      <li>For the other four books, a grade is shown only when two copies of the scholar&rsquo;s grades agree that the hadith is weak, or agree that it is not weak. If they do not agree, or there is only one copy, the page says that we could not confirm a grade.</li>
+      <li>If the same words are in several hadiths with different grades, the page says so and lists them.</li>
+    </ul>
+
+    <h3>The collections</h3>
+    <div class="table"><table>
+      <tr><th>Collection</th><th class="n">Hadiths</th><th>Where the grade comes from</th></tr>
+      <tr><td>HadeethEnc.com</td><td class="n">3,574</td><td>HadeethEnc</td></tr>
+      <tr><td>Sahih al-Bukhari</td><td class="n">7,565</td><td>The collection itself</td></tr>
+      <tr><td>Sahih Muslim</td><td class="n">7,297</td><td>The collection itself</td></tr>
+      <tr><td>Sunan Abu Dawud</td><td class="n">5,261</td><td><a href="https://en.wikipedia.org/wiki/Al-Albani" target="_blank" rel="noopener noreferrer">Al-Albani</a></td></tr>
+      <tr><td>Jami&rsquo; at-Tirmidhi</td><td class="n">3,911</td><td><a href="https://en.wikipedia.org/wiki/Zubair_Ali_Zai" target="_blank" rel="noopener noreferrer">Zubair Ali Zai</a></td></tr>
+      <tr><td>Sunan an-Nasa&rsquo;i</td><td class="n">5,667</td><td><a href="https://en.wikipedia.org/wiki/Zubair_Ali_Zai" target="_blank" rel="noopener noreferrer">Zubair Ali Zai</a></td></tr>
+      <tr><td>Sunan Ibn Majah</td><td class="n">4,330</td><td><a href="https://en.wikipedia.org/wiki/Zubair_Ali_Zai" target="_blank" rel="noopener noreferrer">Zubair Ali Zai</a></td></tr>
+      <tr><td><strong>Total</strong></td><td class="n"><strong>37,605</strong></td><td></td></tr>
+    </table></div>
+    <p>122 entries of the source are left out. 75 have a damaged letter, and 47 are second copies of the same text.</p>
+
+    <h3>How the grades were compared</h3>
+    <p>This was done by computer on 2026-12-23. Each hadith was matched by its full text, not by its number.</p>
+    <div class="table"><table>
+      <tr><th>Book</th><th class="n">Grade shown</th><th class="n">The two copies conflict</th><th class="n">Could not be compared, or has no grade</th></tr>
+      <tr><td>Sunan Abu Dawud</td><td class="n">4,830</td><td class="n">14</td><td class="n">417</td></tr>
+      <tr><td>Jami&rsquo; at-Tirmidhi</td><td class="n">3,575</td><td class="n">191</td><td class="n">145</td></tr>
+      <tr><td>Sunan an-Nasa&rsquo;i</td><td class="n">5,084</td><td class="n">161</td><td class="n">422</td></tr>
+      <tr><td>Sunan Ibn Majah</td><td class="n">3,688</td><td class="n">211</td><td class="n">431</td></tr>
+      <tr><td><strong>Total</strong></td><td class="n"><strong>17,177</strong></td><td class="n"><strong>577</strong></td><td class="n"><strong>1,415</strong></td></tr>
+    </table></div>
+    <ul class="plain">
+      <li>The two copies may both come from the same original. So when they agree, it shows that the copy is consistent. It does not prove what the scholar&rsquo;s printed book says.</li>
+      <li>For 1,096 of the shown grades, the two copies agree on weak or not weak but use another level, such as sahih in one and hasan in the other. The page says so for these.</li>
+      <li>For Tirmidhi, Nasa&rsquo;i and Ibn Majah, the second copy uses the name Darussalam, the publisher, and not Zubair Ali Zai. The two can differ because of later corrections.</li>
+      <li>The second copy does not have Ibn Majah 1 to 266, so none of these show a grade.</li>
+      <li>6,579 of the 37,605 texts have some words that we found in only one source. The page says so when your quote uses those words.</li>
+    </ul>
+
+    <h3>Measured on real AI answers</h3>
+    <p>We used hadith quotes of 3 words or more from real AI answers, from the public set IslamicEval 2026. Its authors labelled each quote as correct or incorrect.</p>
+    <div class="table"><table>
+      <tr><th>Mīzān says</th><th class="n">2,919 quotes labelled correct</th><th class="n">4,656 quotes labelled incorrect</th></tr>
+      <tr><td>Same wording</td><td class="n">2,300 (79%)</td><td class="n">69 (1.5%)</td></tr>
+      <tr><td>Wording differs</td><td class="n">356 (12%)</td><td class="n">300 (6%)</td></tr>
+      <tr><td>Not found</td><td class="n">263 (9%)</td><td class="n">4,283 (92%)</td></tr>
+      <tr><td>Quran verse</td><td class="n">0</td><td class="n">4</td></tr>
+    </table></div>
+    <ul class="plain">
+      <li>So about 1 in 11 correct quotes was not found.</li>
+      <li>For 15 of the 2,300, only a part of the quote was compared. The page says when this happens.</li>
+      <li>We read the 69 quotes labelled incorrect that got &ldquo;Same wording&rdquo;. In most, the quote is in the source word for word, and the label is about something else. 1 is a clear error, and 7 are unclear. No hadith specialist has checked this.</li>
+      <li>We chose our rules with this set, so the results on new text can be weaker.</li>
+    </ul>
+    <p>We then used a second, smaller set that we did not use while building, IslamicEval 2025. The results are weaker.</p>
+    <div class="table"><table>
+      <tr><th>Mīzān says</th><th class="n">90 quotes labelled correct</th><th class="n">154 quotes labelled incorrect</th></tr>
+      <tr><td>Same wording</td><td class="n">52</td><td class="n">16</td></tr>
+      <tr><td>Wording differs</td><td class="n">22</td><td class="n">20</td></tr>
+      <tr><td>Not found</td><td class="n">16</td><td class="n">117</td></tr>
+      <tr><td>Quran verse</td><td class="n">0</td><td class="n">1</td></tr>
+    </table></div>
+    <ul class="plain">
+      <li>82% of the correct quotes were found, as the same wording or as different wording. In the first set it was 91%.</li>
+      <li>16 of the 154 incorrect quotes got &ldquo;Same wording&rdquo;, which is about 1 in 10. 13 of these 16 are one hadith whose grade is disputed.</li>
+    </ul>
+    <p>We also changed real hadiths on purpose, 13,000 times. None was reported as the same wording. Changed texts that are themselves in a source are not counted.</p>
+
+    <h3>Limits</h3>
+    <ul class="plain">
+      <li>Mīzān compares your text with 37,605 hadiths from seven collections. It does not hold every hadith.</li>
+      <li>Vowel marks and some spelling differences are not compared. A changed vowel is not seen, even if it changes the meaning.</li>
+      <li>Only Arabic is compared. An English or Malay translation cannot be checked this way.</li>
+      <li>Mīzān does not check the book or the number that the AI named.</li>
+      <li>A match does not prove that the Prophet said the words. A collection also holds words of companions and notes of its author. Read the full narration.</li>
+      <li>For religious decisions, ask a scholar.</li>
+    </ul>
+    <p>If you see a mistake, please <a href="https://github.com/azrirefik/mizan-checker/issues/new?title=Hadith%20module" target="_blank" rel="noopener noreferrer">report it on GitHub</a>.</p>
+
+    <h3>Sources</h3>
+    <ul class="refs">
+      <li><span class="t">HadeethEnc.com</span><span class="d">Arabic v1.8.0, English v1.25.0. Texts, grades, English and explanations, shown unchanged.</span><a href="https://hadeethenc.com" target="_blank" rel="noopener noreferrer">hadeethenc.com</a></li>
+      <li><span class="t">hadith-api by fawazahmed0</span><span class="d">Version df57907, 2026-12-23. Texts of the six books, and the scholars&rsquo; grades. It gathered them from other sites.</span><a href="https://github.com/fawazahmed0/hadith-api" target="_blank" rel="noopener noreferrer">github.com/fawazahmed0/hadith-api</a></li>
+    </ul>
+    <p style="margin-top:16px">These sets were used only to compare, and are not part of the site:</p>
+    <ul class="refs">
+      <li><span class="t">Open-Hadith-Data</span><span class="d">ODbL 1.0. Is the wording also in a second text?</span><a href="https://github.com/mhashim6/Open-Hadith-Data" target="_blank" rel="noopener noreferrer">github.com/mhashim6/Open-Hadith-Data</a></li>
+      <li><span class="t">IslamicEval 2026</span><span class="d">CC BY 4.0. Six hadith books for the wording, and labelled quotes from AI answers. The 2025 set was used for the second measurement.</span><a href="https://github.com/Watheq9/IslamicEval2026" target="_blank" rel="noopener noreferrer">github.com/Watheq9/IslamicEval2026</a></li>
+      <li><span class="t">Sunnah Hadith Dataset by meeAtif</span><span class="d">Gathered from Sunnah.com. Does the grade agree, and is the number right?</span><a href="https://huggingface.co/datasets/meeAtif/hadith_datasets" target="_blank" rel="noopener noreferrer">huggingface.co/datasets/meeAtif/hadith_datasets</a></li>
+      <li><span class="t">LK Hadith Corpus</span><span class="d">Leeds University and King Saud University. A separate look at 30 shown grades. All 30 agreed on weak or not weak. Its grades may come from the same place, so this proves little.</span><a href="https://github.com/ShathaTm/LK-Hadith-Corpus" target="_blank" rel="noopener noreferrer">github.com/ShathaTm/LK-Hadith-Corpus</a></li>
+    </ul>
+  </section>
+
   <section class="disclaimer">
     <h2>What Mīzān is not</h2>
     <p>Mīzān is a verification aid, not a fatwa or a religious ruling. It compares text against a digitised corpus; it does not judge recitation, translation, meaning, or context. A &ldquo;not found&rdquo; result means the passage is not present in the checked text; it is not a statement about the user&rsquo;s intent. For matters of faith or law, consult a qualified scholar.</p>
@@ -160,6 +277,7 @@ ul.refs a{font-family:var(--font-mono);font-size:12px}
   <span>Mīzān, a Qur&rsquo;an text validation tool.</span>
   <span class="sep">·</span>
   <a href="index.html">Validator</a>
+  <a href="hadith.html">Hadith</a>
   <a href="about.html">About &amp; data sources</a>
   <span class="right">Uthmani text · Tanzil</span>
 </footer>

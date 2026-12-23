@@ -60,18 +60,20 @@ const GOOD = ['sound', 'good'];
 export function rank(h: Hadith): number {
     if (h.gradeState === 'collection') return 1;
     if (h.gradeState === 'source' || h.gradeState === 'confirmed') {
-        if (!h.grades.length) return 6;
-        if (!gradesAre(h, GOOD)) return 3;
+        if (!h.grades.length) return 7;
+        if (!gradesAre(h, GOOD)) return 4;
+        // Another scholar calls it weak, so one that nobody disputes goes first.
+        if (h.othersDiffer) return 3;
         return h.c === 'hadeethenc' ? 0 : 2;
     }
-    return h.gradeState === 'intro' ? 4 : h.gradeState === 'unconfirmed' ? 5 : 6;
+    return h.gradeState === 'intro' ? 5 : h.gradeState === 'unconfirmed' ? 6 : 7;
 }
 
 // ---------- leading "and" / "so" ----------
 
 // Joined forms of common function words, where the first letter can only be
 // "and" or "so". Left out on purpose, because they are also other words:
-// وكل (entrusted), فقد (lost), ولي (guardian), وفي (fulfilled), وهن (weakness),
+// وكل (entrusted, but see AND_EVERY), فقد (lost), ولي (guardian), وفي (fulfilled), وهن (weakness),
 // وهم (mistake), فهم (understood).
 const JOINED = new Set(
     ('ومن فمن وما فما ولا فلا وان فان ولم فلم ولن فلن وهو فهو وهي فهي فهن وعن فعن ولو فلو واذ فاذ ففي ' +
@@ -82,6 +84,19 @@ const OATH = new Set(['والله', 'والذي']);
 // If a word also occurs behind one of these, its first letter is part of the
 // word: "the" + و.. cannot be "the and ..".
 const BEFORE_ROOT = ['ال', 'و', 'ف', 'ب', 'ل', 'ك', 'وال', 'فال', 'بال', 'لل', 'كال'];
+
+// Verbs and nouns whose own first letter is و or ف, with their usual endings.
+// "He missed it" (فاتته) must not match "it came to him" (أتته). Forms that are
+// far more often "and" or "so" are left out, such as وصلت (and she prayed).
+const ROOTS = new RegExp(
+    '^(?:(?:فات|وعد|وصل|وجد|وضع|وقع|ورث|وهب|وزن|وقف|وجب|وثق|وسع|وصف|وعظ|ولغ|وجه|وفد|ولد|ورق|وحد|وكل|وطي|' +
+        'فعل|فتح|فرض|فقد|فرغ|فرق|فزع|فسد|فطر|فهم|فرح|فرج|فجر|فتن|فضل|فقه|فسر|فسق)' +
+        '(?:ا|ت|تا|ته|تها|تهم|تني|تنا|تك|تم|ن|نا|ناه|ناها|وه|وها|ه|ها|هم|هما|هن|ك|كم|ني|نه)|وصلوه|وصلوها|وحدي)$'
+);
+// These are "so" when hamza shows it: فأتت (so she came) is not فاتت (she missed).
+const SO_HAMZA = /^[^\u0621-\u064A]*[وف][^\u0621-\u064A]*[أإآ]/;
+/** "every", written with its damma. Then وكل can only be "and every", not "entrusted". */
+const EVERY = /ك\u064F/;
 
 // ---------- negation at the edge of a quote ----------
 
@@ -115,6 +130,7 @@ const SAID = new Set('قال قالت قالا قالوا يقول تقول فق
 const CUT_BEFORE = 1; // "not" stands just before it, in the same sentence
 const CUT_AFTER = 2; // it is "except", and goes on from the word before it
 const OWN_LETTER = 4; // its first letter و or ف is not "and" or "so"
+const AND_EVERY = 8; // "every" or "and every" (كل، وكل، فكل), with its damma written
 
 function flagsOf(text: string, list: Word[], i: number): number {
     const { w, start, end } = list[i];
@@ -125,6 +141,7 @@ function flagsOf(text: string, list: Word[], i: number): number {
         if (w === EXCEPTION && !/^[^\u0621-\u064A]*أ/.test(text.slice(start, end)) && !FULL_STOP.test(text.slice(list[i - 1].end, start))) f |= CUT_AFTER;
     }
     if ((w[0] === 'و' || w[0] === 'ف') && ownLetter(w, text.slice(start, end))) f |= OWN_LETTER;
+    if (/^[وف]?كل$/.test(w) && EVERY.test(text.slice(start, end))) f |= AND_EVERY;
     return f;
 }
 
@@ -133,7 +150,7 @@ function flagsOf(text: string, list: Word[], i: number): number {
  * of the word. And ولاء (loyalty) must not be read as ولا.
  */
 function ownLetter(w: string, raw: string): boolean {
-    return /^[^\u0621-\u064A]*[وف]\u0640*[\u064B-\u064D\u064F-\u0652]/.test(raw) || (JOINED.has(w) && /ء/.test(raw));
+    return /^[^\u0621-\u064A]*[وف]\u0640*[\u064B-\u064D\u064F-\u0652]/.test(raw) || (JOINED.has(w) && /ء/.test(raw)) || (ROOTS.test(w) && !SO_HAMZA.test(raw));
 }
 
 /** A number or a foreign word that words() leaves out. */
@@ -148,7 +165,7 @@ interface Extra {
 /**
  * Find letters and numbers inside a text that words() does not read. Without
  * this, "5" added in the middle of a hadith would go unseen. Footnote and verse
- * numbers in brackets, and <tags>, are not part of the wording.
+ * numbers in brackets, raised numbers, and <tags>, are not part of the wording.
  */
 function extras(text: string, list: Word[]): Extra[] {
     const out: Extra[] = [];
@@ -158,17 +175,18 @@ function extras(text: string, list: Word[]): Extra[] {
         const gap = text
             .slice(from, to)
             .replace(/<[^<>]*>/g, blank)
+            .replace(/[⁰¹²³⁴-⁹]+/g, blank)
             .replace(/\p{Nd}+(?:\s*[-–,،:]\s*\p{Nd}+)*\s*[\])}﴾]/gu, blank)
             .replace(/[\u0621-\u064A\uFB50-\uFDFF\uFE70-\uFEFFیکہھٱ]/g, ' ');
-        for (const m of gap.matchAll(/(?:\p{L}|\p{Nd})+/gu))
+        for (const m of gap.matchAll(/(?:\p{L}|\p{N})+/gu))
             out.push({ at, text: m[0].normalize('NFKC'), start: from + m.index!, end: from + m.index! + m[0].length });
     };
     for (let i = 1; i < list.length; i++) scan(list[i - 1].end, list[i].start, i);
-    // A foreign letter stuck to the first or last word makes it another word.
+    // A foreign letter or a number stuck to the first or last word is not left unseen.
     if (list.length) {
-        const a = /\p{L}+$/u.exec(text.slice(0, list[0].start));
+        const a = /(?:\p{L}|\p{N})+$/u.exec(text.slice(0, list[0].start));
         if (a) scan(a.index, list[0].start, 0);
-        const z = /^\p{L}+/u.exec(text.slice(list[list.length - 1].end));
+        const z = /^(?:\p{L}|\p{N})+/u.exec(text.slice(list[list.length - 1].end));
         const end = list[list.length - 1].end;
         if (z) scan(end, end + z[0].length, list.length);
     }
@@ -398,6 +416,7 @@ export class HadithIndex {
         const b = this.vocab[this.tok[p]];
         const [long, short] = a.length > b.length ? [a, b] : [b, a];
         if (long.length !== short.length + 1 || long.slice(1) !== short || short.length < 2) return false;
+        if (short === 'كل') return (this.flag[p] & AND_EVERY) !== 0;
         if ((long[0] !== 'و' && long[0] !== 'ف') || OATH.has(long)) return false;
         let ok = this.joinable.get(long);
         if (ok === undefined) {

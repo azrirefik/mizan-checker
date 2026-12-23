@@ -149,8 +149,8 @@ describe.skipIf(missing.length > 0)(`attacks on real hadiths (${DIR})`, () => {
     const leadOnly = ([a, ...rest]: string[]) => [`و${a}`, `ف${a}`, a.slice(1)].some((x) => scan([x, ...rest])) && a.length > 1;
 
     it('never forgives a first letter that belongs to the word', () => {
-        const roots = 'وجد وجدت وعد وقع وقعت وضع وضعت ولد ولدت وصل وهب فضل فضلت فرض فتح فقد فقراء فارس واحد واحدا وارث والد والدين وحده وحي وضوء وعيد وكل ورق فجر فتنه فطره'.split(' ');
-        // وصلت is not here: in these texts it is mostly "and she prayed".
+        const roots = 'وجد وجدت وعد وقع وقعت وضع وضعت ولد ولدت وصل وهب فضل فضلت فرض فتح فقد فقراء فارس واحد واحدا وارث والد والدين وحده وحي وضوء وعيد ورق فجر فتنه فطره'.split(' ');
+        // وصلت is not here: in these texts it is mostly "and she prayed". وكل is "and every" when its damma is written.
         const want = new Set(roots.map((r) => words(r)[0].w));
         const bad: string[] = [];
         for (let i = 0; i < TIMES; i++) {

@@ -147,7 +147,7 @@ describe('order and confirmation', () => {
         ];
         const got = new HadithIndex(all).same(T).map((m) => all.indexOf(m.hadith));
         expect(got).toEqual([8, 6, 7, 5, 3, 4, 2, 1, 0]);
-        expect(got.map((i) => rank(all[i]))).toEqual([0, 1, 1, 2, 3, 3, 4, 5, 6]);
+        expect(got.map((i) => rank(all[i]))).toEqual([0, 1, 1, 2, 4, 4, 5, 6, 7]);
     });
 
     it('is not confirmed when it touches a range only one text has', () => {

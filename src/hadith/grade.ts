@@ -40,6 +40,11 @@ export const GRADE_TEXT = {
     sources: 'Sources differ',
     sourcesNote: 'The same wording is in more than one hadith, and their grades are not the same.',
     more: (n: number) => `${n} more ${n === 1 ? 'grade is' : 'grades are'} not in this list. See them under Also found in.`,
+    othersWeak: 'At least one other scholar grades it weak.',
+    othersAccept: 'At least one other scholar grades it as accepted, not weak.',
+    othersHidden: 'We have only one source for that grade, so we do not show it.',
+    alsoDiffer: 'The same words are also in another narration that scholars grade differently. See it under Also found in.',
+    alsoPartial: 'The same words are also in another narration with a different kind of grade. See it under Also found in.',
     alsoIn: (grade: string) => `The same words are also in another narration that is graded ${grade}. See it under Also found in.`,
     common: (n: number) => `These words are in ${n.toLocaleString('en')} hadiths, and their grades are not all the same.`,
     commonUngraded: (n: number) => `These words are in ${n.toLocaleString('en')} hadiths, and we could not confirm a grade for all of them.`,
@@ -58,6 +63,38 @@ const MEANING: Record<GradeClass, string> = {
     partial: 'covers only a part of the hadith or its chain',
     other: '',
 };
+/**
+ * Grades of class "partial" that are about something else than a part of the
+ * text or its chain, by their exact words. review-data.test.ts checks this list
+ * against every grade in the data.
+ */
+const OPINION = "a named scholar's opinion, quoted by the source";
+const COMPANION = 'the words of a companion or a later person, not of the Prophet';
+export const PARTIAL_MEANING: Record<string, string> = {
+    'صححه الحافظ ابن حجر': OPINION,
+    'قال الترمذي: حديث حسن': OPINION,
+    'قال النووي: بإسناد حسن': OPINION,
+    'قال النووي: حديث حسن': OPINION,
+    'قال النووي: حديث صحيح': OPINION,
+    'قال الهيثمي في مجمع الزوائد: رجاله رجال الصحيح': OPINION,
+    'نقل الألباني تصحيحه عن ابن تيمية ولم يتعقبه': OPINION,
+    'صحيح.\nملحوظة: لم نجد له حكما للألباني، ولكن قال ابن حجر: (سنده قوي). وقال سليمان آل الشيخ: (وسنده جيد).\nالعجاب في بيان الأسباب (ص 51)، تيسير العزيز الحميد (ص587)': OPINION,
+    'Sahih Muquf': COMPANION,
+    'Daif Muquf': COMPANION,
+    'Sahih Maqtu': COMPANION,
+    'Hasan Maqtu': COMPANION,
+    'Daif Maqtu': COMPANION,
+    'Sahih Isnaad Maqtu': COMPANION,
+    'صحيح موقوفاً على علي -رضي الله عنه': COMPANION,
+    'صحيح موقوفًا على أبي بكر الصديق -رضي الله عنه': COMPANION,
+    'صحيح موقوفًا على ابن عباس -رضي الله عنهما': COMPANION,
+    'صحيح وهو موقوف هلى أنس بن مالك': COMPANION,
+    'الآثار صحيحة.\nتنبيه:\nأثر عمر صححه الألباني -رحمه الله-.\nوأما أثر حفصة؛ فصححه الإمام محمد بن عبد الوهاب -رحمه الله-.\nوأما أثر جُنْدُب؛ فصححه الإمام محمد بن عبد الوهاب -رحمه الله-، والألباني': COMPANION,
+    // Two hadiths in one grade, one of them a companion's. No short meaning is true for both.
+    'صحيحان، والحديث الأول موقوف على أبي هريرة، والثاني مرفوع': '',
+};
+const meaningOf = (g: Grade) => (g.cls === 'partial' ? PARTIAL_MEANING[g.text.replace(/\r\n?/g, '\n').trim()] : undefined) ?? MEANING[g.cls];
+
 const COLOUR = { sound: 'green', good: 'green', weak: 'amber', fabricated: 'red', partial: 'neutral', other: 'neutral' } as const;
 
 export const sourceName = (h: Hadith) => `${COLLECTION_NAMES[h.c]}, no. ${h.n}`;
@@ -65,12 +102,18 @@ export const sourceName = (h: Hadith) => `${COLLECTION_NAMES[h.c]}, no. ${h.n}`;
 const shown = (h: Hadith) => h.gradeState === 'source' || h.gradeState === 'confirmed';
 const isOk = (g: Grade) => g.cls === 'sound' || g.cls === 'good';
 const isWeak = (g: Grade) => g.cls === 'weak' || g.cls === 'fabricated';
-const line = (h: Hadith, g: Grade): GradeLine => ({ by: g.by, text: g.text, meaning: MEANING[g.cls], source: sourceName(h) });
+const line = (h: Hadith, g: Grade): GradeLine => ({ by: g.by, text: g.text, meaning: meaningOf(g), source: sourceName(h) });
 
 /** Two copies of the same scholar's grades can agree on weak or not weak, but use another level. */
 function levelNote(h: Hadith): string | undefined {
     if (!h.levelDiffers || !h.grades.length) return undefined;
     return h.grades.some(isWeak) ? GRADE_TEXT.levelWeak : GRADE_TEXT.levelAccepted;
+}
+
+/** Another scholar grades it the other way. We cannot show that grade, but we must say so. */
+function othersNote(h: Hadith): string[] {
+    if (!h.othersDiffer || !shown(h) || !h.grades.length) return [];
+    return [h.othersDiffer === 'weak' ? GRADE_TEXT.othersWeak : GRADE_TEXT.othersAccept, GRADE_TEXT.othersHidden];
 }
 
 function one(h: Hadith): GradeView {
@@ -82,8 +125,9 @@ function one(h: Hadith): GradeView {
 
     const lines = h.grades.map((g) => line(h, g));
     const level = levelNote(h);
-    const notes = level ? [level] : [];
-    if (h.grades.some(isOk) && h.grades.some(isWeak)) return { colour: 'amber', title: GRADE_TEXT.scholars, lines, notes };
+    const others = othersNote(h);
+    const notes = [...(level ? [level] : []), ...others];
+    if (others.length || (h.grades.some(isOk) && h.grades.some(isWeak))) return { colour: 'amber', title: GRADE_TEXT.scholars, lines, notes };
     if (h.grades.some((g) => g.cls === 'partial' || g.cls === 'other')) return { colour: 'neutral', title: GRADE_TEXT.whole, lines, notes };
     // All on the same side. Name the lower grade, so nothing is oversold.
     const order: GradeClass[] = ['fabricated', 'weak', 'good', 'sound'];
@@ -97,7 +141,7 @@ export const MAX_LINES = 6;
 const COMMON_WORDS = 6;
 const COMMON_IN = 5;
 
-const accepted = (h: Hadith) => h.gradeState === 'collection' || (shown(h) && h.grades.length > 0 && h.grades.every(isOk));
+const accepted = (h: Hadith) => h.gradeState === 'collection' || (shown(h) && h.grades.length > 0 && h.grades.every(isOk) && !h.othersDiffer);
 const hasWeak = (h: Hadith) => shown(h) && h.grades.some(isWeak);
 
 /** One line for each hadith that has a grade or is in Bukhari or Muslim, at most MAX_LINES. */
@@ -105,7 +149,7 @@ function listGrades(all: Hadith[]): { lines: GradeLine[]; total: number } {
     const lines = all.flatMap((x) => {
         if (x.gradeState === 'collection')
             return [{ weak: false, l: { by: COLLECTION_NAMES[x.c], text: GRADE_TEXT.accepted, meaning: '', source: sourceName(x) } as GradeLine }];
-        const note = levelNote(x);
+        const note = [levelNote(x), ...othersNote(x)].filter(Boolean).join(' ');
         return shown(x) ? x.grades.map((g) => ({ weak: isWeak(g), l: { ...line(x, g), ...(note ? { note } : {}) } })) : [];
     });
     const list = lines.slice(0, MAX_LINES);
@@ -118,7 +162,7 @@ function listGrades(all: Hadith[]): { lines: GradeLine[]; total: number } {
 /** A short phrase in many hadiths. No single grade can stand for all of them. */
 function commonView(all: Hadith[]): GradeView {
     const { lines } = listGrades(all);
-    const classes = new Set(all.flatMap((x) => (x.gradeState === 'collection' ? ['sound'] : shown(x) ? x.grades.map((g) => g.cls) : [])));
+    const classes = new Set(all.flatMap((x) => (x.gradeState === 'collection' ? ['sound'] : shown(x) ? [...x.grades.map((g) => g.cls), ...(x.othersDiffer ? ['differ'] : [])] : [])));
     const more = all.length - lines.length;
     return {
         colour: 'neutral',
@@ -136,6 +180,7 @@ function commonView(all: Hadith[]): GradeView {
  * - A sound hadith of HadeethEnc, or one in Bukhari or Muslim, keeps its grade.
  *   A note says so when another narration of the same words is graded weak.
  * - Otherwise, if one is graded weak and another is not, sources differ.
+ * - A hadith that another scholar grades the other way is "Scholars differ".
  */
 export function gradeView(h: Hadith, others: Hadith[] = [], words = Infinity): GradeView {
     const all = [h, ...others];
@@ -149,7 +194,15 @@ export function gradeView(h: Hadith, others: Hadith[] = [], words = Infinity): G
         return { ...view, notes: [...view.notes, GRADE_TEXT.alsoIn(lowest)] };
     }
     const ok = (x: Hadith) => x.gradeState === 'collection' || (shown(x) && x.grades.some(isOk));
-    if (!all.some((x) => ok(x) && all.some((y) => y !== x && hasWeak(y)))) return view;
+    if (!all.some((x) => ok(x) && all.some((y) => y !== x && hasWeak(y)))) {
+        // Nothing here conflicts outright, but the title of the first one is not the whole story.
+        const partial = (x: Hadith) => shown(x) && x.grades.some((g) => g.cls === 'partial');
+        const more: string[] = [];
+        if (!hasWeak(h) && weak.length) more.push(GRADE_TEXT.alsoIn('weak'));
+        if (hasWeak(h) && others.some(partial)) more.push(GRADE_TEXT.alsoPartial);
+        if (!h.othersDiffer && others.some((x) => x.othersDiffer)) more.push(GRADE_TEXT.alsoDiffer);
+        return { ...view, notes: [...view.notes, ...more] };
+    }
 
     const { lines, total } = listGrades(all);
     const more = total - lines.length;

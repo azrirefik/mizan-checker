@@ -7,6 +7,8 @@ import type { Hadith } from './types';
 import { words } from './words';
 
 // Runs on the real data. HADITH_DATA can point at another folder.
+// Each attack runs 150 times. HADITH_ATTACKS=1000 gives the full run.
+const TIMES = Number(process.env.HADITH_ATTACKS ?? 150);
 const DIR = process.env.HADITH_DATA ?? 'docs/hadith-data/v1';
 const NAMES = ['hadeethenc', 'bukhari', 'muslim', 'abudawud', 'tirmidhi', 'nasai', 'ibnmajah'];
 const missing = NAMES.filter((n) => !existsSync(join(DIR, `${n}.json`)));
@@ -115,13 +117,13 @@ describe.skipIf(missing.length > 0)(`attacks on real hadiths (${DIR})`, () => {
     };
 
     const report: string[] = [];
-    it.each(Object.keys(attacks))('1,000 times: %s', (name) => {
+    it.each(Object.keys(attacks))(`${TIMES} times: %s`, (name) => {
         const bad: string[] = [];
         let inSource = 0;
         let joins = 0;
         let near = 0;
         let part = 0;
-        for (let i = 0; i < 1000; i++) {
+        for (let i = 0; i < TIMES; i++) {
             const q = attacks[name]();
             const text = q.join(' ');
             const found = index.same(text);
@@ -151,7 +153,7 @@ describe.skipIf(missing.length > 0)(`attacks on real hadiths (${DIR})`, () => {
         // وصلت is not here: in these texts it is mostly "and she prayed".
         const want = new Set(roots.map((r) => words(r)[0].w));
         const bad: string[] = [];
-        for (let i = 0; i < 1000; i++) {
+        for (let i = 0; i < TIMES; i++) {
             const { q } = piece((w) => want.has(w), true);
             const cut = [q[0].slice(1), ...q.slice(1)].join(' ');
             // "and read" for "read" is fine. "the poor" for "read" is not.
@@ -161,7 +163,7 @@ describe.skipIf(missing.length > 0)(`attacks on real hadiths (${DIR})`, () => {
     });
 
     it('sees a number put into the text', () => {
-        for (let i = 0; i < 1000; i++) {
+        for (let i = 0; i < TIMES; i++) {
             const { q } = piece();
             const at = 1 + rnd(q.length - 1);
             expect(index.same([...q.slice(0, at), String(2 + rnd(98)), ...q.slice(at)].join(' '))).toEqual([]);

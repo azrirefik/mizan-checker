@@ -119,6 +119,8 @@ for (const book of BOOKS) {
     if (own.length > 1) throw new Error(`${book} ${h.n}: two grades by ${scholar.by}`);
     const rows = check.get(h.key) ?? [];
     const [a, b] = [weakOrNot(own[0]?.grade), weakOrNot(rows[0]?.Grade)];
+    const cls = gradeMap[own[0]?.grade];
+    const saysFabricated = /maw?du|maudu/i.test(rows[0]?.Grade);
     h.why = !h.grades.length && !rows.some((r) => r.Grade?.trim()) ? 'noGradeAnywhere'
       : !own.length ? 'noGradeByTheShownScholar'
       : !rows.length ? 'notInCheckSet'
@@ -127,26 +129,31 @@ for (const book of BOOKS) {
       : grader(rows[0].Grade) !== scholar.check ? 'checkSetNamesNoGraderOrAnother'
       : !a || !b ? 'notClearlyWeakOrNotWeak'
       : a !== b ? 'conflict'
+      // Our grade is for the whole hadith. The check set's is only for the chain,
+      // or for the words of a companion or a successor.
+      : ['sound', 'good', 'weak', 'fabricated'].includes(cls) && /in chain|maqtu|mauquf|mursal/i.test(rows[0].Grade) ? 'checkSetLimitsTheGrade'
+      : cls === 'fabricated' && !saysFabricated ? 'onlyOurSourceSaysFabricated'
       : 'confirmed';
     h.gradeState = h.why === 'confirmed' ? 'confirmed' : h.why === 'noGradeAnywhere' ? 'none' : 'unconfirmed';
     if (h.gradeState !== 'confirmed') continue;
     h.grade = own[0];
-    // Agrees on weak or not weak, but the check set limits its grade and ours does not.
-    const whole = ['sound', 'good', 'weak', 'fabricated'].includes(gradeMap[own[0].grade]);
-    h.checkLimits = whole && /in chain|maqtu|mauquf|mursal/i.test(rows[0].Grade);
-    // Both not weak, but one says sahih (sound) and the other only hasan (good).
+    // The level is not confirmed: sahih (sound) against only hasan (good), or
+    // weak in ours against fabricated in the check set.
     const [mine, theirs] = [own[0].grade, rows[0].Grade].map((g) => (/sahih/i.test(g) ? 'sound' : 'good'));
     h.soundOrGood = a === 'ok' && mine !== theirs ? `${mine}, check set says ${theirs}` : null;
-    h.fabricatedOrWeak = a === 'weak' && /maw?du|maudu/i.test(own[0].grade) !== /maw?du|maudu/i.test(rows[0].Grade);
+    h.weakOrFabricated = a === 'weak' && cls !== 'fabricated' && saysFabricated;
+    h.levelDiffers = Boolean(h.soundOrGood || h.weakOrFabricated);
   }
+  const because = (why) => list.filter((h) => h.why === why).map((h) => h.n);
   gradeAudit[book] = {
     scholar: scholar.by,
     checkedAgainst: scholar.check,
     ...tally(list.map((h) => h.why)),
-    conflicts: list.filter((h) => h.why === 'conflict').map((h) => h.n),
-    confirmedButSoundAgainstGood: tally(list.map((h) => h.soundOrGood).filter(Boolean)),
-    confirmedButFabricatedAgainstWeak: list.filter((h) => h.fabricatedOrWeak).map((h) => h.n),
-    confirmedButCheckSetLimitsItsGrade: list.filter((h) => h.checkLimits).map((h) => h.n),
+    heldBack: Object.fromEntries(['conflict', 'checkSetLimitsTheGrade', 'onlyOurSourceSaysFabricated'].map((why) => [why, because(why)])),
+    levelDiffers: {
+      soundAgainstGood: tally(list.map((h) => h.soundOrGood).filter(Boolean)),
+      weakAgainstFabricated: list.filter((h) => h.weakOrFabricated).map((h) => h.n),
+    },
   };
 }
 
@@ -223,7 +230,7 @@ writeFileSync(join(root, 'hadith-data', 'audit.json'), pretty + '\n');
 const results = Object.fromEntries(
   Object.entries(lists).map(([c, list]) => [
     c,
-    list.map((h) => ({ id: h.id ?? h.hadithnumber, n: h.n, gradeState: h.gradeState, grade: h.grade, unconfirmed: h.unconfirmed })),
+    list.map((h) => ({ id: h.id ?? h.hadithnumber, n: h.n, gradeState: h.gradeState, grade: h.grade, levelDiffers: h.levelDiffers, unconfirmed: h.unconfirmed })),
   ])
 );
 writeFileSync(join(cache, 'audit-results.json'), JSON.stringify(results));

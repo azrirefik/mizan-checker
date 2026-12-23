@@ -41,12 +41,12 @@ write('hadeethenc.json', lines(list));
 
 for (const book of BOOKS) {
   const raw = new Map(loadBook(book).map((h) => [h.hadithnumber, h]));
-  const hadiths = audited[book].map(({ id, n, gradeState, grade: g, unconfirmed }) => {
+  const hadiths = audited[book].map(({ id, n, gradeState, grade: g, levelDiffers, unconfirmed }) => {
     const h = raw.get(id);
     if (!!g !== (gradeState === 'confirmed')) throw new Error(`${book} ${n}: grade and state do not fit`);
     if (g && (g.name !== SCHOLAR[book].by || !h.grades.some((x) => x.name === g.name && x.grade === g.grade)))
       throw new Error(`${book} ${n}: the audited grade is not in the source`);
-    return { c: book, n, text: h.text, grades: g ? [grade(g.name, g.grade)] : [], gradeState, unconfirmed };
+    return { c: book, n, text: h.text, grades: g ? [grade(g.name, g.grade)] : [], gradeState, ...(levelDiffers && { levelDiffers }), unconfirmed };
   });
   counts[book] = hadiths.length;
   write(`${book}.json`, lines(hadiths));

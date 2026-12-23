@@ -39,6 +39,42 @@ describe('grades', () => {
         for (const h of four) for (const g of h.grades) expect(g.by).toBe(h.c === 'abudawud' ? 'Al-Albani' : 'Zubair Ali Zai');
     });
 
+    it('holds back a grade that the check set limits, or that only our source calls fabricated', () => {
+        const state = (n: string) => data.abudawud.find((h) => h.n === n)!;
+        const { checkSetLimitsTheGrade: limited, onlyOurSourceSaysFabricated: fabricated } = audit.grades.abudawud.heldBack;
+        expect(limited).toEqual(['2378', '2950', '3047', '3065', '4432', '4887']);
+        expect(fabricated).toEqual(['2489']);
+        for (const n of [...limited, ...fabricated]) {
+            expect(state(n).gradeState, n).toBe('unconfirmed');
+            expect(state(n).grades, n).toEqual([]);
+            expect(state(n).levelDiffers, n).toBeUndefined();
+        }
+        for (const c of FOUR) {
+            const { heldBack } = audit.grades[c];
+            for (const [reason, list] of Object.entries<string[]>(heldBack)) {
+                expect(audit.grades[c][reason] ?? 0, `${c} ${reason}`).toBe(list.length);
+                for (const n of list) expect(data[c].find((h) => h.n === n)?.gradeState).toBe('unconfirmed');
+            }
+        }
+    });
+
+    it('flags each confirmed grade whose level differs, and no other', () => {
+        for (const h of all) {
+            expect([undefined, true]).toContain(h.levelDiffers);
+            if (h.levelDiffers) expect(h.gradeState, `${h.c} ${h.n}`).toBe('confirmed');
+        }
+        for (const c of FOUR) {
+            const { soundAgainstGood, weakAgainstFabricated } = audit.grades[c].levelDiffers;
+            const total = Object.values<number>(soundAgainstGood).reduce((a, b) => a + b, 0) + weakAgainstFabricated.length;
+            expect(data[c].filter((h) => h.levelDiffers).length, c).toBe(total);
+            for (const n of weakAgainstFabricated) {
+                const h = data[c].find((x) => x.n === n)!;
+                expect([h.levelDiffers, h.grades[0].cls], `${c} ${n}`).toEqual([true, 'weak']);
+            }
+        }
+        expect(data.nasai.find((h) => h.n === '5439')?.levelDiffers).toBe(true);
+    });
+
     it('gives Bukhari and Muslim a collection status and no grade', () => {
         for (const h of [...data.bukhari, ...data.muslim]) expect(h.grades).toEqual([]);
         expect(new Set(data.bukhari.map((h) => h.gradeState))).toEqual(new Set(['collection']));

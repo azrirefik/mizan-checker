@@ -54,23 +54,23 @@
     },
     {
       "name": "abudawud.json",
-      "bytes": 5881520,
-      "sha256": "dfc815e29fe461f2e3884ea02868195995b712b9169b978e87898c6ad5e9c51e"
+      "bytes": 5881365,
+      "sha256": "b3cefdd208c9df9ea645e6afc46903ad5888615d7fc2e2aae211fe2b9207dcb7"
     },
     {
       "name": "tirmidhi.json",
-      "bytes": 6102497,
-      "sha256": "1c9150cfeb00218de280e15e70797bf5d9be588ffdf0fee0f507ac391f5f182c"
+      "bytes": 6103777,
+      "sha256": "411389e78fb6bae82db6e11c44540d72c0da28c6aa36813e421796d1c664d78b"
     },
     {
       "name": "nasai.json",
-      "bytes": 5951137,
-      "sha256": "d2cf9a232bcb18224fa3fa894e25b2931e115d2043a0295a9f565a645a65588b"
+      "bytes": 5970537,
+      "sha256": "cad2fe4cdfc076772c5f3b824cbbe602a15750a92aeac947b1a977d01f700b0e"
     },
     {
       "name": "ibnmajah.json",
-      "bytes": 4400071,
-      "sha256": "e7ef7d0e887785d429f30ca813f1e1c0e36b90f1a3e27bfdc13fbaa4277b48b9"
+      "bytes": 4401151,
+      "sha256": "01e00f06ca40ccdd1088956928867a9d4af2ac58593e5f56437b06877cb004e0"
     },
     {
       "name": "details-0.json",

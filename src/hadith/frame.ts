@@ -16,6 +16,8 @@ const SPEAKER = phrases([
     'سيدنا محمد رسول الله', 'نبينا محمد رسول الله', 'رسول الله محمد', 'سيدنا رسول الله', 'نبينا محمد', 'سيدنا محمد', 'النبي محمد',
     'النبي الكريم', 'الرسول الكريم', 'رسول الله', 'نبي الله', 'النبي', 'الرسول', 'المصطفي', 'عليه الصلاه والسلام', 'عليه السلام',
 ]);
+/** "to him", only after "said" */
+const TO = set('له لها لهم لهما لهن لي لنا');
 /** Only after "said" */
 const GOD = phrases(['الله سبحانه وتعالي', 'الله تبارك وتعالي', 'الله تعالي', 'ربنا تبارك وتعالي', 'سبحانه وتعالي', 'تعالي', 'الله']);
 /** Words of an answer that leads up to a hadith */
@@ -42,6 +44,7 @@ export function starts(list: Word[], isName: (w: string) => boolean): number[] {
         if (base(w, SAID)) {
             after = 'said';
             out.add(++i);
+            if (i < list.length && TO.has(list[i].w)) out.add(++i);
             continue;
         }
         const who = (after && phrase(list, i, SPEAKER)) || (after === 'said' && phrase(list, i, GOD)) || 0;

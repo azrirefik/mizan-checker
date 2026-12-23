@@ -93,6 +93,19 @@ describe('quotes in an answer', () => {
     });
     it('an odd " does not shift the pairs after it', () =>
         expect(check('كلمة " هنا\nثم "إنما الأعمال بالنيات" و"من غشنا فليس منا"').results.map((x) => x.wording)).toEqual(['same', 'same']));
+    it('does not take the words between two quotes for a quote when the first mark is missing', () => {
+        const r = check('كلام لا أصل له أبدا"، فقال له رسول الله: "وهذا أيضا لا أصل له"، قال: "ولا هذا له أصل هنا"');
+        expect(r.results.map((x) => x.quote)).toEqual(['وهذا أيضا لا أصل له', 'ولا هذا له أصل هنا']);
+        expect(r.results.every((x) => x.wording === 'not_found')).toBe(true);
+        expect(r.uncheckedText).toBe(true);
+    });
+    it('pairs marks that have a space on both sides', () =>
+        expect(check('قال \u200f"\u200f إنما الأعمال بالنيات \u200f"\u200f \u200f.\u200f وقال **"من غشنا فليس منا"**').results.map((x) => x.wording)).toEqual(['same', 'same']));
+    it('does not call "he said to him" a hadith', () => {
+        const i = new HadithIndex([make('bukhari', 'فقال له رسول الله صلى الله عليه وسلم اجلس', 'collection')]);
+        for (const t of ['فقال له رسول الله', 'فقال لها النبي', 'قال لي رسول الله'])
+            expect(checkHadith(t, i, isVerse).results[0]).toMatchObject({ wording: 'too_short' });
+    });
     it('leaves quotes under 3 words, and says so', () =>
         expect(check('«الأعمال بالنيات» و«من غشنا فليس منا»')).toMatchObject({ quotesFound: 1, uncheckedText: true }));
     it('takes the whole text first when it is one hadith', () => {

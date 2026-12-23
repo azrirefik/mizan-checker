@@ -102,22 +102,30 @@ const PAIRS: [string, string][] = [
     ['﴿', '﴾'],
 ];
 
-/** Positions of " that belong together. */
-function straightGroups(text: string): number[][] {
-    const find = (from: number, to: number) => {
-        const at: number[] = [];
-        for (let i = text.indexOf('"', from); i !== -1 && i < to; i = text.indexOf('"', i + 1)) at.push(i);
-        return at;
+/**
+ * Pairs of ". This mark has no direction, but the spaces around it often show
+ * one: an opening mark stands against the word after it, a closing mark against
+ * the word before it. So one missing mark does not turn the words between two
+ * quotes into a quote.
+ */
+function straightPairs(text: string): [number, number][] {
+    const out: [number, number][] = [];
+    // Bold marks and direction marks say nothing about the side.
+    const skip = /[*_\u200B-\u200F\u202A-\u202E\u2060-\u2069]/;
+    const word = (i: number, step: 1 | -1) => {
+        while (skip.test(text[i] ?? '')) i += step;
+        return /[\p{L}\p{M}\p{N}.!?؟،؛…]/u.test(text[i] ?? '');
     };
-    const every = find(0, text.length);
-    if (every.length % 2 === 0) return [every];
-    // One is unclosed. Pair within lines, so it cannot shift every pair after it.
-    const out: number[][] = [];
-    for (let from = 0; from <= text.length; ) {
-        const nl = text.indexOf('\n', from);
-        const to = nl === -1 ? text.length : nl;
-        out.push(find(from, to));
-        from = to + 1;
+    let open = -1;
+    for (let i = text.indexOf('"'); i !== -1; i = text.indexOf('"', i + 1)) {
+        const before = word(i - 1, -1);
+        const after = word(i + 1, 1) && !/[.!?؟،؛…]/.test(text[i + 1]);
+        const side = before === after ? '' : before ? 'close' : 'open';
+        if (open < 0 ? side !== 'close' : side === 'open') open = i;
+        else if (open >= 0) {
+            out.push([open, i]);
+            open = -1;
+        }
     }
     return out;
 }
@@ -137,7 +145,7 @@ function quoted(text: string): Span[] {
             else if (stack.length) add(stack.pop()! + 1, m.index!, first === '﴿');
         }
     }
-    for (const g of straightGroups(text)) for (let i = 0; i + 1 < g.length; i += 2) add(g[i] + 1, g[i + 1]);
+    for (const [a, b] of straightPairs(text)) add(a + 1, b);
 
     all.sort((a, b) => a.start - b.start || b.end - a.end);
     const top: Span[] = [];

@@ -1,7 +1,7 @@
 // Mizan service worker: makes the validator work fully offline after one visit.
 // Bump CACHE when the precached file list changes. Data and pages also refresh
 // in the background (stale-while-revalidate), so content updates still arrive.
-const CACHE = 'mizan-v6';
+const CACHE = 'mizan-v7';
 
 const PRECACHE = [
   './',
@@ -47,7 +47,7 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return; // fonts etc. go straight to the network
 
   // Page loads: network first so new versions show up, cached page when offline.
-  // ignoreSearch so shared links like index.html?q=... still open offline.
+  // ignoreSearch so old links with a query string still open offline.
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req)

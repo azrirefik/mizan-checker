@@ -50,8 +50,8 @@ export const GRADE_TEXT = {
     commonUngraded: (n: number) => `These words are in ${n.toLocaleString('en')} hadiths, and we could not confirm a grade for all of them.`,
     commonMore: (n: number) => `There ${n === 1 ? 'is' : 'are'} ${n.toLocaleString('en')} more under Also found in.`,
     commonPart: 'If this is only part of a hadith, paste more of it.',
-    levelAccepted: "Two copies of this scholar's grades agree that the hadith is accepted. They do not agree on the level, sahih or hasan.",
-    levelWeak: "Two copies of this scholar's grades agree that the hadith is weak. One of them uses a stronger word.",
+    levelAccepted: "Two separate records of this scholar's grades agree that the hadith is accepted. They do not agree on the level, sahih or hasan.",
+    levelWeak: "Two separate records of this scholar's grades agree that the hadith is weak. One of them uses a stronger word.",
     original: 'Grade of the original hadith, not of the text you pasted',
 };
 

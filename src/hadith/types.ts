@@ -31,6 +31,8 @@ export interface Hadith {
     gradeState: 'source' | 'collection' | 'intro' | 'confirmed' | 'unconfirmed' | 'none';
     /** Sources agree on weak or not weak, but not on the level (sahih or hasan, weak or fabricated) */
     levelDiffers?: true;
+    /** Another scholar in the same source grades this hadith the other way. This says how. We have only one source for that grade, so it is not shown. */
+    othersDiffer?: 'weak' | 'not weak';
     /** Ranges of words(text) that no other text confirms, as [start, end) */
     unconfirmed: [number, number][];
     /** HadeethEnc's source line, such as "Agreed upon", unchanged */

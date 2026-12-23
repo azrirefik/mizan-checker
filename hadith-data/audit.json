@@ -157,6 +157,16 @@
           "sound, check set says good": 4
         },
         "weakAgainstFabricated": []
+      },
+      "othersDiffer": {
+        "all": {
+          "weak": 509,
+          "not weak": 213
+        },
+        "withoutGradesOfOnlyAPart": {
+          "weak": 461,
+          "not weak": 101
+        }
       }
     },
     "tirmidhi": {
@@ -182,6 +192,16 @@
           "good, check set says sound": 44
         },
         "weakAgainstFabricated": ["1859", "3059", "3709"]
+      },
+      "othersDiffer": {
+        "all": {
+          "not weak": 261,
+          "weak": 149
+        },
+        "withoutGradesOfOnlyAPart": {
+          "not weak": 250,
+          "weak": 72
+        }
       }
     },
     "nasai": {
@@ -204,6 +224,16 @@
           "sound, check set says good": 34
         },
         "weakAgainstFabricated": []
+      },
+      "othersDiffer": {
+        "all": {
+          "not weak": 91,
+          "weak": 223
+        },
+        "withoutGradesOfOnlyAPart": {
+          "not weak": 76,
+          "weak": 134
+        }
       }
     },
     "ibnmajah": {
@@ -228,6 +258,16 @@
           "good, check set says sound": 21
         },
         "weakAgainstFabricated": ["1129", "1242", "1316", "1333", "1373", "1388", "1461", "1462", "1485", "1525", "1749", "1777", "2037", "2307", "2613", "2768", "2770", "2780", "3318", "3358", "4054", "4297", "4313"]
+      },
+      "othersDiffer": {
+        "all": {
+          "not weak": 334,
+          "weak": 132
+        },
+        "withoutGradesOfOnlyAPart": {
+          "not weak": 332,
+          "weak": 73
+        }
       }
     }
   },

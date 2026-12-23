@@ -93,7 +93,7 @@ describe('what the page shows', () => {
         const t = 'الأول «إنما الأعمال بالنيات» والثاني «كلام غير موجود هنا»';
         const res = checkHadith(t, index, isVerse);
         for (const wording of ['not_found', 'same'] as const) {
-            const chain = { ...res.results[1], wording, chainOnly: true as const };
+            const chain = { ...res.results[1], wording, narratorsOnly: 'chain' as const };
             const v = pageView(t, { ...res, results: [res.results[0], chain] });
             expect(v.summary).toBe('2 quotes: 1 same wording, 1 only a chain of narrators');
             expect(v.results[1]).toMatchObject({ neutral: true, yours: [{ t: chain.quote }] });

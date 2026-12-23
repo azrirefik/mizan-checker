@@ -164,7 +164,7 @@ function yourQuote(text: string, r: Result): Seg[] {
         out.push({ t: (from ? '… ' : '') + before.slice(from) });
     }
     const q = r.quote;
-    const marks = (r.wording === 'same' || r.part) && !r.chainOnly ? matchMarks(q, 0, q.length, (r.spelling ?? []).map((s) => s.quoteRange)) : [];
+    const marks = (r.wording === 'same' || r.part) && !r.narratorsOnly ? matchMarks(q, 0, q.length, (r.spelling ?? []).map((s) => s.quoteRange)) : [];
     if (q.length <= LONG) out.push(...segments(q, 0, q.length, marks));
     else out.push(...segments(q, 0, spaceAfter(q, 250), marks), { t: ' … ' }, ...segments(q, spaceBefore(q, q.length - 125), q.length, marks));
     if (r.part && after.trim()) {
@@ -222,7 +222,7 @@ const WARNINGS = [NOTE_TEXT.narrator, NOTE_TEXT.god];
 const OWN_PLACE = [NOTE_TEXT.part, NOTE_TEXT.cut, NOTE_TEXT.many, NOTE_TEXT.goesOn, NOTE_TEXT.spelling, ...WARNINGS];
 
 /** Fields that the engine adds. They can be missing. */
-type Result = HadithResult & { next?: [number, number]; chainOnly?: true };
+type Result = HadithResult & { next?: [number, number]; narratorsOnly?: 'chain' | 'intro' };
 
 function resultView(text: string, r: Result, uncheckedText: boolean): ResultView {
     const found = r.match ?? r.close;
@@ -236,7 +236,7 @@ function resultView(text: string, r: Result, uncheckedText: boolean): ResultView
         warnings: words.notes.filter((n) => WARNINGS.includes(n)),
         ...(r.match && r.goesOn && { goesOn: { note: NOTE_TEXT.goesOn, text: nextWords(r.match.hadith.text, r.match.start, r.goesOn) } }),
         ...(r.match && r.next && !r.goesOn && { next: [{ t: `… ${r.match.hadith.text.slice(...r.next)}${HAS_WORD.test(r.match.hadith.text.slice(r.next[1])) ? ' …' : ''}` }] }),
-        ...(r.chainOnly && { neutral: true as const }),
+        ...(r.narratorsOnly && { neutral: true as const }),
         ...(r.spelling?.length && { spelling: r.spelling.map(({ yours, source }) => ({ yours, source })) }),
         notes: words.notes.filter((n) => !OWN_PLACE.includes(n)),
         yours: yourQuote(text, r),

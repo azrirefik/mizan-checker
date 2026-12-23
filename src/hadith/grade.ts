@@ -9,7 +9,7 @@ export interface GradeLine {
     meaning: string;
     /** Which hadith this grade belongs to, such as "Sunan Abu Dawud, no. 12" */
     source: string;
-    /** Only in "Sources differ", where a note must say which grade it is about */
+    /** Only when several hadiths are listed, where a note must say which grade it is about */
     note?: string;
 }
 
@@ -41,7 +41,10 @@ export const GRADE_TEXT = {
     sourcesNote: 'The same wording is in more than one hadith, and their grades are not the same.',
     more: (n: number) => `${n} more ${n === 1 ? 'grade is' : 'grades are'} not in this list. See them under Also found in.`,
     alsoIn: (grade: string) => `The same words are also in another narration that is graded ${grade}. See it under Also found in.`,
-    common: (n: number) => `This phrase is in ${n.toLocaleString('en')} hadiths. Paste more of the text to see one grade.`,
+    common: (n: number) => `These words are in ${n.toLocaleString('en')} hadiths, and their grades are not all the same.`,
+    commonUngraded: (n: number) => `These words are in ${n.toLocaleString('en')} hadiths, and we could not confirm a grade for all of them.`,
+    commonMore: (n: number) => `There ${n === 1 ? 'is' : 'are'} ${n.toLocaleString('en')} more under Also found in.`,
+    commonPart: 'If this is only part of a hadith, paste more of it.',
     levelAccepted: "Two copies of this scholar's grades agree that the hadith is accepted. They do not agree on the level, sahih or hasan.",
     levelWeak: "Two copies of this scholar's grades agree that the hadith is weak. One of them uses a stronger word.",
     original: 'Grade of the original hadith, not of the text you pasted',
@@ -88,7 +91,7 @@ function one(h: Hadith): GradeView {
     return { colour: COLOUR[cls], title: `Graded ${MEANING[cls]} by ${[...new Set(h.grades.map((g) => g.by))].join(' and ')}`, lines, notes };
 }
 
-/** Most grades listed in "Sources differ". */
+/** Most grades listed when there is more than one hadith. */
 export const MAX_LINES = 6;
 /** A quote of fewer words than this, in more hadiths than COMMON_IN, is a common phrase. */
 const COMMON_WORDS = 6;
@@ -97,19 +100,46 @@ const COMMON_IN = 5;
 const accepted = (h: Hadith) => h.gradeState === 'collection' || (shown(h) && h.grades.length > 0 && h.grades.every(isOk));
 const hasWeak = (h: Hadith) => shown(h) && h.grades.some(isWeak);
 
+/** One line for each hadith that has a grade or is in Bukhari or Muslim, at most MAX_LINES. */
+function listGrades(all: Hadith[]): { lines: GradeLine[]; total: number } {
+    const lines = all.flatMap((x) => {
+        if (x.gradeState === 'collection')
+            return [{ weak: false, l: { by: COLLECTION_NAMES[x.c], text: GRADE_TEXT.accepted, meaning: '', source: sourceName(x) } as GradeLine }];
+        const note = levelNote(x);
+        return shown(x) ? x.grades.map((g) => ({ weak: isWeak(g), l: { ...line(x, g), ...(note ? { note } : {}) } })) : [];
+    });
+    const list = lines.slice(0, MAX_LINES);
+    // A weak grade is never hidden by the limit.
+    const weak = lines.find((x) => x.weak);
+    if (weak && !list.some((x) => x.weak)) list[MAX_LINES - 1] = weak;
+    return { lines: list.map((x) => x.l), total: lines.length };
+}
+
+/** A short phrase in many hadiths. No single grade can stand for all of them. */
+function commonView(all: Hadith[]): GradeView {
+    const { lines } = listGrades(all);
+    const classes = new Set(all.flatMap((x) => (x.gradeState === 'collection' ? ['sound'] : shown(x) ? x.grades.map((g) => g.cls) : [])));
+    const more = all.length - lines.length;
+    return {
+        colour: 'neutral',
+        title: classes.size > 1 ? GRADE_TEXT.common(all.length) : GRADE_TEXT.commonUngraded(all.length),
+        lines,
+        notes: [...(more ? [GRADE_TEXT.commonMore(more)] : []), GRADE_TEXT.commonPart],
+    };
+}
+
 /**
  * What to show for a match. `others` are the other hadiths with the same
  * wording, and `words` is how many words matched.
  *
- * - A short phrase in many hadiths gets no grade, unless all of them are accepted.
+ * - A short phrase in many hadiths gets a list, unless all of them are accepted.
  * - A sound hadith of HadeethEnc, or one in Bukhari or Muslim, keeps its grade.
  *   A note says so when another narration of the same words is graded weak.
  * - Otherwise, if one is graded weak and another is not, sources differ.
  */
 export function gradeView(h: Hadith, others: Hadith[] = [], words = Infinity): GradeView {
     const all = [h, ...others];
-    if (words < COMMON_WORDS && all.length > COMMON_IN && !all.every(accepted))
-        return { colour: 'neutral', title: GRADE_TEXT.common(all.length), lines: [], notes: [] };
+    if (words < COMMON_WORDS && all.length > COMMON_IN && !all.every(accepted)) return commonView(all);
 
     const view = one(h);
     const weak = others.filter(hasWeak);
@@ -121,19 +151,7 @@ export function gradeView(h: Hadith, others: Hadith[] = [], words = Infinity): G
     const ok = (x: Hadith) => x.gradeState === 'collection' || (shown(x) && x.grades.some(isOk));
     if (!all.some((x) => ok(x) && all.some((y) => y !== x && hasWeak(y)))) return view;
 
-    const lines = all.flatMap((x) => {
-        if (x.gradeState === 'collection') return [{ by: COLLECTION_NAMES[x.c], text: GRADE_TEXT.accepted, meaning: '', source: sourceName(x), weak: false }];
-        const note = levelNote(x);
-        return shown(x) ? x.grades.map((g) => ({ ...line(x, g), ...(note ? { note } : {}), weak: isWeak(g) })) : [];
-    });
-    const list = lines.slice(0, MAX_LINES);
-    // The weak grade is the reason for this view, so it is always in the list.
-    if (!list.some((l) => l.weak)) list[MAX_LINES - 1] = lines.find((l) => l.weak)!;
-    const more = lines.length - list.length;
-    return {
-        colour: 'amber',
-        title: GRADE_TEXT.sources,
-        lines: list.map(({ weak: _, ...l }) => l),
-        notes: [GRADE_TEXT.sourcesNote, ...(more ? [GRADE_TEXT.more(more)] : [])],
-    };
+    const { lines, total } = listGrades(all);
+    const more = total - lines.length;
+    return { colour: 'amber', title: GRADE_TEXT.sources, lines, notes: [GRADE_TEXT.sourcesNote, ...(more ? [GRADE_TEXT.more(more)] : [])] };
 }

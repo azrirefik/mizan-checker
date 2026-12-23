@@ -229,13 +229,24 @@ describe('grades', () => {
         expect(v.lines[0]).not.toHaveProperty('weak');
         expect(v.notes[1]).toBe('3 more grades are not in this list. See them under Also found in.');
     });
-    it('does not give one grade to a short phrase that is in many hadiths', () => {
+    it('lists the grades of a short phrase that is in many hadiths', () => {
         const T = 'من صام رمضان إيمانا';
         const sound = Array.from({ length: 6 }, () => make('bukhari', T, 'collection'));
         const five = sound.slice(0, 4);
         const none = make('nasai', T, 'none');
         const see = (l: Hadith[], q = T) => checkHadith(q, new HadithIndex(l), isVerse).results[0];
-        expect(see([...sound, none]).grade).toEqual({ colour: 'neutral', title: 'This phrase is in 7 hadiths. Paste more of the text to see one grade.', lines: [], notes: [] });
+expect(see([none, ...sound]).grade).toEqual({
+            colour: 'neutral',
+            title: 'These words are in 7 hadiths, and we could not confirm a grade for all of them.',
+            lines: sound.map((h) => ({ by: 'Sahih al-Bukhari', text: 'Scholars accept this collection as sound.', meaning: '', source: `Sahih al-Bukhari, no. ${h.n}` })),
+            notes: ['There is 1 more under Also found in.', 'If this is only part of a hadith, paste more of it.'],
+        });
+        const weak = make('abudawud', T, 'confirmed', g('Daif', 'weak'));
+        const mixed = see([none, weak, ...sound, ...five.map((h) => ({ ...h }))]).grade!;
+        expect(mixed.title).toBe('These words are in 12 hadiths, and their grades are not all the same.');
+        expect(mixed.lines.map((l) => l.by)).toEqual([...Array(5).fill('Sahih al-Bukhari'), 'Al-Albani']);
+        expect(mixed.notes[0]).toBe('There are 6 more under Also found in.');
+        expect(see([weak, ...five, none].slice(0, 7)).grade!.notes).toEqual(['There is 1 more under Also found in.', 'If this is only part of a hadith, paste more of it.']);
         expect(see(sound).grade!.colour).toBe('green');
         expect(see([...five, none]).grade!.colour).toBe('green');
         const long = [...sound, none].map((h) => ({ ...h, text: T + ' واحتسابا غفر له' }));

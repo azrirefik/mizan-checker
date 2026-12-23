@@ -1,0 +1,216 @@
+{
+  "collections": {
+    "hadeethenc": {
+      "entries": 3574,
+      "empty": 0,
+      "excluded": 0,
+      "shipped": 3574,
+      "textSha256": "639693223c8e22a873ce92844cc4bc9fef89608cce3fa6d66219d884c0797de8",
+      "gradeStates": {
+        "source": 3574
+      },
+      "withUnconfirmedWords": 1860
+    },
+    "bukhari": {
+      "entries": 7589,
+      "empty": 9,
+      "excluded": 15,
+      "shipped": 7565,
+      "numbers": {
+        "same": 7262,
+        "nextNumberOfTheSameText": 303,
+        "different": [],
+        "notInCheckSet": 0,
+        "filledFromGaps": 0,
+        "setByHand": []
+      },
+      "textSha256": "d028552e4feff6ed2d916d877d3db2e854f1f2b88b5e34295b2ccdb5640858f7",
+      "gradeStates": {
+        "collection": 7565
+      },
+      "withUnconfirmedWords": 672
+    },
+    "muslim": {
+      "entries": 7563,
+      "empty": 203,
+      "excluded": 63,
+      "shipped": 7297,
+      "numbers": {
+        "same": 7274,
+        "nextNumberOfTheSameText": 20,
+        "different": [],
+        "notInCheckSet": 3,
+        "filledFromGaps": 99,
+        "setByHand": ["2", "3", "6", "1697/1698b", "2913/2914a", "2934/2935"]
+      },
+      "textSha256": "f2f9b43eedb30682954ad813ae021750ffd5c221b5562eaa64a3d89f8350a4e4",
+      "gradeStates": {
+        "intro": 3,
+        "collection": 7294
+      },
+      "withUnconfirmedWords": 514
+    },
+    "abudawud": {
+      "entries": 5274,
+      "empty": 2,
+      "excluded": 11,
+      "shipped": 5261,
+      "numbers": {
+        "same": 5261,
+        "nextNumberOfTheSameText": 0,
+        "different": [],
+        "notInCheckSet": 0,
+        "filledFromGaps": 0,
+        "setByHand": []
+      },
+      "textSha256": "a8d28f032991ba5c6b0e9267fe6ffdb0423c3cdca8e0d428552919aa788133e0",
+      "gradeStates": {
+        "confirmed": 4837,
+        "unconfirmed": 424
+      },
+      "withUnconfirmedWords": 1345
+    },
+    "tirmidhi": {
+      "entries": 3998,
+      "empty": 74,
+      "excluded": 13,
+      "shipped": 3911,
+      "numbers": {
+        "same": 3901,
+        "nextNumberOfTheSameText": 4,
+        "different": ["1424b", "1425b", "2535", "3273"],
+        "notInCheckSet": 2,
+        "filledFromGaps": 0,
+        "setByHand": []
+      },
+      "textSha256": "edbd815d82808738d76f8cce6b83a8ed661154dbfa0848d2f065e9808ccea93d",
+      "gradeStates": {
+        "confirmed": 3575,
+        "unconfirmed": 322,
+        "none": 14
+      },
+      "withUnconfirmedWords": 1469
+    },
+    "nasai": {
+      "entries": 5765,
+      "empty": 86,
+      "excluded": 12,
+      "shipped": 5667,
+      "numbers": {
+        "same": 5663,
+        "nextNumberOfTheSameText": 2,
+        "different": ["512", "570"],
+        "notInCheckSet": 0,
+        "filledFromGaps": 0,
+        "setByHand": []
+      },
+      "textSha256": "05ac0f99e6f5f7caceda21844a0841478c2ae30cc32fc72311499fbfe0eab836",
+      "gradeStates": {
+        "confirmed": 5084,
+        "unconfirmed": 582,
+        "none": 1
+      },
+      "withUnconfirmedWords": 242
+    },
+    "ibnmajah": {
+      "entries": 4343,
+      "empty": 5,
+      "excluded": 8,
+      "shipped": 4330,
+      "numbers": {
+        "same": 4059,
+        "nextNumberOfTheSameText": 0,
+        "different": ["1965", "2064", "2076", "2077", "2435"],
+        "notInCheckSet": 266,
+        "filledFromGaps": 0,
+        "setByHand": []
+      },
+      "textSha256": "26b2f9113b933f02881456b10a1f1a1ff4bbafdb4d9743704cd51fbf04ead85a",
+      "gradeStates": {
+        "unconfirmed": 641,
+        "confirmed": 3688,
+        "none": 1
+      },
+      "withUnconfirmedWords": 477
+    }
+  },
+  "grades": {
+    "abudawud": {
+      "scholar": "Al-Albani",
+      "checkedAgainst": "Al-Albani",
+      "confirmed": 4837,
+      "conflict": 14,
+      "noGradeByTheShownScholar": 22,
+      "checkSetHasNoGrade": 364,
+      "textIsThereMoreThanOnce": 10,
+      "notClearlyWeakOrNotWeak": 14,
+      "conflicts": ["27", "152", "339", "483", "484", "1013", "1027", "1037", "1582", "1616", "2802", "3640", "4834", "5026"],
+      "confirmedButSoundAgainstGood": {
+        "good, check set says sound": 4,
+        "sound, check set says good": 4
+      },
+      "confirmedButFabricatedAgainstWeak": ["2489"],
+      "confirmedButCheckSetLimitsItsGrade": ["2378", "2950", "3047", "3065", "4432", "4887"]
+    },
+    "tirmidhi": {
+      "scholar": "Zubair Ali Zai",
+      "checkedAgainst": "Darussalam",
+      "confirmed": 3575,
+      "conflict": 191,
+      "checkSetHasNoGrade": 78,
+      "noGradeByTheShownScholar": 46,
+      "textIsThereMoreThanOnce": 3,
+      "notClearlyWeakOrNotWeak": 1,
+      "noGradeAnywhere": 14,
+      "checkSetNamesNoGraderOrAnother": 1,
+      "notInCheckSet": 2,
+      "conflicts": ["4", "10", "12", "23", "28", "33", "34", "45", "46", "57", "86", "91", "155", "171", "179", "245", "248", "251", "346", "347", "413", "417", "445", "459", "517", "610", "646", "662", "682", "749", "751", "787", "855", "871", "997", "1017", "1055", "1120", "1128", "1228", "1350", "1384", "1467", "1486", "1490", "1496", "1519", "1521", "1563", "1591", "1616", "1641", "1666", "1690", "1726", "1769", "1778", "1824", "1841", "1973", "1984", "1991", "2035", "2055", "2095", "2103", "2113", "2122", "2145", "2155", "2177", "2252", "2260", "2261", "2264", "2267", "2273", "2274", "2275", "2287", "2321", "2325", "2327", "2330", "2351", "2365", "2396", "2402", "2414", "2428", "2431", "2436", "2444", "2453", "2527", "2536", "2540", "2545", "2562", "2574", "2576", "2581", "2584", "2587", "2590", "2617", "2651", "2686", "2741", "2801", "2810", "2822", "2823", "2831", "2835", "2842", "2854", "2860", "2869", "2880", "2886", "2917", "2935", "3005", "3024", "3026", "3040", "3054", "3062", "3085", "3093", "3094", "3107", "3111", "3148", "3153", "3176", "3191", "3202", "3260", "3261", "3270", "3271", "3291", "3294", "3297", "3319", "3322", "3326", "3334", "3339", "3349", "3376", "3380", "3401", "3404", "3407", "3426", "3430", "3452", "3470", "3502", "3513", "3514", "3556", "3557", "3601", "3603", "3611", "3613", "3615", "3641", "3644", "3658", "3665", "3666", "3671", "3679", "3708", "3718", "3741", "3751", "3753", "3786", "3788", "3815", "3843", "3852", "3888", "3903", "3937"],
+      "confirmedButSoundAgainstGood": {
+        "sound, check set says good": 17,
+        "good, check set says sound": 44
+      },
+      "confirmedButFabricatedAgainstWeak": ["1859", "3059", "3709"],
+      "confirmedButCheckSetLimitsItsGrade": []
+    },
+    "nasai": {
+      "scholar": "Zubair Ali Zai",
+      "checkedAgainst": "Darussalam",
+      "confirmed": 5084,
+      "conflict": 161,
+      "checkSetHasNoGrade": 357,
+      "textIsThereMoreThanOnce": 12,
+      "noGradeByTheShownScholar": 52,
+      "noGradeAnywhere": 1,
+      "conflicts": ["29", "36", "99", "109", "115", "156", "170", "174", "215", "216", "240", "252", "287", "289", "354", "355", "363", "376", "430", "440", "465", "466", "501", "524", "588", "594", "597", "621", "622", "646", "647", "648", "653", "836", "851", "875", "916", "932", "958", "997", "1072", "1085", "1175", "1211", "1212", "1220", "1277", "1406", "1551", "1552", "1731", "1801", "1833", "1839", "1854", "1923", "1929", "2105", "2116", "2129", "2188", "2416", "2421", "2427", "2428", "2429", "2463", "2477", "2478", "2702", "2703", "2755", "2839", "2847", "2909", "2931", "3008", "3077", "3084", "3096", "3106", "3140", "3149", "3192", "3269", "3371", "3394", "3395", "3407", "3432", "3488", "3489", "3490", "3491", "3492", "3522", "3553", "3670", "3756", "3757", "3776", "3845", "4003", "4011", "4012", "4018", "4041", "4050", "4052", "4053", "4054", "4055", "4056", "4065", "4145", "4160", "4168", "4219", "4280", "4310", "4363", "4372", "4373", "4374", "4375", "4446", "4481", "4482", "4552", "4686", "4734", "4777", "4828", "4948", "4951", "5007", "5088", "5102", "5103", "5104", "5112", "5118", "5170", "5322", "5372", "5418", "5469", "5473", "5474", "5485", "5558", "5577", "5644", "5698", "5721", "5722", "5731", "5744", "5745", "5749", "5755"],
+      "confirmedButSoundAgainstGood": {
+        "good, check set says sound": 936,
+        "sound, check set says good": 34
+      },
+      "confirmedButFabricatedAgainstWeak": [],
+      "confirmedButCheckSetLimitsItsGrade": []
+    },
+    "ibnmajah": {
+      "scholar": "Zubair Ali Zai",
+      "checkedAgainst": "Darussalam",
+      "notInCheckSet": 266,
+      "confirmed": 3688,
+      "checkSetHasNoGrade": 142,
+      "conflict": 211,
+      "noGradeByTheShownScholar": 17,
+      "textIsThereMoreThanOnce": 4,
+      "checkSetNamesNoGraderOrAnother": 1,
+      "noGradeAnywhere": 1,
+      "conflicts": ["321", "348", "352", "359", "395", "399", "410", "429", "441", "502", "504", "505", "525", "542", "553", "572", "640", "650", "694", "735", "762", "785", "802", "844", "855", "910", "925", "946", "971", "995", "1002", "1005", "1008", "1093", "1098", "1138", "1149", "1195", "1208", "1269", "1271", "1312", "1338", "1364", "1429", "1433", "1442", "1468", "1489", "1496", "1517", "1548", "1565", "1580", "1642", "1643", "1656", "1658", "1682", "1747", "1791", "1792", "1802", "1808", "1813", "1818", "1823", "1846", "1855", "1856", "1889", "1890", "1891", "1906", "1953", "2020", "2021", "2041", "2042", "2046", "2056", "2083", "2196", "2217", "2237", "2274", "2275", "2344", "2348", "2361", "2371", "2387", "2393", "2408", "2410", "2412", "2430", "2433", "2447", "2475", "2489", "2494", "2503", "2540", "2564", "2611", "2618", "2646", "2660", "2698", "2737", "2754", "2775", "2791", "2798", "2814", "2826", "2884", "2885", "2890", "2892", "2893", "2903", "2908", "2928", "2971", "2974", "2984", "3041", "3062", "3081", "3082", "3122", "3128", "3134", "3142", "3147", "3189", "3199", "3205", "3218", "3231", "3239", "3255", "3287", "3288", "3311", "3314", "3333", "3351", "3354", "3367", "3389", "3398", "3419", "3429", "3453", "3465", "3485", "3496", "3507", "3519", "3532", "3574", "3611", "3612", "3614", "3657", "3700", "3708", "3714", "3729", "3761", "3763", "3790", "3801", "3805", "3850", "3898", "3917", "3925", "3988", "4004", "4009", "4010", "4031", "4036", "4038", "4048", "4060", "4080", "4090", "4099", "4103", "4110", "4111", "4123", "4129", "4161", "4171", "4176", "4195", "4219", "4244", "4251", "4263", "4271", "4272", "4303", "4314", "4341"],
+      "confirmedButSoundAgainstGood": {
+        "sound, check set says good": 10,
+        "good, check set says sound": 21
+      },
+      "confirmedButFabricatedAgainstWeak": ["1129", "1242", "1316", "1333", "1373", "1388", "1461", "1462", "1485", "1525", "1749", "1777", "2037", "2307", "2613", "2768", "2770", "2780", "3318", "3358", "4054", "4297", "4313"],
+      "confirmedButCheckSetLimitsItsGrade": []
+    }
+  },
+  "hadeethenc": {
+    "english": 2328,
+    "englishGradeDiffers": ["10108", "10618", "10633", "10877", "3041", "3300", "3334", "4300", "4932", "58069", "58084", "58153", "58170", "58185", "5946", "6330", "65065"]
+  }
+}

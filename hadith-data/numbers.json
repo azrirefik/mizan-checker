@@ -1,0 +1,10 @@
+{
+  "muslim": {
+    "3": {"n": "2", "reason": "Introduction. Sunnah.com shows this text as Introduction, Narration 2, reference Sahih Muslim 2. Read on the site on 2026-12-23."},
+    "4": {"n": "3", "reason": "Introduction. Sunnah.com shows this text as Introduction, Narration 3, reference Sahih Muslim 3. Read on the site on 2026-12-23."},
+    "15": {"n": "6", "reason": "Introduction. Sunnah.com shows this text as Introduction, Narration 14, reference Sahih Muslim 6. Read on the site on 2026-12-23."},
+    "4435": {"n": "1697/1698b", "reason": "Sunnah.com gives this hadith both numbers in one reference. The first number alone belongs to another narration or to no page."},
+    "7319": {"n": "2913/2914a", "reason": "Sunnah.com gives this hadith both numbers in one reference. The first number alone belongs to another narration or to no page."},
+    "7368": {"n": "2934/2935", "reason": "Sunnah.com gives this hadith both numbers in one reference. The first number alone belongs to another narration or to no page."}
+  }
+}

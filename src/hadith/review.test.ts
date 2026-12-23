@@ -149,7 +149,16 @@ describe('I5: words that are spelled differently', () => {
         const [s] = r.spelling!;
         expect(r.quote.slice(...s.quoteRange)).toBe(s.yours);
         expect(source.slice(...s.textRange)).toBe(s.source);
-        expect(wordingView(r).notes).toContain('Some words are spelled differently from the source.');
+        const v = wordingView(r);
+        expect(v.title).toBe('Same wording');
+        expect(v.text).toBe('The words match this hadith, but some are spelled differently. Check them, because spelling can change the meaning.');
+        expect(v.notes).toContain('Some words are spelled differently from the source.');
+    });
+    it('keeps this sentence when the quote also stops too early', () => {
+        const r = see('لا يدخل الجنة من أبى حتى يتوب', 'لا يدخل الجنة من أبي');
+        expect(r.goesOn).toBeDefined();
+        expect(wordingView(r).text).toContain('some are spelled differently');
+        expect(wordingView(r).notes).toContain(NOTE_TEXT.goesOn);
     });
     it.each([
         ['إِنَّ الأَعْمَالَ إِلَى اللَّهِ آخِرًا', 'ان الاعمال الى الله اخرا'],
@@ -230,6 +239,52 @@ describe('I6: a hadith in the layout of an AI answer', () => {
             const h = bukhari('«إن الله طيب. لا يقبل إلا طيبا. وإن الله أمر المؤمنين».');
             expect(run([h], 'إن الله طيب وإن الله أمر المؤمنين').results.every((r) => r.wording !== 'same')).toBe(true);
         });
+    });
+});
+
+describe('a quote with "..." is never shown as one unbroken narration', () => {
+    const CUT = 'Your quote is cut at "...". Each part was checked on its own. The words left out can change the meaning.';
+    const LONG = 'لا تدخلون الجنة حتى تؤمنوا ولا تؤمنوا حتى تحابوا أفشوا السلام بينكم';
+    const T = 'لا تدخلون الجنة حتى تؤمنوا ... أفشوا السلام بينكم';
+    it.each([`«${T}»`, T, `${SAID}: «${T}»`])('says so on each part: %s', (t) => {
+        const r = run([bukhari(LONG)], t).results;
+        expect(r).toHaveLength(2);
+        for (const x of r) {
+            expect(x).toMatchObject({ wording: 'same', joined: 'cut' });
+            expect(wordingView(x).text).toBe('Every word of this part is in this hadith.');
+            expect(wordingView(x).notes).toContain(CUT);
+        }
+    });
+    it('shows the hadith that has every part, with its own grade, not a better one that has only one part', () => {
+        const whole = daif(LONG);
+        const [one, two] = [enc('أيها الناس لا تدخلون الجنة حتى تؤمنوا'), enc('أيها الناس أفشوا السلام بينكم')];
+        const r = run([one, two, whole], `«${T}»`).results;
+        expect(r.map((x) => x.match!.hadith)).toEqual([whole, whole]);
+        for (const x of r) expect(x.grade!.colour).not.toBe('green');
+    });
+    it('says nothing when the dots are only at the end', () => {
+        const [r] = run([bukhari(LONG)], '«لا تدخلون الجنة حتى تؤمنوا...»').results;
+        expect(r.joined).toBeUndefined();
+        expect(wordingView(r).notes).not.toContain(CUT);
+    });
+    it('parts of different hadiths with nothing between them are not one narration', () => {
+        const r = run([bukhari('قال: «إنما الأعمال بالنيات»'), CHEAT], 'إنما الأعمال بالنيات من غشنا فليس منا').results;
+        for (const x of r) if (x.wording === 'same') expect(wordingView(x).notes).toContain('Your text joins parts of different hadiths. They are not one narration.');
+        const long = run([bukhari('قال: «إنما الأعمال بالنيات كلها»'), CHEAT], 'إنما الأعمال بالنيات كلها من غشنا فليس منا').results;
+        expect(long.map((x) => [x.wording, x.joined])).toEqual([['same', 'many'], ['same', 'many']]);
+    });
+});
+
+describe('a verse inside a longer story', () => {
+    const V = 'اليوم أكملت لكم دينكم';
+    const H = [bukhari(`قال رجل من اليهود آية في كتابكم لو نزلت علينا قال أي آية قال «${V}» قال عمر قد عرفنا`)];
+    const see = (t: string) => checkHadith(t, new HadithIndex(H), (x) => x.replace(/[^\u0621-\u064A ]/g, '').trim() === V).results;
+    it('does not make the story the same wording', () => {
+        const t = `أن رجلا جاء يوما وسأل عمر عن آية من القرآن نزلت، قال: أي آية؟ قال: (${V}...)، فقال عمر: "قد علمنا متى كان هذا وأين كنا يومئذ`;
+        expect(see(t).map((r) => r.wording)).toEqual(['not_found']);
+    });
+    it('is still found by itself', () => {
+        for (const t of [V, `(${V})`, `هذه آية:\n${V}`]) expect(see(t)[0], t).toMatchObject({ wording: 'same', alsoVerse: true });
     });
 });
 

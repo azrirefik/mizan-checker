@@ -2,6 +2,18 @@
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<script>
+// Old links carry the text as ?q=, which the host receives. Move it to #q= (never sent) before anything else loads.
+(function () {
+  var p = new URLSearchParams(location.search), q = p.get('q');
+  if (q === null) return;
+  p.delete('q');
+  var rest = p.toString();
+  var hash = location.hash.indexOf('#q=') === 0 ? location.hash : '#q=' + q.replace(/ /g, '+');
+  history.replaceState({}, '', location.pathname + (rest ? '?' + rest : '') + hash);
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mizan - Quran Text Validator</title>
 <meta property="og:title" content="Mizan - Quran Text Validator">
@@ -549,7 +561,8 @@ function validate() {
     }
     const encoded = btoa(unescape(encodeURIComponent(input)));
     const url = new URL(window.location);
-    url.searchParams.set('q', encoded);
+    url.searchParams.delete('q');
+    url.hash = '#q=' + encoded;
     window.history.replaceState({}, '', url);
     saveHistory(input);
     btn.disabled = false;
@@ -1181,7 +1194,7 @@ function clearAll() {
   document.getElementById('results').innerHTML = `<div class="empty">
     <svg class="mark" viewBox="0 0 100 100" fill="none" aria-hidden="true"><rect x="18" y="18" width="64" height="64" rx="2" stroke="currentColor" stroke-width="2.5"/><rect x="18" y="18" width="64" height="64" rx="2" stroke="currentColor" stroke-width="2.5" transform="rotate(45 50 50)"/></svg>
     <h2>Awaiting a verse</h2><p>Paste Arabic text above, or choose one of the examples to see how Mizan reads a result.</p></div>`;
-  const url = new URL(window.location); url.searchParams.delete('q'); window.history.replaceState({}, '', url);
+  const url = new URL(window.location); url.searchParams.delete('q'); url.hash = ''; window.history.replaceState({}, '', url);
 }
 
 function copyLink() { navigator.clipboard.writeText(window.location.href).then(() => showToast('Link copied')); }
@@ -1228,9 +1241,10 @@ function toggleDrawer() {
 function closeDrawer() { $('#drawer').classList.remove('open'); $('#scrim').classList.remove('open'); }
 
 async function loadFromUrl() {
-  const q = new URLSearchParams(window.location.search).get('q');
-  if (!q) return;
-  try { setInput(decodeURIComponent(escape(atob(q)))); validate(); } catch (e) {}
+  // Not URLSearchParams: it turns a literal + from base64 into a space.
+  const { hash } = window.location;
+  if (!hash.startsWith('#q=')) return;
+  try { setInput(decodeURIComponent(escape(atob(decodeURIComponent(hash.slice(3)))))); validate(); } catch (e) {}
 }
 
 function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
@@ -1269,6 +1283,8 @@ document.getElementById('input').addEventListener('keydown', e => {
 $('#hist-btn').addEventListener('click', toggleDrawer);
 $('#scrim').addEventListener('click', closeDrawer);
 loadData().then(() => loadFromUrl());
+// A link pasted into an open tab changes only the fragment. replaceState never fires this, so no loop.
+window.addEventListener('hashchange', loadFromUrl);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>

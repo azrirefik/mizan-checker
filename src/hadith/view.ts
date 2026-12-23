@@ -37,6 +37,10 @@ export interface ResultView {
     warnings: string[];
     /** The end of the matched part, marked, and the words of the hadith that come after it */
     goesOn?: { note: string; text: Seg[] };
+    /** The words of the source after the match, when the sentence goes on. goesOn is the stronger form. */
+    next?: Seg[];
+    /** The text is not judged, such as a chain of narrators with no hadith. No colour, whatever the wording is. */
+    neutral?: true;
     /** Matched words that the source spells in another way */
     spelling?: { yours: string; source: string }[];
     notes: string[];
@@ -151,7 +155,7 @@ function nextWords(text: string, start: number, [from, to]: [number, number]): S
 }
 
 /** The pasted quote with the compared part marked. Long text is shortened with "…". */
-function yourQuote(text: string, r: HadithResult): Seg[] {
+function yourQuote(text: string, r: Result): Seg[] {
     const out: Seg[] = [];
     const before = text.slice(r.outer.start, r.start);
     const after = text.slice(r.end, r.outer.end);
@@ -160,7 +164,7 @@ function yourQuote(text: string, r: HadithResult): Seg[] {
         out.push({ t: (from ? '… ' : '') + before.slice(from) });
     }
     const q = r.quote;
-    const marks = r.wording === 'same' || r.part ? matchMarks(q, 0, q.length, (r.spelling ?? []).map((s) => s.quoteRange)) : [];
+    const marks = (r.wording === 'same' || r.part) && !r.chainOnly ? matchMarks(q, 0, q.length, (r.spelling ?? []).map((s) => s.quoteRange)) : [];
     if (q.length <= LONG) out.push(...segments(q, 0, q.length, marks));
     else out.push(...segments(q, 0, spaceAfter(q, 250), marks), { t: ' … ' }, ...segments(q, spaceBefore(q, q.length - 125), q.length, marks));
     if (r.part && after.trim()) {
@@ -217,7 +221,10 @@ const WARNINGS = [NOTE_TEXT.narrator, NOTE_TEXT.god];
 /** Notes that are not in the list of small notes. They have a place of their own. The one about spelling is said by the sentence under the title. */
 const OWN_PLACE = [NOTE_TEXT.part, NOTE_TEXT.cut, NOTE_TEXT.many, NOTE_TEXT.goesOn, NOTE_TEXT.spelling, ...WARNINGS];
 
-function resultView(text: string, r: HadithResult, uncheckedText: boolean): ResultView {
+/** Fields that the engine adds. They can be missing. */
+type Result = HadithResult & { next?: [number, number]; chainOnly?: true };
+
+function resultView(text: string, r: Result, uncheckedText: boolean): ResultView {
     const found = r.match ?? r.close;
     const words = wordingView(r);
     const aside = [r.joined && NOTE_TEXT[r.joined], r.part ? NOTE_TEXT.part : uncheckedText && found && PAGE_TEXT.onlyQuote].filter(Boolean).join(' ');
@@ -228,6 +235,8 @@ function resultView(text: string, r: HadithResult, uncheckedText: boolean): Resu
         ...(aside && { aside }),
         warnings: words.notes.filter((n) => WARNINGS.includes(n)),
         ...(r.match && r.goesOn && { goesOn: { note: NOTE_TEXT.goesOn, text: nextWords(r.match.hadith.text, r.match.start, r.goesOn) } }),
+        ...(r.match && r.next && !r.goesOn && { next: [{ t: `… ${r.match.hadith.text.slice(...r.next)}${HAS_WORD.test(r.match.hadith.text.slice(r.next[1])) ? ' …' : ''}` }] }),
+        ...(r.chainOnly && { neutral: true as const }),
         ...(r.spelling?.length && { spelling: r.spelling.map(({ yours, source }) => ({ yours, source })) }),
         notes: words.notes.filter((n) => !OWN_PLACE.includes(n)),
         yours: yourQuote(text, r),
@@ -269,9 +278,11 @@ export function pageView(text: string, res: CheckResult): PageView {
     if (results.length > 1) {
         if (res.uncheckedText) view.notices.push(PAGE_TEXT.outside);
         const parts = (Object.keys(SHORT) as Wording[]).flatMap((w) => {
-            const n = results.filter((r) => r.wording === w).length;
+            const n = results.filter((r) => r.wording === w && !r.neutral).length;
             return n ? [`${n} ${SHORT[w](n)}`] : [];
         });
+        const chains = results.filter((r) => r.neutral).length;
+        if (chains) parts.push(`${chains} only a chain of narrators`);
         view.summary = `${results.length} quotes: ${parts.join(', ')}`;
     }
     return view;

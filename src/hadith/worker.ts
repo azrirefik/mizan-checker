@@ -65,6 +65,7 @@ export function startWorker(site: string, post: (message: unknown) => void): (me
     }
 
     async function details({ manifest, place, store }: Ready, id: string): Promise<Details> {
+        if (!place.has(id)) throw new Error(`No details for ${id}`);
         const name = `details-${Math.floor(place.get(id)! / manifest.detailsPerFile)}.json`;
         const f = manifest.files.find((x) => x.name === name);
         if (!f) throw new Error(`No details for ${id}`);
@@ -73,7 +74,7 @@ export function startWorker(site: string, post: (message: unknown) => void): (me
             const { en, movedTo, ...rest } = (await files.get(name)!)[id];
             // The English grade can differ from the Arabic one, so it never reaches the page.
             const { grade: _, ...english } = en ?? {};
-            return { ...rest, ...(en && { en: english }), ...(movedTo && { movedTo: rest.url.replace(/\d+$/, movedTo) }) };
+            return { ...rest, ...(en && { en: english }), ...(movedTo && rest.url && { movedTo: rest.url.replace(/\d+$/, movedTo) }) };
         } catch (e) {
             files.delete(name);
             throw e;

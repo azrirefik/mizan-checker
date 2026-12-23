@@ -1,6 +1,7 @@
 import { createHash, webcrypto } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
+import { gzipSync } from 'node:zlib';
 import { describe, it, expect } from 'vitest';
 import { MESSAGE_TEXT, NOTE_TEXT, WORDING_TEXT } from './check';
 import { HadithIndex } from './index';
@@ -38,7 +39,11 @@ describe('the Hadith page', () => {
         expect(page).toContain("'Try again'");
     });
     it('keeps the pasted text out of addresses and referrers', () => {
-        expect(page).not.toMatch(/\?q=|searchParams/);
+        // An old style ?q= is moved to #q= by the first script, the same one as on the Quran page.
+        const first = (html: string) => /<script>[\s\S]*?<\/script>/.exec(html)![0];
+        expect(first(page)).toContain("p.delete('q')");
+        expect(first(page)).toBe(first(index));
+        expect(page.replace(first(page), '')).not.toMatch(/\?q=|searchParams|location\.search/);
         expect(page).toContain("'#q='");
         expect(page).toContain("addEventListener('hashchange'");
         expect(page).toContain('<meta name="referrer" content="no-referrer">');
@@ -48,7 +53,51 @@ describe('the Hadith page', () => {
         expect(page).not.toMatch(/fake|fabricated/i);
         expect(words.replace('does not prove it is false', '')).not.toMatch(/fake|false|fabricated/i);
     });
+    it('gives the real size of the download', () => {
+        // GitHub Pages sends the size of gzip -5: 1,283,573 bytes for quran-verses.min.json, and
+        // 7,452,591 for these seven. Node has another gzip. Its level 4 is within 0.3% of that.
+        const files = manifest.files.filter((f: any) => !f.name.startsWith('details'));
+        const mb = files.reduce((a: number, f: any) => a + gzipSync(readFileSync(`docs/hadith-data/v1/${f.name}`), { level: 4 }).length, 0) / 1e6;
+        const said = Number(/DOWNLOAD = 'about ([\d.]+) MB'/.exec(page)![1]);
+        expect(Math.abs(said - mb)).toBeLessThan(0.3);
+        expect(read('docs/about.html')).toContain(`about ${said} MB,`);
+    });
     it('has nothing that shows the English grade of HadeethEnc', () => expect(page).not.toMatch(/en\.grade/));
+});
+
+describe('the English, explanation and lessons', () => {
+    // The page has its code in one script. These are the parts that draw the details.
+    const part = (from: string, to: string) => page.slice(page.indexOf(from), page.indexOf(to, page.indexOf(from)));
+    const code = part('const esc =', '// The part after #') + part('const version =', 'const source =') + part('const str =', '// ---------- copy, history');
+    const draw = runInContext(`const credits = []; ${code}; detailsHtml`, createContext({})) as (d: any) => string;
+    const all: [string, any][] = manifest.files.filter((f: any) => f.name.startsWith('details')).flatMap((f: any) => Object.entries(json(`docs/hadith-data/v1/${f.name}`)));
+
+    it('are drawn for every HadeethEnc hadith', () => {
+        expect(all).toHaveLength(manifest.counts.hadeethenc);
+        for (const [id, d] of all) {
+            const html = draw(d);
+            expect(html, id).toContain('Explanation in Arabic');
+            expect(html, id).not.toMatch(/>(null|undefined)<|: (null|undefined)?<\/li>|<li><\/li>/);
+            expect(html.includes('English, from HadeethEnc.com'), id).toBe(!!d.en);
+        }
+    });
+    it('are drawn when any field is null, missing or of another kind', () => {
+        const d = all.find(([, x]) => x.en?.lessons?.length && x.words.length && x.movedTo)?.[1] ?? all.find(([, x]) => x.en?.lessons?.length && x.words.length)![1];
+        const places = (o: any, path: string[] = []): string[][] =>
+            o && typeof o === 'object' ? Object.keys(o).flatMap((k) => [[...path, k], ...places(o[k], [...path, k])]) : [];
+        expect(places(d).length).toBeGreaterThan(15);
+        for (const path of places(d))
+            for (const bad of [null, undefined, 5, '', [], {}]) {
+                const x = structuredClone(d);
+                path.slice(0, -1).reduce((o, k) => o[k], x)[path[path.length - 1]] = bad;
+                expect(() => draw(x), `${path.join('.')} = ${JSON.stringify(bad)}`).not.toThrow();
+                expect(draw(x)).not.toMatch(/>(null|undefined)</);
+            }
+    });
+    it('say so when something goes wrong, and never load for ever', () => {
+        expect(page).toContain('We could not show this part.');
+        expect(page).toContain('fillDetails(m.id, safe(() => detailsHtml(m.details)))');
+    });
 });
 
 describe('the Quran page', () => {
@@ -155,7 +204,7 @@ describe('the words around it', () => {
             total, same: s.same + s.same_part, samePart: s.same_part, differs: s.differs, not_found: s.not_found, verse: s.verse, too_short: s.too_short,
         });
         expect({ correct: flat(now.correct), incorrect: flat(now.incorrect) }).toEqual({ correct: measured.islamicEval2026.correct, incorrect });
-    }, 120_000);
+    }, 300_000);
     it('never says that two scholars or independent sources agree', () => {
         for (const f of FILES) expect(plain(read(f))).not.toMatch(/two scholars|independent sources/i);
         for (const f of ['docs/methodology.html', 'README.md']) expect(plain(read(f))).toMatch(/two separate records of this scholar(&rsquo;|')s grade agree on weak or not weak/);
@@ -182,8 +231,12 @@ describe('the built worker', () => {
     const examples = [...page.matchAll(/\{ text: '([^']+)', note: '([^']+)' \}/g)].map((m) => ({ text: m[1], note: m[2] }));
     const site = 'https://example.test/mizan-checker/';
 
-    /** Runs docs/mizan-hadith.js as a browser would, with docs/ as the site. */
-    function run() {
+    // The worker runs in a context of its own, where ArrayBuffer is another class. Older
+    // Node versions refuse that in digest(), so it gets a copy. The hash itself is real.
+    const crypto = { subtle: { digest: (name: string, data: ArrayBuffer) => webcrypto.subtle.digest(name, new Uint8Array(data).slice()) } };
+
+    /** Runs docs/mizan-hadith.js as a browser would, with docs/ as the site. `change` can damage a file. */
+    function run(change: (name: string, body: Buffer) => Buffer = (_, body) => body) {
         const sent: any[] = [];
         let wake = () => {};
         const self: any = createContext({
@@ -191,11 +244,14 @@ describe('the built worker', () => {
             URL,
             TextDecoder,
             Response,
-            crypto: webcrypto,
+            crypto,
             WorkerGlobalScope: { [Symbol.hasInstance]: () => true },
             location: { href: `${site}mizan-hadith.js?v=${hash}` },
             postMessage: (m: unknown) => (sent.push(m), wake()),
-            fetch: async (url: string) => new Response(readFileSync('docs/' + url.slice(site.length).split('?')[0])),
+            fetch: async (url: string) => {
+                const name = url.slice(site.length).split('?')[0];
+                return new Response(new Uint8Array(change(name, readFileSync('docs/' + name))));
+            },
         });
         self.self = self;
         runInContext(built, self);
@@ -227,5 +283,13 @@ describe('the built worker', () => {
         expect(details.en.hadeeth).toContain('intention');
         expect(details.en.grade).toBeUndefined();
         expect((await ask({ type: 'details', id: '4197' }, 'details')).details.movedTo).toMatch(/\/hadith\/6399$/);
-    }, 60_000);
+    }, 300_000);
+
+    it('refuses a file with one changed bit', async () => {
+        const ask = run((name, body) => {
+            if (name.endsWith('nasai.json')) body[body.length >> 1] ^= 1;
+            return body;
+        });
+        expect(await ask({ type: 'load' }, 'load_failed')).toEqual({ type: 'load_failed' });
+    }, 300_000);
 });

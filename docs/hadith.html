@@ -3,6 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
+<script>
+// Old links carry the text as ?q=, which the host receives. Move it to #q= (never sent) before anything else loads.
+(function () {
+  var p = new URLSearchParams(location.search), q = p.get('q');
+  if (q === null) return;
+  p.delete('q');
+  var rest = p.toString();
+  var hash = location.hash.indexOf('#q=') === 0 ? location.hash : '#q=' + q.replace(/ /g, '+');
+  history.replaceState({}, '', location.pathname + (rest ? '?' + rest : '') + hash);
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mizan - Hadith Checker</title>
 <meta name="description" content="Paste the hadith an AI gave you. Mizan compares the Arabic wording with seven collections and shows the grade scholars gave it.">
@@ -142,6 +153,8 @@ mark{color:inherit;background:none;padding:0 2px 1px;border-radius:2px;-webkit-b
 .next{margin-top:14px;padding:12px 18px;border:1px solid var(--border-2);border-radius:var(--r)}
 .next .cap{font-size:15px;font-weight:600;color:var(--fg)}
 .next .plain{margin-top:6px;font-size:15px}
+.after{margin-top:12px;padding:0 18px}
+.after .ar{font-size:clamp(20px,2.6vw,23px);line-height:1.8}
 .spelling{margin-top:14px}
 .spelling table{border-collapse:collapse;margin-top:6px}
 .spelling th{font-size:13px;font-weight:600;color:var(--muted);text-align:start;padding:4px 28px 4px 0}
@@ -302,8 +315,9 @@ progress{width:100%;height:8px;margin-top:16px;accent-color:var(--accent)}
 
 <script>
 'use strict';
-const WORKER = 'mizan-hadith.js?v=6f72754fae82';
-const DOWNLOAD = 'about 8 MB';
+const WORKER = 'mizan-hadith.js?v=201104bb0925';
+// Seven files with gzip -5, which is what GitHub Pages sends. The browser may need the Quran text too (1.3 MB).
+const DOWNLOAD = 'about 7.5 MB';
 const ISSUES = 'https://github.com/azrirefik/mizan-checker/issues/new';
 const HISTORY = 'mizan_hadith_hist';
 const EXAMPLES = [
@@ -340,7 +354,12 @@ function start() {
   ready = false;
   worker = new Worker(WORKER);
   worker.onmessage = (e) => receive(e.data);
-  worker.onerror = (e) => { e.preventDefault(); if (!ready) failed(); else if (waiting) problem(); };
+  worker.onerror = (e) => {
+    e.preventDefault();
+    if (!ready) return failed();
+    if (waiting) problem();
+    document.querySelectorAll('[data-details][data-asked]:has(.loading)').forEach((x) => { x.innerHTML = BROKEN; });
+  };
   worker.postMessage({ type: 'load' });
   state('Loading hadiths');
 }
@@ -370,8 +389,8 @@ function receive(m) {
     else if (results.querySelector('.wait')) results.innerHTML = '';
   } else if (m.type === 'load_failed') failed();
   else if (m.type === 'check_failed') { if (waiting && m.id === waiting.id) problem(); }
-  else if (m.type === 'result') { if (waiting && m.id === waiting.id) show(m, waiting); }
-  else if (m.type === 'details') fillDetails(m.id, detailsHtml(m.details));
+  else if (m.type === 'result') { if (waiting && m.id === waiting.id) { try { show(m, waiting); } catch (err) { console.error(err); problem(); } } }
+  else if (m.type === 'details') fillDetails(m.id, safe(() => detailsHtml(m.details)));
   else if (m.type === 'details_failed') fillDetails(m.id, '<p class="notes">The English and the explanation did not load. Check your connection, then close and open this part again.</p>', true);
 }
 
@@ -426,7 +445,7 @@ function show(view, { text }) {
   const n = view.results.length;
   const title = view.summary || view.results[0].title;
   results.innerHTML = `<div class="summary${n > 1 || view.notices.length ? '' : ' hide'}"><h2 tabindex="-1">${esc(title)}</h2>${view.notices.map((x) => `<p>${esc(x)}</p>`).join('')}</div>`
-    + view.results.map((r, i) => resultHtml(r, i, n)).join('')
+    + view.results.map((r, i) => safe(() => resultHtml(r, i, n))).join('')
     + `<div class="block trial">${$('limits').innerHTML}<p>${report(n === 1 && view.results[0].hadith)}</p></div>
       <div class="tools"><button class="btn ghost sm" type="button" data-do="link">Copy link</button><button class="btn ghost sm" type="button" data-do="text">Copy result</button></div>`;
   results.querySelectorAll('details[open]').forEach(opened);
@@ -439,6 +458,11 @@ function show(view, { text }) {
 // ---------- drawing ----------
 
 const COLOUR = { same: 'green', differs: 'amber' };
+/** An error in one part must not leave the page empty, or a loading text that never ends. */
+const BROKEN = '<p class="notes">We could not show this part.</p>';
+function safe(draw) {
+  try { return draw(); } catch (e) { console.error(e); return BROKEN; }
+}
 // Only the collection and the number go to GitHub, never the pasted text.
 const issue = (h) => `${ISSUES}?title=${encodeURIComponent(h ? `Hadith module: ${h.source}` : 'Hadith module')}${h ? `&body=${encodeURIComponent(`Hadith: ${h.source}\n\nWhat is wrong?\n`)}` : ''}`;
 const report = (h) => `If you see a mistake, please ${out(issue(h), 'report it')}.`;
@@ -450,11 +474,11 @@ function resultHtml(r, i, n) {
 function wordingHtml(r) {
   const quran = r.verse ? out('index.html' + encode(r.verse), 'Open it in the Quran module').replace(' target="_blank"', '') : '';
   let html = `<section class="part"><h3>Wording</h3>
-    <div class="head"><span class="badge ${COLOUR[r.wording] || ''}">${esc(r.title)}</span>${r.aside ? `<span class="aside">${esc(r.aside)}</span>` : ''}</div>
+    <div class="head"><span class="badge ${r.neutral ? '' : COLOUR[r.wording] || ''}">${esc(r.title)}</span>${r.aside ? `<span class="aside">${esc(r.aside)}</span>` : ''}</div>
     <p class="plain">${esc(r.text)}${r.wording === 'verse' ? ` ${quran}.` : ''}</p>${r.warnings.map((w) => `<p class="warning">${esc(w)}</p>`).join('')}
     ${r.goesOn ? `<div class="next"><p class="cap">The hadith goes on:</p>${block(r.goesOn.text)}<p class="plain">${esc(r.goesOn.note)}</p></div>` : ''}`;
   if (r.theirs) html += differsHtml(r);
-  else html += `<div class="quote"><p class="cap">Your text</p>${block(r.yours)}</div>${r.spelling ? spellingHtml(r.spelling) : ''}`;
+  else html += `<div class="quote"><p class="cap">Your text</p>${block(r.yours)}</div>${r.next ? `<div class="after"><p class="cap">In the source, the next words are:</p>${block(r.next)}</div>` : ''}${r.spelling ? spellingHtml(r.spelling) : ''}`;
   if (r.markedAsVerse) html += `<p class="plain">${esc(r.markedAsVerse).replace('Check it in the Quran module', quran.replace('Open', 'Check'))}</p>`;
   else if (r.verse && r.wording !== 'verse') html += `<p class="plain">${quran}.</p>`;
   return html + list('notes', r.notes.map(esc)) + '</section>';
@@ -509,9 +533,9 @@ function detailsPart(r, i, n) {
 function moreOthers(box) {
   const all = shown.results[box.dataset.also].others, ul = box.querySelector('ul'), from = ul.children.length;
   box.querySelector('[data-do=more]')?.remove();
-  ul.insertAdjacentHTML('beforeend', all.slice(from, from + 10).map((h) => `<li><b>${esc(h.source)}</b><span class="src">${source(h)}</span>
+  ul.insertAdjacentHTML('beforeend', all.slice(from, from + 10).map((h) => safe(() => `<li><b>${esc(h.source)}</b><span class="src">${source(h)}</span>
     <div class="g"><span class="dot ${h.grade.colour}"></span><span>${esc(h.grade.title)}</span></div>${gradeLines(h.grade)}${list('notes', h.grade.notes.map(esc))}
-    ${h.text ? `<details><summary>Full narration</summary>${narration(h)}</details>` : ''}</li>`).join(''));
+    ${h.text ? `<details><summary>Full narration</summary>${narration(h)}</details>` : ''}</li>`).replace(BROKEN, `<li>${BROKEN}</li>`)).join(''));
   const left = all.length - ul.children.length;
   if (left > 0) box.insertAdjacentHTML('beforeend', `<button class="btn ghost sm" type="button" data-do="more">Show ${Math.min(10, left)} more of ${left.toLocaleString('en')}</button>`);
 }
@@ -523,7 +547,7 @@ function opened(d) {
   for (const x of d.querySelectorAll('[data-details]')) {
     if (x.closest('details') !== d || x.dataset.asked || !worker) continue;
     x.dataset.asked = '1';
-    x.innerHTML = '<p class="notes">Loading the English and the explanation.</p>';
+    x.innerHTML = '<p class="notes loading">Loading the English and the explanation.</p>';
     worker.postMessage({ type: 'details', id: x.dataset.details });
   }
 }
@@ -534,20 +558,22 @@ function fillDetails(id, html, again) {
     if (again) delete x.dataset.asked;
   }
 }
-const full = (v) => (Array.isArray(v) ? v : []).map((x) => x.trim()).filter(Boolean);
+// The source has a few empty and missing values, so nothing here trusts a field to be there.
+const str = (v) => (typeof v === 'string' ? v.trim() : '');
+const full = (v) => (Array.isArray(v) ? v : []).map(str).filter(Boolean);
 function detailsHtml(d) {
   const box = (title, body) => (body ? `<details class="in"><summary>${title}</summary>${body}</details>` : '');
-  const text = (t, lang) => (t ? `<div class="long${lang === 'ar' ? ' ar' : ''}" lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">${esc(t.trim())}</div>` : '');
+  const text = (t, lang) => (str(t) ? `<div class="long${lang === 'ar' ? ' ar' : ''}" lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">${esc(str(t))}</div>` : '');
   const items = (v, lang) => (full(v).length ? `<div class="long${lang === 'ar' ? ' ar' : ''}" lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">${list('list', full(v).map(esc))}</div>` : '');
-  const words = (Array.isArray(d.words) ? d.words : []).map((w) => `<b>${esc(w.word)}</b>: ${esc(w.meaning.trim())}`);
-  const en = d.en;
-  return (en ? `<div class="en" lang="en" dir="ltr"><h4>English, from HadeethEnc.com ${esc(version('en'))}</h4>${esc(en.hadeeth.trim())}</div>` : '<p class="src">HadeethEnc has no English for this hadith.</p>')
+  const words = (Array.isArray(d.words) ? d.words : []).filter((w) => str(w?.word) && str(w.meaning)).map((w) => `<b>${esc(str(w.word))}</b>: ${esc(str(w.meaning))}`);
+  const en = str(d.en?.hadeeth) ? d.en : null;
+  return (en ? `<div class="en" lang="en" dir="ltr"><h4>English, from HadeethEnc.com ${esc(version('en'))}</h4>${esc(str(en.hadeeth))}</div>` : '<p class="src">HadeethEnc has no English for this hadith.</p>')
     + (d.enGradeDiffers ? '<p class="notes">The English page of HadeethEnc words the grade in another way. Mizan shows the Arabic grade.</p>' : '')
-    + (d.movedTo ? `<p class="plain">HadeethEnc has a newer version of this hadith. ${out(d.movedTo, 'Read the newer version')}.</p>` : '')
+    + (str(d.movedTo) ? `<p class="plain">HadeethEnc has a newer version of this hadith. ${out(d.movedTo, 'Read the newer version')}.</p>` : '')
     + (en ? box('Explanation', text(en.explanation, 'en')) + box('Lessons', items(en.lessons, 'en')) : '')
     + box('Explanation in Arabic', text(d.explanation, 'ar')) + box('Lessons in Arabic', items(d.lessons, 'ar'))
     + box('Word meanings in Arabic', words.length ? `<div class="long ar" lang="ar" dir="rtl">${list('list', words)}</div>` : '')
-    + (en ? `<p class="src">${out(d.url, 'Read the English page on HadeethEnc.com')}</p>` : '');
+    + (en && str(d.url) ? `<p class="src">${out(d.url, 'Read the English page on HadeethEnc.com')}</p>` : '');
 }
 
 // ---------- copy, history, theme ----------
@@ -562,6 +588,7 @@ function asText(view) {
     `Wording: ${r.title}. ${r.text}${r.aside ? ` ${r.aside}` : ''}`,
     ...r.warnings,
     ...(r.goesOn ? [`The hadith goes on: ${flat(r.goesOn.text)}`, r.goesOn.note] : []),
+    r.next ? `In the source, the next words are: ${flat(r.next)}` : '',
     ...(r.spelling ? r.spelling.map((p) => `- Spelled differently: ${p.yours} / ${p.source}`) : []),
     ...r.differences.map((d) => `- ${LEGEND[d.k]}: ${[d.yours, d.theirs].filter(Boolean).join(' / ')}`),
     r.grade ? `Grade: ${r.gradeOf ? `(${r.gradeOf}) ` : ''}${r.grade.title}` : '',
@@ -573,18 +600,26 @@ function asText(view) {
   return [view.summary, ...view.notices, ...parts, `Checked with Mizan. ${limits}`].filter(Boolean).join('\n\n');
 }
 
-function past() { try { return JSON.parse(localStorage.getItem(HISTORY)) || []; } catch (e) { return []; } }
+// Another tab, an old version or a person may have changed the stored list. A damaged item is left out.
+function past() {
+  try {
+    const h = JSON.parse(localStorage.getItem(HISTORY));
+    return (Array.isArray(h) ? h : []).filter((x) => x && typeof x.text === 'string' && x.text).map((x) => ({
+      text: x.text, label: typeof x.label === 'string' ? x.label : '', kind: typeof x.kind === 'string' ? x.kind : '', time: Number.isFinite(x.time) ? x.time : 0,
+    }));
+  } catch (e) { return []; }
+}
 function store(h) { try { localStorage.setItem(HISTORY, JSON.stringify(h)); } catch (e) { /* full or blocked: no history */ } }
 function remember(text, view) {
   const label = view.summary || view.results[0].title;
   const kinds = new Set(view.results.map((r) => r.wording));
-  store([{ text, label, kind: kinds.size === 1 ? view.results[0].wording : '', time: Date.now() }, ...past().filter((x) => x.text !== text)].slice(0, 20));
+  store([{ text, label, kind: kinds.size === 1 && !view.results[0].neutral ? view.results[0].wording : '', time: Date.now() }, ...past().filter((x) => x.text !== text)].slice(0, 20));
 }
 function drawHistory() {
   const h = past();
   $('drawer-body').innerHTML = h.length ? h.map((x, i) => `<button class="h-item" type="button" data-past="${i}"><span class="dot ${esc(x.kind)}"></span>
     <span class="body"><span class="href">${esc(x.label)}</span><span class="snip" dir="auto" style="display:block">${esc(x.text.slice(0, 60))}</span></span>
-    <span class="when">${esc(new Date(x.time).toLocaleDateString())}</span></button>`).join('') : '<p class="h-empty">No checks yet.</p>';
+    <span class="when">${x.time ? esc(new Date(x.time).toLocaleDateString()) : ''}</span></button>`).join('') : '<p class="h-empty">No checks yet.</p>';
 }
 function drawer(open) {
   $('drawer').inert = !open;

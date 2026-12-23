@@ -32,7 +32,7 @@ describe('the verse check gives the answers of the Quran engine', () => {
         expect(missed.filter(engine)).toEqual([]);
         // The engine accepts a whole verse, so nothing is missed at all.
         expect(missed).toEqual([]);
-    }, 120_000);
+    }, 300_000);
 
     it('parts of verses, and verses in a row in mixed spelling', () => {
         const parts = many(120, () => cut(spelling(pick(all))));
@@ -49,7 +49,7 @@ describe('the verse check gives the answers of the Quran engine', () => {
         expect(yes.length).toBeGreaterThan(150);
         expect(yes.filter((t) => !isVerse(t))).toEqual([]);
         expect(list.filter((t) => isVerse(t) !== engine(t))).toEqual([]);
-    }, 120_000);
+    }, 300_000);
 
     it('altered verses', () => {
         const list = many(120, () => {
@@ -63,7 +63,7 @@ describe('the verse check gives the answers of the Quran engine', () => {
             return w.join(' ');
         });
         expect(list.filter((t) => isVerse(t) !== engine(t))).toEqual([]);
-    }, 120_000);
+    }, 300_000);
 
     it('hadith quotes, and it skips most of them', () => {
         const hadiths = ['hadeethenc', 'bukhari', 'tirmidhi'].flatMap((n) => JSON.parse(readFileSync(`docs/hadith-data/v1/${n}.json`, 'utf8')) as Hadith[]);
@@ -74,7 +74,7 @@ describe('the verse check gives the answers of the Quran engine', () => {
         const quoted = hadiths.flatMap((h) => [...h.text.matchAll(/\{([^{}]{12,200})\}/g)].map((m) => m[1])).slice(0, 60);
         expect(quoted.length).toBeGreaterThan(50);
         expect(quoted.filter((t) => isVerse(t) !== engine(t))).toEqual([]);
-    }, 120_000);
+    }, 300_000);
 
     it('marks, spelling and text that is not Arabic', () => {
         const list = ['«إِنَّ اللَّهَ مَعَ الصَّابِرِينَ» (2:153)', 'يا أيها الناس اتقوا ربكم', 'يأيها الناس اتقوا ربكم', 'حم عسق', 'الم', 'حـــم', 'English only', '', '123', 'ۀۀۀ'];

@@ -76,6 +76,31 @@ describe('what the page shows', () => {
         expect(see('إنما الأعمال بالنيات').results[0].goesOn).toBeUndefined();
     });
 
+    it('shows the next words of the source calmly, and not when the stronger box is there', () => {
+        const t = 'المسلم من سلم المسلمون';
+        const res = checkHadith(t, index, isVerse);
+        const h = res.results[0].match!.hadith.text;
+        const at = h.indexOf('من لسانه');
+        const next: [number, number] = [at, at + 'من لسانه ويده'.length];
+        const view = (more: object) => pageView(t, { ...res, results: [{ ...res.results[0], ...more }] }).results[0];
+        expect(view({ next }).next).toEqual([{ t: '… من لسانه ويده …' }]);
+        expect(view({ next: [at, h.length] }).next![0].t).toBe(`… ${h.slice(at)}`);
+        expect(view({ next, goesOn: next }).next).toBeUndefined();
+        expect(view({ goesOn: undefined, next: undefined }).next).toBeUndefined();
+    });
+
+    it('a chain of narrators has no colour, no marks and its own place in the summary', () => {
+        const t = 'الأول «إنما الأعمال بالنيات» والثاني «كلام غير موجود هنا»';
+        const res = checkHadith(t, index, isVerse);
+        for (const wording of ['not_found', 'same'] as const) {
+            const chain = { ...res.results[1], wording, chainOnly: true as const };
+            const v = pageView(t, { ...res, results: [res.results[0], chain] });
+            expect(v.summary).toBe('2 quotes: 1 same wording, 1 only a chain of narrators');
+            expect(v.results[1]).toMatchObject({ neutral: true, yours: [{ t: chain.quote }] });
+            expect([v.results[1].grade, v.results[1].hadith, v.results[0].neutral]).toEqual([undefined, undefined, undefined]);
+        }
+    });
+
     it('marks a word that is spelled differently in both texts, and lists the pair', () => {
         const [r] = see('كل أمتي يدخلون الجنة إلا من أبي').results;
         expect(r.wording).toBe('same');

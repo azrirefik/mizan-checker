@@ -1,8 +1,8 @@
-import { introduction, isFrameWord, sourceNote, starts } from './frame';
+import { chainEnd, introduction, isFrameWord, onlyNarrators, sourceNote, starts } from './frame';
 import { GRADE_TEXT, gradeView, type GradeView } from './grade';
 import { MIN_SAME, rank, type Close, type HadithIndex, type Match } from './index';
 import { mayName, namesIn, saysGodSaid } from './names';
-import { goesOn, spelling, type Spelling } from './source';
+import { goesOn, nextWords, spelling, type Spelling } from './source';
 import { atoms, DOTS, type Atom } from './split';
 import type { Hadith } from './types';
 import { words } from './words';
@@ -42,6 +42,13 @@ export interface HadithResult {
      * What comes next, as [start, end) characters of match.hadith.text.
      */
     goesOn?: [number, number];
+    /**
+     * Set when the source sentence goes on and goesOn is not set. Up to 8 words that
+     * come next, as [start, end) characters of match.hadith.text.
+     */
+    next?: [number, number];
+    /** The text is only a chain of narrators or an introduction. Wording is 'too_short', with no match and no grade. */
+    narratorsOnly?: 'chain' | 'intro';
     /** Matched words that the source spells in another way */
     spelling?: Spelling[];
     /** The text names a companion before the quote, and no narration found has that name */
@@ -78,6 +85,11 @@ export const WORDING_TEXT: Record<Wording, { title: string; text: string }> = {
     too_short: { title: 'Too short', text: 'Paste at least 3 words.' },
     verse: { title: 'This is a verse', text: 'This is a Quran verse, not a hadith.' },
 };
+/** Instead of the text for "too short" when narratorsOnly is set. */
+export const NARRATORS_TEXT = {
+    chain: { title: 'Only narrators', text: 'This is only the chain of narrators. Paste the hadith itself.' },
+    intro: { title: 'Only an introduction', text: 'This is only an introduction. Paste the words of the hadith.' },
+};
 export const NOTE_TEXT = {
     part: 'Only the marked part was compared. The words around it were not checked.',
     leadExtra: 'Your text starts with an extra "and" or "so".',
@@ -111,6 +123,7 @@ export const MESSAGE_TEXT = {
 /** Title, sentence and notes for the wording part of a result. */
 export function wordingView(r: HadithResult): { title: string; text: string; notes: string[] } {
     const notes: string[] = [];
+    if (r.narratorsOnly) return { ...NARRATORS_TEXT[r.narratorsOnly], notes };
     if (r.part) notes.push(NOTE_TEXT.part);
     if (r.joined) notes.push(NOTE_TEXT[r.joined]);
     if (r.goesOn) notes.push(NOTE_TEXT.goesOn);
@@ -299,6 +312,8 @@ function checkSpan({ text, index, isVerse }: Checker, { start, end, verse = fals
     if (n < MIN_SAME) return onlySame ? undefined : result(0, n, { wording: 'too_short' });
 
     const isName = (w: string) => index.isName(w);
+    const narrators = onlyNarrators(list, isName);
+    if (narrators) return onlySame ? undefined : result(0, n, { wording: 'too_short', narratorsOnly: narrators });
     let heads = [0, ...starts(list, isName)];
     // Real chains have far fewer. This keeps "he said, he said, ..." from taking minutes.
     if (heads.length > MAX_STARTS) heads = [...heads.slice(0, MAX_STARTS / 2), ...heads.slice(-MAX_STARTS / 2)];
@@ -313,6 +328,8 @@ function checkSpan({ text, index, isVerse }: Checker, { start, end, verse = fals
         found = index.same(cut(core));
     }
     if (core[1] - core[0] < MIN_SAME) return onlySame ? undefined : result(0, n, { wording: 'too_short' });
+    // Narrators with only a source note after them, or an introduction before them.
+    if (onlyNarrators(list.slice(core[0], core[1]), isName)) return onlySame ? undefined : result(0, n, { wording: 'too_short', narratorsOnly: 'chain' });
     const introTo = (at: number) => introduction(words(text.slice(before, start + list[at].start)), isName);
 
     if (found.length) {
@@ -340,16 +357,19 @@ function checkSpan({ text, index, isVerse }: Checker, { start, end, verse = fals
         }
         const { p, m: match } = fit((m) => m.hadith === lead.hadith);
         const others = found.filter((m) => m.hadith !== match.hadith);
-        const next = goesOn(match, list.slice(p[0], p[1]));
+        const stops = goesOn(match, list.slice(p[0], p[1]));
+        const next = stops ? undefined : nextWords(match);
         const other = spelling(result(...p, { wording: 'same' }).quote, match);
-        return result(...p, { wording: 'same', match, others, alsoVerse, grade: view(match), ...flags, ...(next && { goesOn: next }), ...(other.length && { spelling: other }) });
+        return result(...p, { wording: 'same', match, others, alsoVerse, grade: view(match), ...flags, ...(stops && { goesOn: stops }), ...(next && { next }), ...(other.length && { spelling: other }) });
     }
     if (onlySame) return undefined;
 
     // Part of a verse is still a verse. So if the quote itself is not one, the
     // longer text is not either, and the slow verse check runs only once.
     if (isVerse(cut(core))) return result(...(isVerse(cut([0, n])) ? ([0, n] as [number, number]) : core), { wording: 'verse' });
-    const close = index.close(cut(core));
+    // The same narrators before another saying do not make it the same hadith.
+    core[0] = Math.max(core[0], Math.min(chainEnd(piece, list, isName), core[1]));
+    const close = core[1] - core[0] < MIN_SAME ? null : index.close(cut(core));
     if (!close) return result(0, n, { wording: 'not_found' });
     const grade = gradeView(close.hadith);
     const intro = introTo(core[0]);
@@ -407,13 +427,22 @@ function betweenDots(c: Checker, s: Pick<Span, 'start' | 'end'> & { verse?: bool
     const text = c.text.slice(s.start, s.end);
     if (!DOTS.test(text)) return undefined;
     const places: (Place & { onlySame: true })[] = [];
+    let parts = 0;
     let at = s.start;
     let last: Match[] | undefined;
     for (const piece of text.split(/(…|\.{2,})/)) {
         const place = { start: at, end: at + piece.length, verse: s.verse, before: places.length ? at : before, onlySame: true as const };
         at = place.end;
         const list = words(piece);
-        if (list.every((w) => TO_THE_END.has(w.w))) continue;
+        if (list.every((w) => TO_THE_END.has(w.w)) || onlyNarrators(list, (w) => c.index.isName(w))) continue;
+        parts++;
+        if (last && list.length < MIN_SAME) {
+            // Too short to look for by itself. The same hadith must have it, further on.
+            const w = list.map((x) => x.w);
+            last = last.slice(0, MAX_LOOK).filter((m) => words(m.hadith.text).some((_, i, all) => i >= m.to && w.every((x, k) => all[i + k]?.w === x)));
+            if (!last.length) return undefined;
+            continue;
+        }
         const r = checkSpan(c, place);
         if (!r) return undefined;
         const here = [r.match!, ...r.others].filter((m) => !last || last.some((x) => x.hadith === m.hadith && x.to <= m.from));
@@ -425,7 +454,7 @@ function betweenDots(c: Checker, s: Pick<Span, 'start' | 'end'> & { verse?: bool
     // Each part must lead to a hadith that has them all. The grade of a hadith with
     // only one of the parts says nothing about the quote.
     const lead = new Set(last.map((m) => m.hadith));
-    return places.map((p) => ({ ...checkSpan(c, { ...p, lead })!, ...(places.length > 1 && { joined: 'cut' as const }) }));
+    return places.map((p) => ({ ...checkSpan(c, { ...p, lead })!, ...(parts > 1 && { joined: 'cut' as const }) }));
 }
 
 /**
@@ -494,8 +523,10 @@ function checkPieces(c: Checker, from: number, to: number): HadithResult[] {
             const beside = left[i].hard && (to >= all.length || all[to].hard) && sameLine(c, out, found, unit);
             if (!comment && words(c.text.slice(unit.start, unit.end)).length >= MIN_SAME) {
                 const r = checkSpan(c, unit);
+                // A saying comes after its narrators.
+                if (r.narratorsOnly) after = true;
                 const good = r.wording !== 'not_found' && r.wording !== 'too_short' && alone(from, to, r);
-                const more = good ? [r] : (sideBySide(c, unit) ?? closeIn(from, to));
+                const more = good ? [r] : r.narratorsOnly ? [] : (sideBySide(c, unit) ?? closeIn(from, to));
                 if (more.length) out.push(...more);
                 else if (r.wording === 'not_found' && (left[i].item || intro || after || forced || beside)) out.push(r);
                 after = after || more.length > 0;
@@ -565,9 +596,13 @@ const MIN_SIDE = 4;
  * source, and neighbours are not from one hadith (that would be a hidden cut).
  */
 function sideBySide(c: Checker, u: { start: number; end: number; before: number }): HadithResult[] | undefined {
-    const list = words(c.text.slice(u.start, u.end));
+    const text = c.text.slice(u.start, u.end);
+    const list = words(text);
     const n = list.length;
-    const first = Math.max(0, ...starts(list, (w) => c.index.isName(w)));
+    const isName = (w: string) => c.index.isName(w);
+    const first = Math.max(chainEnd(text, list, isName), ...starts(list, isName));
+    // No saying starts with "he told us".
+    if (CHAIN.has(list[first]?.w)) return undefined;
     if (n > MAX_SIDE || n - first < 2 * MIN_SIDE) return undefined;
     const same = (a: number, b: number) => c.index.same(withStuck(c.text, u.start + list[a].start, u.start + list[b - 1].end));
     const dead = new Set<number>();
@@ -581,7 +616,7 @@ function sideBySide(c: Checker, u: { start: number; end: number; before: number 
             const found = same(at, b).filter((m) => !m.lead && !last.has(m.hadith) && standsAlone(m));
             // "for God is one" goes on from the words before it.
             if (at > first && /^[وف]/.test(list[at].w)) break;
-            if (!found.length) continue;
+            if (!found.length || onlyNarrators(list.slice(at, b), isName)) continue;
             const rest = fill(b, new Set(same(at, b).map((m) => m.hadith)));
             if (rest) return [[at, b], ...rest];
         }
@@ -607,7 +642,8 @@ function standsAlone(m: Match): boolean {
 /** Text with no quotation marks: one hadith, or several with other text between them. */
 function checkPlain(c: Checker): HadithResult[] {
     const whole = checkSpan(c, { start: 0, end: c.text.length });
-    if (whole.wording === 'verse') return [whole];
+    // Common words such as "Abu Bakr ibn" are in thousands of chains. Do not look for them.
+    if (whole.wording === 'verse' || whole.narratorsOnly) return [whole];
     if (whole.wording === 'same' && words(c.text.slice(whole.end)).length < MIN_SAME) return [whole];
     const pieces = checkPieces(c, 0, c.text.length);
     const same = pieces.filter((r) => r.wording === 'same');

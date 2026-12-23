@@ -5,6 +5,7 @@ import { checkHadith, wordingView, type HadithResult } from './check';
 import { PARTIAL_MEANING, sourceName } from './grade';
 import { HadithIndex } from './index';
 import type { Hadith } from './types';
+import { words } from './words';
 
 // Well known sayings, checked on the real data the way people paste them.
 const DIR = process.env.HADITH_DATA ?? 'docs/hadith-data/v1';
@@ -75,6 +76,74 @@ describe.skipIf(missing.length > 0)('famous sayings', () => {
         expect(notes('عن عمر بن الخطاب رضي الله عنه قال: قال رسول الله ﷺ: «إنما الأعمال بالنيات وإنما لكل امرئ ما نوى»')).not.toContain('The narrator named');
         expect(notes('قال الله تعالى: إنما الأعمال بالنيات وإنما لكل امرئ ما نوى')).toContain('Allah said');
         expect(notes('قال الله تعالى: أنا عند ظن عبدي بي')).not.toContain('Allah said');
+    });
+
+    describe('review 2, I1: chains of narrators from the six books', () => {
+        // The text before the first quotation mark, when each part between two commas
+        // starts with a word of a chain and the last part ends at "the Prophet said".
+        // So there is no story in it, and the saying comes next.
+        const LINK = /^و?(حدثنا|حدثني|اخبرنا|اخبرني|انبانا|حدثه|اخبره|عن|سمعت|سمع|انه|ان|قالا?|قالوا|قالت|يقول|يحدث|يعني|ح|بن|ابن)$/;
+        const LAST = /(قال|سمعت|سمع|ان|عن|يقول) (رسول الله|النبي)( (قال|يقول|انه قال))?$/;
+        const form = (t: string) => words(t).map((x) => x.w);
+        const chains = NAMES.slice(1).map((c) =>
+            all.flatMap((h) => {
+                const cut = h.c === c ? h.text.search(/["“«]/) : -1;
+                if (cut < 0) return [];
+                const text = h.text.slice(0, cut).trim();
+                const parts = text.split('،').map(form);
+                const ok = parts.length > 2 && parts.every((p) => LINK.test(p[0] ?? '') && p.length < 14) && /^و?(حدث|اخبر)/.test(parts[0][0]) && !/[.؟]/.test(text);
+                const all = form(text);
+                // "He said: we rented our land" is a story. So is "a man asked, and he said".
+                const story = all.some((w, i) => /^فقال/.test(w) || (/^و?(قالا?|قالت|قالوا|يقول)$/.test(w) && i + 1 < all.length && !LINK.test(all[i + 1]) && !/^(رسول|النبي)$/.test(all[i + 1])));
+                return ok && !story && LAST.test(all.join(' ')) ? [text] : [];
+            })
+        );
+        let seed = Number(process.env.HADITH_SEED ?? 11);
+        const pick = <T>(list: T[]): T => list[(seed = (seed * 1103515245 + 12345) & 0x7fffffff) % list.length];
+        const texts = Array.from({ length: Number(process.env.HADITH_CHAINS ?? 60) }, (_, i) => pick(chains[i % chains.length]));
+        const grey = (r: HadithResult[]) => r.every((x) => !x.match && !x.close && !x.grade);
+
+        it('has enough of them', () => expect(Math.min(...chains.map((x) => x.length))).toBeGreaterThan(100));
+        it('chains cut right before the saying: no match and no grade', () => {
+            const bad = texts.filter((t) => {
+                const r = check(t);
+                return !grey(r) || r[0].narratorsOnly !== 'chain';
+            });
+            expect(bad).toEqual([]);
+        });
+        it('chains cut at any comma', () => {
+            const cut = texts.map((t) => t.split('،').slice(0, 2 + (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % (t.split('،').length - 1)).join('،'));
+            expect(cut.filter((t) => !grey(check(t)))).toEqual([]);
+        });
+        it('a real short hadith with its whole chain is not only a chain', () => {
+            for (const [c, n] of [['ibnmajah', '2500'], ['abudawud', '2808'], ['bukhari', '3520'], ['bukhari', '4688'], ['bukhari', '6761']]) {
+                const [r] = check(all.find((h) => h.c === c && h.n === n)!.text);
+                expect([r.wording, r.narratorsOnly], `${c} ${n}`).toEqual(['same', undefined]);
+            }
+        });
+        it('with an invented saying after them: nothing is found', () => {
+            for (const [i, t] of texts.slice(0, 100).entries())
+                for (const between of ['\n', '. ', ': ', ' '])
+                    for (const r of check(`${t}${between}${MADE_UP[i % MADE_UP.length]}`)) expect([r.match, r.close, r.grade], t + between).toEqual([undefined, undefined, undefined]);
+        });
+    });
+
+    it('review 2: the inputs of the reviewer', () => {
+        const one = (t: string) => check(t)[0];
+        expect(wordingView(one('قال الله تعالى في كتابه الكريم: «الطهور شطر الإيمان والحمد لله تملأ الميزان»')).notes.join()).toContain('Allah said');
+        expect(wordingView(one('يقول الله عز وجل في محكم كتابه: «من حسن إسلام المرء تركه ما لا يعنيه»')).notes.join()).toContain('Allah said');
+        for (const [q, next] of [['نهيتكم عن زيارة القبور', 'فزوروها'], ['ليس منا من لم يتغن', 'بالقرآن'], ['إذا التقى المسلمان بسيفيهما', 'فالقاتل'], ['لا يدخل الجنة من كان في قلبه مثقال ذرة', 'من كبر']]) {
+            const r = one(`قال ﷺ: «${q}»`);
+            expect(r.wording, q).toBe('same');
+            expect(r.match!.hadith.text.slice(...r.next!).replace(/[\u064B-\u0652]/g, ''), q).toContain(next);
+        }
+        const death = one('قال ﷺ: «لا يحل دم امرئ مسلم»');
+        expect(death.next ?? death.goesOn).toBeDefined();
+        // Compared with "and that I am the Messenger of Allah", not with the next sentence, "The Messenger of Allah said".
+        const near = one('لا إله إلا الله محمد رسول الله').close!;
+        expect(near.ops.flatMap((o) => (o.op === 'same' ? [] : [near.hadith.text.slice(...o.textRange!)]))).toEqual(['وأني']);
+        expect(one('حاسبوا أنفسكم قبل أن تحاسبوا وتزينوا للعرض الأكبر').match!.note).toBe(true);
+        expect(one('«بني الإسلام على خمس ... وصوم رمضان»')).toMatchObject({ wording: 'same', joined: 'cut' });
     });
 
     it('I8: every partial grade in the data is about a part, or is in the list', () => {

@@ -28,7 +28,8 @@
         "sync-data": "node scripts/sync-data.mjs",
         "check-data": "node scripts/sync-data.mjs --check",
         "add-translation": "node scripts/add-translation.mjs && node scripts/sync-data.mjs",
-        "add-imlaei": "node scripts/add-imlaei.mjs && node scripts/sync-data.mjs"
+        "add-imlaei": "node scripts/add-imlaei.mjs && node scripts/sync-data.mjs",
+        "hadith:fetch": "node scripts/hadith/fetch.mjs"
     },
     "keywords": [
         "quran",

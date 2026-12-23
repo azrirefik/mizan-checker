@@ -19,7 +19,14 @@ const SPEAKER = phrases([
 /** "to him", only after "said" */
 const TO = set('له لها لهم لهما لهن لي لنا');
 /** Only after "said" */
-const GOD = phrases(['الله سبحانه وتعالي', 'الله تبارك وتعالي', 'الله تعالي', 'ربنا تبارك وتعالي', 'سبحانه وتعالي', 'تعالي', 'الله']);
+const GOD = phrases(
+    ['الله', 'ربنا', 'ربكم', 'المولي', 'الحق', 'رب العزه', 'رب العالمين']
+        .flatMap((w) => [`${w} سبحانه وتعالي`, `${w} تبارك وتعالي`, `${w} جل وعلا`, `${w} جل جلاله`, `${w} تعالي`, `${w} سبحانه`, w])
+        .concat(['سبحانه وتعالي', 'تبارك وتعالي', 'تعالي', 'سبحانه', 'جل وعلا'])
+);
+const THAT = set('ان لان');
+/** "in His noble Book", "in the Quran", after the words above */
+const BOOK = set('كتابه كتاب الكتاب محكم القران التنزيل تنزيله اياته سوره الكريم العزيز المجيد العظيم الحكيم المبين');
 /** Words of an answer that leads up to a hadith */
 const PROSE = set(`في الحديث الشريف حديث النبوي القدسي الصحيح صحيح ورد جاء ثبت قد وقد كما لقد هذا هو نص رضي الله عنه
     البخاري مسلم الصحيحين الترمذي النسائي داود ماجه احمد الامام اخرج`);
@@ -48,11 +55,31 @@ function read(list: Word[], isName: IsName): { heads: number[]; to: number; god:
             if (i < list.length && TO.has(list[i].w)) out.add(++i);
             continue;
         }
+        // "Allah says", and "His word"
+        const first = after ? 0 : phrase(list, i, GOD);
+        // Not "O Messenger of Allah. He said": the word Allah alone needs "that" before it.
+        if (first && i + first < list.length && base(list[i + first].w, SAID) && (first > 1 || w !== 'الله' || (i > 0 && base(list[i - 1].w, THAT)))) {
+            god = true;
+            i += first;
+            continue;
+        }
+        if (/^[ولفب]?قوله$/.test(w) && i + 1 < list.length && phrase(list, i + 1, GOD)) {
+            after = 'said';
+            i++;
+            continue;
+        }
         const speaker = after && phrase(list, i, SPEAKER);
         const who = speaker || (after === 'said' && phrase(list, i, GOD)) || 0;
         if (who) {
             god = !speaker;
             i += who;
+            if (god && list[i]?.w === 'في' && BOOK.has(list[i + 1]?.w)) {
+                i++;
+                while (i < list.length && BOOK.has(list[i].w)) i++;
+                // The name of the sura: "al-Baqara", "Al Imran"
+                if (list[i - 1].w === 'سوره') i += list[i]?.w === 'ال' ? 2 : 1;
+                i = Math.min(i, list.length);
+            }
             out.add(i);
         } else if (base(w, LINK)) {
             after = 'link';
@@ -106,6 +133,17 @@ export const isBookName = (list: Word[], i: number): boolean => phrase(list, i, 
 /** Does an introduction start here: "and he said", "and from Anas"? */
 export const startsIntro = (list: Word[], i: number): boolean => base(list[i].w, SAID) || base(list[i].w, FROM);
 
+/** Longest chain looked for before a saying, in words */
+const MAX_CHAIN = 80;
+
+/** Where a chain of narrators at the start of the text ends, at a pause. 0 when there is none. */
+export function chainEnd(text: string, list: Word[], isName: IsName): number {
+    if (!list.slice(0, MAX_CHAIN).some((x) => base(x.w, TOLD))) return 0;
+    for (let k = Math.min(list.length - 1, MAX_CHAIN); k >= 3; k--)
+        if (/[^\s\u064B-\u0652\u0640*_]|\n/.test(text.slice(list[k - 1].end, list[k].start)) && onlyNarrators(list.slice(0, k), isName) === 'chain') return k;
+    return 0;
+}
+
 const REPORTED = set('رواه اخرجه خرجه رواهما اخرجهما رواها اخرجها');
 const BOOKS = set(`البخاري مسلم الشيخان الشيخين الامام احمد ابو ابي ابن الترمذي النسائي النسايي مالك الطبراني البيهقي الحاكم الدارقطني الدارمي
     الجماعه الخمسه السته اهل اصحاب الاربعه البزار في`);
@@ -126,4 +164,91 @@ export function sourceNote(text: string, list: Word[]): number {
         if (phrase(list, i, BOOK_NAME) && BREAK.test(text.slice(list[i - 1].end, list[i].start))) return i;
     }
     return list.length;
+}
+
+// ---------- only a chain of narrators ----------
+
+const TOLD = set('حدثنا حدثني حدثتنا حدثتني حدثه حدثهم حدثها حدثناه حدث اخبرنا اخبرني اخبرتنا اخبرتني اخبره اخبرهم اخبرها اخبرناه اخبرنيه حدثنيه اخبرته حدثته انبانا انباني انباه ثنا');
+const FROM_WHOM = set('عن');
+/** The next word can only be a name */
+const OPENS_NAME = set('عن بن ابن بنت ابنه ابي ابو ابا ام عبد مولي اخي اخو سمعت سمع يعني');
+/** Other words between the names of a chain */
+const IN_CHAIN = set(`هو وهو يعني جميعا كلاهما كلهم قالا ذكر ذكره يذكر يخبر يخبره يحدثه يحدثنا قراءه عليه وانا اسمع اللفظ له لفظ لفظه بهذا الاسناد باسناده
+    مثله نحوه بمثله بنحوه معناه بمعناه قرات علي اجازه املاء ح غير واحد رجل زوج النبي صاحب مره اخري ايضا قري بلغني زعم كتب اليه الي او في اصل امه اباه اباها بمكه بالكوفه بالبصره بالمدينه`);
+const NISBA = /^ال.{2,}[يه]$/;
+/** Words before "from" or "about" that are never part of a name */
+const NOT_NAME = set('نهي ينهي نهانا نهاني نهينا سال سالت سالنا سالته سيل يسال كان كانت كنا كنت');
+/** Longest name between two links, in words */
+const MAX_NAME = 9;
+/** Largest share of words that are not known, in a chain that stops before the saying */
+const MAX_OTHER = 0.2;
+
+/**
+ * Does this text hold nothing but an introduction or a chain of narrators?
+ * Thousands of hadiths share those words, so they say nothing about the saying
+ * that should come next. 'chain' when narrators are named, else 'intro'.
+ * A word that is not known here is enough to say no. Only when the text stops at
+ * "he said" or "the Prophet", so that nothing was said yet, may there be a few.
+ */
+export function onlyNarrators(list: Word[], isName: IsName): 'chain' | 'intro' | undefined {
+    if (!list.length) return undefined;
+    // فأخبرني is mostly "so tell me", which is part of a hadith.
+    const told = (w: string) => w[0] !== 'ف' && base(w, TOLD);
+    if (starts(list, isName).includes(list.length)) return list.some((x) => told(x.w) || base(x.w, FROM_WHOM)) ? 'chain' : 'intro';
+    if (!list.some((x) => told(x.w))) {
+        // "From Nafi, from Ibn Umar". But "from the road" is part of a hadith, so here every word must be a known name.
+        const sure = (w: string) => base(w, NAMES) || base(w, LINK) || base(w, SAID) || base(w, PROSE) || isName(w);
+        const from = list.findIndex((x) => base(x.w, FROM_WHOM));
+        return from >= 0 && list.slice(0, from).every((x) => x.w !== 'ان' && (base(x.w, LINK) || base(x.w, PROSE))) && list.every((x) => sure(x.w)) ? 'chain' : undefined;
+    }
+    // "O Muhammad, tell me about" is not a chain.
+    const first = list.findIndex((x) => told(x.w));
+    if (list.slice(0, first).some((x) => x.w === 'يا')) return undefined;
+    const link = (i: number) => i < list.length && (told(list[i].w) || base(list[i].w, FROM_WHOM));
+    const isKnown = (w: string) => base(w, NAMES) || base(w, PROSE) || base(w, OPENS_NAME) || base(w, IN_CHAIN) || isName(w) || (w[0] === 'و' && isName(w.slice(1))) || NISBA.test(w);
+    let speakerNext = false;
+    /** "The Prophet said" was just read. What follows is the saying. */
+    let saying = false;
+    /** The word before this one was a name */
+    let name = false;
+    let other = 0;
+    for (let i = 0; i < list.length; ) {
+        const w = list[i].w;
+        const speaker = phrase(list, i, SPEAKER);
+        if (speaker && (speakerNext || i + speaker === list.length)) {
+            saying = i > 0 && base(list[i - 1].w, SAID);
+            i += speaker;
+            if (i < list.length && base(list[i].w, SAID)) {
+                saying = true;
+                i++;
+            }
+            speakerNext = name = false;
+            continue;
+        }
+        speakerNext = base(w, SAID) || base(w, LINK) || told(w);
+        // Even a word that looks like a name: "The Prophet said: the cow is for seven".
+        if (saying && !speakerNext && !link(i) && !base(w, IN_CHAIN)) return undefined;
+        if (link(i)) {
+            // The words between two links are a name, even one that is not known.
+            let j = i + 1;
+            while (j < list.length && !link(j) && !base(list[j].w, SAID) && !base(list[j].w, LINK) && !base(list[j].w, NOT_NAME) && j - i <= MAX_NAME) j++;
+            if ((link(j) || (j < list.length && base(list[j].w, SAID) && link(j + 1))) && !phrase(list, i + 1, SPEAKER)) {
+                i = j;
+                name = false;
+                continue;
+            }
+        }
+        const known = speakerNext || (i > 0 && (base(list[i - 1].w, OPENS_NAME) || told(list[i - 1].w))) || isKnown(w) || (i + 1 < list.length && told(list[i + 1].w));
+        // A trade or a nickname after a name: "Khalid al-Qattan"
+        const title = !known && name && w.startsWith('ال');
+        name = known && !speakerNext;
+        if (!known && !title) other++;
+        saying = false;
+        i++;
+    }
+    const n = list.length;
+    if (!other) return 'chain';
+    const before = (k: number) => k >= 0 && (base(list[k].w, SAID) || base(list[k].w, LINK) || base(list[k].w, NOT_NAME));
+    const ends = base(list[n - 1].w, SAID) || SPEAKER.some((p) => p.every((w, k) => list[n - p.length + k]?.w === w) && before(n - p.length - 1));
+    return ends && other <= Math.max(2, n * MAX_OTHER) ? 'chain' : undefined;
 }

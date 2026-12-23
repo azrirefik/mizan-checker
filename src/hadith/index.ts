@@ -116,7 +116,7 @@ const FULL_STOP = /[.؛;!?؟\n\r]/;
 const NOTE: Partial<Record<Hadith['c'], string[]>> = {
     bukhari: ['قال ابو عبد الله'],
     abudawud: ['قال ابو داود'],
-    tirmidhi: ['قال ابو عيسي'],
+    tirmidhi: ['قال ابو عيسي', 'قال هذا حديث', 'ويروي عن', 'وروي عن', 'وقد روي عن'],
     nasai: ['قال ابو عبد الرحمن'],
     ibnmajah: ['قال ابو عبد الله', 'قال ابو الحسن'],
 };
@@ -130,6 +130,7 @@ const SAID = new Set('قال قالت قالا قالوا يقول تقول فق
 const CUT_BEFORE = 1; // "not" stands just before it, in the same sentence
 const CUT_AFTER = 2; // it is "except", and goes on from the word before it
 const OWN_LETTER = 4; // its first letter و or ف is not "and" or "so"
+const NEW_SPEAKER = 16; // it is "said", after a full stop
 const AND_EVERY = 8; // "every" or "and every" (كل، وكل، فكل), with its damma written
 
 function flagsOf(text: string, list: Word[], i: number): number {
@@ -140,6 +141,7 @@ function flagsOf(text: string, list: Word[], i: number): number {
         if (NEGATION.has(list[i - 1].w) && !OATH.has(w) && !PAUSE.test(text.slice(list[i - 1].end, start))) f |= CUT_BEFORE;
         if (w === EXCEPTION && !/^[^\u0621-\u064A]*أ/.test(text.slice(start, end)) && !FULL_STOP.test(text.slice(list[i - 1].end, start))) f |= CUT_AFTER;
     }
+    if (i > 0 && SAID.has(w) && FULL_STOP.test(text.slice(list[i - 1].end, start))) f |= NEW_SPEAKER;
     if ((w[0] === 'و' || w[0] === 'ف') && ownLetter(w, text.slice(start, end))) f |= OWN_LETTER;
     if (/^[وف]?كل$/.test(w) && EVERY.test(text.slice(start, end))) f |= AND_EVERY;
     return f;
@@ -361,20 +363,38 @@ export class HadithIndex {
         pool.sort((a, b) => shared[b] - shared[a] || rank(this.all[a]) - rank(this.all[b]) || a - b);
 
         const id = Int32Array.from(toks, (t) => t.id);
-        let best = -1;
+        let best: Close | null = null;
+        let bestDoc = -1;
         let bestEdits = most + 1;
         for (const d of pool) {
             const least = n - 1 - shared[d];
             if (least > bestEdits) break;
             const edits = this.edits(id, toks[0], quote, d);
             if (edits > most) continue;
-            if (edits < bestEdits || (edits === bestEdits && best >= 0 && (rank(this.all[d]) - rank(this.all[best]) || d - best) < 0)) {
-                best = d;
+            if (edits < bestEdits || (edits === bestEdits && best && (rank(this.all[d]) - rank(this.all[bestDoc]) || d - bestDoc) < 0)) {
+                const c = this.align(toks, quote, d, n);
+                if (this.crosses(d, toks, c.ops)) continue;
+                best = c;
+                bestDoc = d;
                 bestEdits = edits;
             }
         }
-        if (best < 0) return null;
-        return this.align(toks, quote, best, n);
+        return best;
+    }
+
+    /**
+     * The words "the Messenger of Allah" of the quote stand against "The Messenger of
+     * Allah said" of the next sentence. Those are not the same words: "there is no god
+     * but Allah, Muhammad is the Messenger of Allah" is not a change of that text.
+     */
+    private crosses(d: number, toks: { q?: number; w: string }[], ops: Op[]): boolean {
+        return ops.some((o, i) => {
+            if (o.op === 'same' || o.h === undefined || !(this.flag[this.off[d] + o.h] & NEW_SPEAKER)) return false;
+            const next = ops.slice(i + 1).find((x) => x.h !== undefined);
+            if (next?.op !== 'same' || !/^(رسول|النبي|نبي)$/.test(this.vocab[this.tok[this.off[d] + next.h!]])) return false;
+            // "Then the Prophet said to her": the quote has a new speaker there too.
+            return !toks.some((t) => t.q !== undefined && t.q < next.q! && t.q >= next.q! - 2 && SAID.has(t.w.replace(/^[وف](?=ق|ي|ت)/, '')));
+        });
     }
 
     /** True if this word is mostly seen as a narrator's name in the collections. */
@@ -448,8 +468,7 @@ export class HadithIndex {
         if (!marks) return [];
         const out: [number, number][] = [];
         for (let i = 0; i < list.length; i++) {
-            if (list[i].w !== 'قال' && list[i].w !== 'وقال') continue;
-            const hit = marks.some((m) => m.split(' ').every((w, k) => k === 0 || list[i + k]?.w === w));
+            const hit = marks.some((m) => m.split(' ').every((w, k) => list[i + k]?.w === w || (k === 0 && list[i].w === 'و' + w)));
             if (!hit) continue;
             let end = i + 1;
             while (end < list.length && !NEW_CHAIN.has(list[end].w)) end++;

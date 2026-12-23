@@ -53,6 +53,15 @@ export function goesOn(m: Match, quote: Word[]): [number, number] | undefined {
     return [list[m.to].start, list[to - 1].end];
 }
 
+/** The next words of the same sentence, when the source goes on after the quote. */
+export function nextWords(m: Match): [number, number] | undefined {
+    const text = m.hadith.text;
+    const list = words(text);
+    let to = m.to;
+    while (to < list.length && to < m.to + SHOW && !STOP.test(text.slice(list[to - 1].end, list[to].start)) && !SAID.test(list[to].w)) to++;
+    return to > m.to ? [list[m.to].start, list[to - 1].end] : undefined;
+}
+
 // ---------- spelling ----------
 
 export interface Spelling {

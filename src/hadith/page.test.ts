@@ -62,14 +62,24 @@ describe('the Hadith page', () => {
         expect(Math.abs(said - mb)).toBeLessThan(0.3);
         expect(read('docs/about.html')).toContain(`about ${said} MB,`);
     });
+    it('shows "Source: HadeethEnc.com" with each of its hadiths, as they asked, with no version number', () => {
+        const from = page.indexOf('const credit =');
+        const credit = runInContext(`${page.slice(from, page.indexOf('const source =', from))}; credit`, createContext({})) as (h: any) => string;
+        expect(credit({ c: 'hadeethenc' })).toBe('Source: HadeethEnc.com');
+        expect(credit({ c: 'muslim' })).toBe('Text and grades from hadith-api by fawazahmed0');
+        // The main hadith, each one under "Also found in", and the copied text.
+        expect(page.split('${credit(h)}${source(h)}')).toHaveLength(3);
+        expect(page).toContain('${credit(r.hadith)}');
+        expect(page).toContain('<h4>English, from HadeethEnc.com</h4>');
+    });
     it('has nothing that shows the English grade of HadeethEnc', () => expect(page).not.toMatch(/en\.grade/));
 });
 
 describe('the English, explanation and lessons', () => {
     // The page has its code in one script. These are the parts that draw the details.
     const part = (from: string, to: string) => page.slice(page.indexOf(from), page.indexOf(to, page.indexOf(from)));
-    const code = part('const esc =', '// The part after #') + part('const version =', 'const source =') + part('const str =', '// ---------- copy, history');
-    const draw = runInContext(`const credits = []; ${code}; detailsHtml`, createContext({})) as (d: any) => string;
+    const code = part('const esc =', '// The part after #') + part('const str =', '// ---------- copy, history');
+    const draw = runInContext(`${code}; detailsHtml`, createContext({})) as (d: any) => string;
     const all: [string, any][] = manifest.files.filter((f: any) => f.name.startsWith('details')).flatMap((f: any) => Object.entries(json(`docs/hadith-data/v1/${f.name}`)));
 
     it('are drawn for every HadeethEnc hadith', () => {

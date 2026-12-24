@@ -348,7 +348,7 @@ function decode(hash) {
 // ---------- worker ----------
 
 let worker = null, ready = false, asked = 0, waiting = null, shown = null;
-let meanings = {}, credits = [];
+let meanings = {};
 
 function start() {
   ready = false;
@@ -380,7 +380,6 @@ function receive(m) {
   else if (m.type === 'ready') {
     ready = true;
     meanings = m.meanings;
-    credits = m.credits;
     const total = m.total.toLocaleString('en');
     $('limits').content.querySelector('[data-total]').textContent = total;
     document.querySelectorAll('[data-total]').forEach((x) => { x.textContent = total; });
@@ -517,8 +516,7 @@ function gradePart({ grade: g, gradeOf }) {
     ${gradeLines(g)}${list('notes', [...g.notes, ...plain].map(esc))}</section>`;
 }
 
-const credit = (h) => (h.c === 'hadeethenc' ? `HadeethEnc.com, Arabic ${esc(version('ar'))}` : 'Text and grades from hadith-api by fawazahmed0');
-const version = (lang) => credits.find((c) => c.id === 'hadeethenc')?.version[lang] ?? '';
+const credit = (h) => (h.c === 'hadeethenc' ? 'Source: HadeethEnc.com' : 'Text and grades from hadith-api by fawazahmed0');
 const source = (h) => (h.link ? ` · ${out(h.link, h.c === 'hadeethenc' ? 'Open on HadeethEnc.com' : 'Open on Sunnah.com')}` : '');
 const narration = (h) => block(h.text) + (h.attribution ? `<p class="src">Source given by HadeethEnc: ${arabic(h.attribution)}</p>` : '')
   + (h.c === 'hadeethenc' ? `<div data-details="${esc(h.n)}"></div>` : '');
@@ -533,7 +531,7 @@ function detailsPart(r, i, n) {
 function moreOthers(box) {
   const all = shown.results[box.dataset.also].others, ul = box.querySelector('ul'), from = ul.children.length;
   box.querySelector('[data-do=more]')?.remove();
-  ul.insertAdjacentHTML('beforeend', all.slice(from, from + 10).map((h) => safe(() => `<li><b>${esc(h.source)}</b><span class="src">${source(h)}</span>
+  ul.insertAdjacentHTML('beforeend', all.slice(from, from + 10).map((h) => safe(() => `<li><b>${esc(h.source)}</b><p class="src">${credit(h)}${source(h)}</p>
     <div class="g"><span class="dot ${h.grade.colour}"></span><span>${esc(h.grade.title)}</span></div>${gradeLines(h.grade)}${list('notes', h.grade.notes.map(esc))}
     ${h.text ? `<details><summary>Full narration</summary>${narration(h)}</details>` : ''}</li>`).replace(BROKEN, `<li>${BROKEN}</li>`)).join(''));
   const left = all.length - ul.children.length;
@@ -567,7 +565,7 @@ function detailsHtml(d) {
   const items = (v, lang) => (full(v).length ? `<div class="long${lang === 'ar' ? ' ar' : ''}" lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">${list('list', full(v).map(esc))}</div>` : '');
   const words = (Array.isArray(d.words) ? d.words : []).filter((w) => str(w?.word) && str(w.meaning)).map((w) => `<b>${esc(str(w.word))}</b>: ${esc(str(w.meaning))}`);
   const en = str(d.en?.hadeeth) ? d.en : null;
-  return (en ? `<div class="en" lang="en" dir="ltr"><h4>English, from HadeethEnc.com ${esc(version('en'))}</h4>${esc(str(en.hadeeth))}</div>` : '<p class="src">HadeethEnc has no English for this hadith.</p>')
+  return (en ? `<div class="en" lang="en" dir="ltr"><h4>English, from HadeethEnc.com</h4>${esc(str(en.hadeeth))}</div>` : '<p class="src">HadeethEnc has no English for this hadith.</p>')
     + (d.enGradeDiffers ? '<p class="notes">The English page of HadeethEnc words the grade in another way. Mizan shows the Arabic grade.</p>' : '')
     + (str(d.movedTo) ? `<p class="plain">HadeethEnc has a newer version of this hadith. ${out(d.movedTo, 'Read the newer version')}.</p>` : '')
     + (en ? box('Explanation', text(en.explanation, 'en')) + box('Lessons', items(en.lessons, 'en')) : '')
@@ -594,7 +592,7 @@ function asText(view) {
     r.grade ? `Grade: ${r.gradeOf ? `(${r.gradeOf}) ` : ''}${r.grade.title}` : '',
     ...(r.grade ? r.grade.lines.map((l) => `- ${l.by}: ${l.text}${l.meaning ? ` (${l.meaning})` : ''}, ${l.source}`) : []),
     ...(r.grade ? r.grade.notes : []),
-    r.hadith ? `Hadith: ${r.hadith.source}` : '',
+    r.hadith ? `Hadith: ${r.hadith.source}\n${credit(r.hadith)}` : '',
   ].filter(Boolean).join('\n'));
   const limits = [...$('limits').content.querySelectorAll('p')].map((p) => p.textContent).join(' ');
   return [view.summary, ...view.notices, ...parts, `Checked with Mizan. ${limits}`].filter(Boolean).join('\n\n');

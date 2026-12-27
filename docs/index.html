@@ -1226,8 +1226,8 @@ function saveHistory(input) {
 function loadHistory() {
   const h = JSON.parse(localStorage.getItem('mizan_hist') || '[]');
   const el = $('#drawer-body');
-  if (h.length === 0) { el.className = 'h-empty'; el.textContent = 'No checks yet.'; return; }
-  el.className = '';
+  if (h.length === 0) { el.className = 'drawer-body h-empty'; el.textContent = 'No checks yet.'; return; }
+  el.className = 'drawer-body';
   el.innerHTML = h.map((item, i) => {
     const d = new Date(item.time);
     const dot = item.text.length > 20 ? 'warn' : 'ok';

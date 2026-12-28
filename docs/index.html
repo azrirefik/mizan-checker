@@ -68,8 +68,9 @@ button{font:inherit;color:inherit;cursor:pointer} ::selection{background:var(--a
 .nav a{color:var(--muted);font-size:14px;padding:8px 12px;border-radius:var(--r);text-decoration:none}
 .nav a:hover{color:var(--fg);background:var(--accent-soft)}
 .nav a.active{color:var(--fg)}
-.nav .icon-btn{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:var(--r);color:var(--muted);background:var(--surface);margin-left:6px}
+.nav .icon-btn{width:36px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:var(--r);color:var(--muted);background:var(--surface);margin-left:6px}
 .nav .icon-btn:hover{color:var(--fg);border-color:var(--border-2)}
+.icon-btn svg{width:18px;height:18px;flex:none}
 
 .intro{max-width:var(--maxw);margin:0 auto;padding:clamp(40px,7vw,72px) clamp(16px,4vw,32px) clamp(20px,3vw,32px)}
 .eyebrow{font-family:var(--font-mono);font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:var(--accent);margin-bottom:14px;display:flex;align-items:center;gap:10px}
@@ -118,7 +119,7 @@ textarea#input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accen
 .ex .ref .try{font-family:var(--font-mono);font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted)}
 .ex:hover .ref .try{color:var(--accent)}
 
-.results{margin-top:clamp(28px,4vw,40px)}
+.results{margin-top:clamp(28px,4vw,40px);scroll-margin-top:84px}
 .empty{border:1px solid var(--border);border-radius:var(--r-lg);padding:clamp(40px,7vw,72px) 24px;text-align:center}
 .empty .mark{width:54px;height:54px;color:var(--accent);opacity:.55;margin:0 auto 22px}
 .empty h2{font-size:clamp(20px,2.6vw,26px);color:var(--fg)}
@@ -218,6 +219,7 @@ textarea#input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accen
   .word{grid-template-columns:1fr auto}
   .reference .meta{margin-left:0;width:100%;margin-top:2px}
   textarea#input{font-size:23px}
+  .results{scroll-margin-top:122px}
 }
 @media (max-width:420px){.brand-name .ar{display:none}}
 </style>
@@ -263,7 +265,7 @@ textarea#input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accen
     </div>
     <textarea id="input" dir="auto" placeholder="Paste the AI answer, or Arabic text" spellcheck="false" autocomplete="off"></textarea>
     <div class="actions">
-      <button class="btn primary" id="validate-btn" onclick="validate()">
+      <button class="btn primary" id="validate-btn" onclick="checkInput()">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>
         Validate
       </button>
@@ -1208,6 +1210,17 @@ function clearAll() {
   const url = new URL(window.location); url.searchParams.delete('q'); url.hash = ''; window.history.replaceState({}, '', url);
 }
 
+// The result is below the examples, so on a phone it is off the screen.
+function checkInput() {
+  if (!$('#input').value.trim()) return;
+  validate();
+  loadData().then(() => {
+    if (!verseMap) return;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('#results').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+  });
+}
+
 function copyLink() { navigator.clipboard.writeText(window.location.href).then(() => showToast('Link copied')); }
 function copyText() {
   const blocks = document.querySelectorAll('.block,.share');
@@ -1241,7 +1254,7 @@ function loadHistory() {
 function loadFromHistory(i) {
   const item = JSON.parse(localStorage.getItem('mizan_hist') || '[]')[i];
   if (!item) return;
-  setInput(item.text); closeDrawer(); validate();
+  setInput(item.text); closeDrawer(); checkInput();
 }
 function clearHistory() { localStorage.removeItem('mizan_hist'); loadHistory(); }
 function toggleDrawer() {
@@ -1255,7 +1268,7 @@ async function loadFromUrl() {
   // Not URLSearchParams: it turns a literal + from base64 into a space.
   const { hash } = window.location;
   if (!hash.startsWith('#q=')) return;
-  try { setInput(decodeURIComponent(escape(atob(decodeURIComponent(hash.slice(3)))))); validate(); } catch (e) {}
+  try { setInput(decodeURIComponent(escape(atob(decodeURIComponent(hash.slice(3)))))); checkInput(); } catch (e) {}
 }
 
 function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
@@ -1268,7 +1281,7 @@ const examples = [
   { text: 'The Quran says: "إن مع العسر يسرا" (94:8). It also says: "لا يكلف الله نفسا إلا وسعها" (2:286).', ref: 'An AI answer with two quotes', hint: 'Wrong reference' },
 ];
 
-function useExample(i) { setInput(examples[i].text); validate(); }
+function useExample(i) { setInput(examples[i].text); checkInput(); }
 
 const exEl = $('#ex-grid');
 examples.forEach((ex, i) => {
@@ -1289,7 +1302,7 @@ function setInput(t) { document.getElementById('input').value = t; syncInputFont
 // Init
 document.getElementById('input').addEventListener('input', syncInputFont);
 document.getElementById('input').addEventListener('keydown', e => {
-  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') validate();
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') checkInput();
 });
 $('#hist-btn').addEventListener('click', toggleDrawer);
 $('#scrim').addEventListener('click', closeDrawer);

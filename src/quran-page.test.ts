@@ -26,3 +26,41 @@ describe('recent checks on the Quran page', () => {
         expect(drawHistory([]).className.split(' ')).toContain('drawer-body');
     });
 });
+
+describe('the Quran page on a phone', () => {
+    // Safari on iPhone pads buttons. With no size of their own the icons shrink to nothing.
+    it('gives the header icons a fixed size', () => {
+        expect(page).toMatch(/\.nav \.icon-btn\{[^}]*padding:0[;}]/);
+        expect(page).toMatch(/\.icon-btn svg\{[^}]*width:18px;height:18px;flex:none/);
+    });
+
+    // The results sit below the examples, so on a phone they are off the screen.
+    async function check(text: string, { loaded = true, calm = false } = {}) {
+        const start = page.indexOf('function checkInput()');
+        expect(start).toBeGreaterThan(-1);
+        const source = page.slice(start, page.indexOf('\n}', start) + 2);
+        const calls: unknown[] = [];
+        new Function('$', 'validate', 'loadData', 'verseMap', 'matchMedia', `${source}; checkInput();`)(
+            () => ({ value: text, scrollIntoView: (o: unknown) => calls.push(o) }),
+            () => calls.push('validate'),
+            () => Promise.resolve(),
+            loaded ? new Map() : null,
+            () => ({ matches: calm })
+        );
+        await Promise.resolve();
+        return calls;
+    }
+    it('moves to the result after a check', async () => {
+        expect(await check('قل هو الله أحد')).toEqual(['validate', { behavior: 'smooth', block: 'start' }]);
+        expect(await check('قل هو الله أحد', { calm: true })).toEqual(['validate', { behavior: 'auto', block: 'start' }]);
+        expect(page).toMatch(/\.results\{[^}]*scroll-margin-top:84px/);
+    });
+    it('stays where it is when there is no result', async () => {
+        expect(await check('  ')).toEqual([]);
+        expect(await check('قل هو الله أحد', { loaded: false })).toEqual(['validate']);
+    });
+    it('uses the same check for the button, the examples, the history and links', () => {
+        expect(page.match(/(?<!function )\bvalidate\(\)/g)).toHaveLength(1);
+        expect(page.match(/(?<!function )\bcheckInput\(\)/g)).toHaveLength(5);
+    });
+});

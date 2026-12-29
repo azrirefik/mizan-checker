@@ -18,12 +18,17 @@ const makeStore = (map: Map<string, string>): Store => ({
     keys: async () => [...map.keys()].map((url) => ({ url })),
 });
 
-function release(mark: string): Manifest {
+function release(mark: string, gaps?: string): Manifest {
     const files = COLLECTIONS.map((c) => {
         const body = JSON.stringify([{ c, n: '1', text: `نص ${mark}`, grades: [], gradeState: 'none', unconfirmed: [] }]);
         site.set(`${c}.json`, body);
         return { name: `${c}.json`, bytes: Buffer.byteLength(body), sha256: createHash('sha256').update(body).digest('hex') };
     });
+    if (gaps !== undefined) {
+        const body = JSON.stringify(Object.fromEntries(COLLECTIONS.slice(1).map((c) => [c, gaps])));
+        site.set('gaps.json', body);
+        files.push({ name: 'gaps.json', bytes: Buffer.byteLength(body), sha256: createHash('sha256').update(body).digest('hex') });
+    }
     const m = { version: 'v1', total: 7, counts: Object.fromEntries(COLLECTIONS.map((c) => [c, 1])), detailsPerFile: 100, files } as Manifest;
     site.set('manifest.json', JSON.stringify(m));
     return m;
@@ -122,6 +127,41 @@ describe('loading the collections', () => {
         expect((await loadHadiths(BASE, undefined)).hadiths).toHaveLength(7);
         site.set('bukhari.json', '[]');
         await expect(loadFile(BASE, m.files[1], undefined)).rejects.toThrow('not complete');
+    });
+
+    it('loads the list of gaps with the collections, and keeps it', async () => {
+        const m = release('أول', 'كلمات');
+        const seen: [number, number][] = [];
+        expect((await loadHadiths(BASE, store, (a, b) => seen.push([a, b]))).gaps!.muslim).toBe('كلمات');
+        const total = m.files.reduce((a, f) => a + f.bytes, 0);
+        expect(seen[seen.length - 1]).toEqual([total, total]);
+        online = false;
+        expect((await loadHadiths(BASE, store)).gaps!.muslim).toBe('كلمات');
+    });
+
+    it('has no list of gaps with the files of an older release', async () => {
+        release('أول');
+        expect((await loadHadiths(BASE, store)).gaps).toBeUndefined();
+    });
+
+    it.each([
+        ['is missing', undefined],
+        ['is damaged', '{}'],
+    ])('fails when the list of gaps %s, and keeps no manifest', async (_, body) => {
+        release('أول', 'كلمات');
+        if (body) site.set('gaps.json', body);
+        else site.delete('gaps.json');
+        await expect(texts()).rejects.toThrow();
+        expect(kept.has(`${BASE}manifest.json`)).toBe(false);
+    });
+
+    it('a list of gaps without all six books is refused', async () => {
+        const m = release('أول', 'كلمات');
+        const body = JSON.stringify({ bukhari: '', muslim: '' });
+        site.set('gaps.json', body);
+        Object.assign(m.files[7], { bytes: body.length, sha256: createHash('sha256').update(body).digest('hex') });
+        site.set('manifest.json', JSON.stringify(m));
+        await expect(texts()).rejects.toThrow('gaps.json');
     });
 
     it('a full disk does not stop the load', async () => {

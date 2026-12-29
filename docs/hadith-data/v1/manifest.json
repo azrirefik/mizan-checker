@@ -34,6 +34,14 @@
       "version": "df57907be35291c91ad6a6691180e22ca9920784",
       "fetched": "2026-12-23",
       "licence": "Unlicense. The text and grades were gathered from other sites."
+    },
+    {
+      "id": "islamiceval",
+      "name": "IslamicEval 2026",
+      "url": "https://github.com/Watheq9/IslamicEval2026",
+      "version": "d2db5e28253e3cd6da4495c9cd96edda2e6f7c50",
+      "fetched": "2026-12-23",
+      "licence": "CC BY 4.0"
     }
   ],
   "files": [
@@ -71,6 +79,11 @@
       "name": "ibnmajah.json",
       "bytes": 4412739,
       "sha256": "e5185651175bde1bccd3fd9aa916afb6df254fce25a4d27a27563905217aa8b9"
+    },
+    {
+      "name": "gaps.json",
+      "bytes": 3598787,
+      "sha256": "eee8bdc4dcd297b1f52848a11cacf0cd2467ba618f6831f5aa2de796ea1912ca"
     },
     {
       "name": "details-0.json",

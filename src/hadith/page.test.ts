@@ -55,7 +55,7 @@ describe('the Hadith page', () => {
     });
     it('gives the real size of the download', () => {
         // GitHub Pages sends the size of gzip -5: 1,283,573 bytes for quran-verses.min.json, and
-        // 7,452,591 for these seven. Node has another gzip. Its level 4 is within 0.3% of that.
+        // 7,452,591 for the seven collections. The eighth is gaps.json. Node has another gzip. Its level 4 is within 0.3% of that.
         const files = manifest.files.filter((f: any) => !f.name.startsWith('details'));
         const mb = files.reduce((a: number, f: any) => a + gzipSync(readFileSync(`docs/hadith-data/v1/${f.name}`), { level: 4 }).length, 0) / 1e6;
         const said = Number(/DOWNLOAD = 'about ([\d.]+) MB'/.exec(page)![1]);
@@ -71,6 +71,16 @@ describe('the Hadith page', () => {
         expect(page.split('${credit(h)}${source(h)}')).toHaveLength(3);
         expect(page).toContain('${credit(r.hadith)}');
         expect(page).toContain('<h4>English, from HadeethEnc.com</h4>');
+    });
+    it('shows the line about the named book: amber with a title, small without one, and in the copied text', () => {
+        const from = page.indexOf('const esc =');
+        const code = page.slice(from, page.indexOf('// The part after #', from)) + /function bookHtml[\s\S]*?\n}\n/.exec(page)![0];
+        const draw = runInContext(`${code}; bookHtml`, createContext({})) as (b: any) => string;
+        expect(draw(undefined)).toBe('');
+        expect(draw({ title: 'Check the book', lines: ['<one>', 'two'] })).toBe('<div class="warning book"><p class="book-title">Check the book</p><p>&lt;one&gt;</p><p>two</p></div>');
+        expect(draw({ lines: ['one'] })).toBe('<ul class="notes"><li>one</li></ul>');
+        expect(page.split('${bookHtml(r.book)}')).toHaveLength(2);
+        expect(page).toContain('...(r.book ? [r.book.title, ...r.book.lines] : []),');
     });
     it('has nothing that shows the English grade of HadeethEnc', () => expect(page).not.toMatch(/en\.grade/));
 });
@@ -206,7 +216,7 @@ describe('the words around it', () => {
     // A published number must be what the engine does now. When this fails, update
     // measured.json, methodology.html and README.md.
     it('measured.json is what the engine gives today', () => {
-        const all = manifest.files.filter((f: any) => !f.name.startsWith('details')).flatMap((f: any) => json(`docs/hadith-data/v1/${f.name}`));
+        const all = manifest.files.filter((f: any) => !/^(details|gaps)/.test(f.name)).flatMap((f: any) => json(`docs/hadith-data/v1/${f.name}`));
         const now = measure(json('test-data/hadith-quotes.json').quotes, new HadithIndex(all), verseScan(json('data/quran-verses.min.json')));
         const { readByUs, ...incorrect } = measured.islamicEval2026.incorrect;
         expect(readByUs.wordsInSource + readByUs.unclear + readByUs.clearError).toBe(incorrect.same);
@@ -288,6 +298,12 @@ describe('the built worker', () => {
         expect(flat(weak)).toContain(examples[2].text.normalize());
         expect(examples[1].note).toContain('changed one word on purpose');
         expect(altered.differences).toHaveLength(1);
+
+        // The gap list came with the data, so a named book is compared too.
+        const named = async (by: string) => ((await ask({ type: 'check', id: ++checks, text: `«${examples[0].text}» ${by}` }, 'result')) as PageView).results[0].book;
+        let checks = 1;
+        expect((await named('رواه البخاري'))!.lines[0]).toBe('Your text names Sahih al-Bukhari. These words are in it.');
+        expect((await named('رواه أحمد'))!.lines[0]).toContain('Mizan does not have it');
 
         const { details } = await ask({ type: 'details', id: sound.hadith!.n }, 'details');
         expect(details.en.hadeeth).toContain('intention');

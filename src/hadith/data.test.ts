@@ -233,9 +233,20 @@ describe('files', () => {
         }
     });
 
+    it('gaps.json has every book, only plain words, and no run that ours has', () => {
+        const gaps = json('docs/hadith-data/v1/gaps.json');
+        expect(Object.keys(gaps)).toEqual(COLLECTIONS.slice(1));
+        for (const c of COLLECTIONS.slice(1)) {
+            expect(gaps[c].length, c).toBeGreaterThan(50_000);
+            expect(/[^\u0621-\u064A \n]/.exec(gaps[c])?.[0], c).toBeUndefined();
+            const ours = ` ${data[c].map((h) => words(h.text).map((x) => x.w).join(' ')).join(' | ')} `;
+            for (const part of gaps[c].split('\n').filter((_: string, i: number) => i % 200 === 0)) expect(ours.includes(` ${part} `), `${c}: ${part}`).toBe(false);
+        }
+    });
+
     it('credits only shipped sources, with a version', () => {
         const shipped = Object.keys(sources).filter((id) => sources[id].shipped);
-        expect(shipped).toEqual(['hadeethenc', 'hadith-api']);
+        expect(shipped).toEqual(['hadeethenc', 'hadith-api', 'islamiceval']);
         expect(manifest.credits.map((c: { id: string }) => c.id)).toEqual(shipped);
         for (const c of manifest.credits) expect(c.version).toEqual(sources[c.id].version);
     });

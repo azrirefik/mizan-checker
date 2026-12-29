@@ -26,13 +26,13 @@
     "usedFor": "Yes or no: is this run of words in a second text"
   },
   "islamiceval": {
-    "name": "IslamicEval 2026, six hadith books",
+    "name": "IslamicEval 2026",
     "url": "https://github.com/Watheq9/IslamicEval2026",
     "licence": "CC BY 4.0",
     "version": "d2db5e28253e3cd6da4495c9cd96edda2e6f7c50",
     "fetched": "2026-12-23",
-    "shipped": false,
-    "usedFor": "Yes or no: is this run of words in a second text"
+    "shipped": true,
+    "usedFor": "Yes or no: is this run of words in a second text. gaps.json holds the runs of words that this copy of each book has and ours does not, in a plain spelling. They are never shown."
   },
   "sunnah-check": {
     "name": "Sunnah Hadith Dataset by meeAtif, gathered from Sunnah.com",

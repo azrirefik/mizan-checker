@@ -21,6 +21,8 @@ You paste the Arabic text an AI gave you. Mizan compares the wording with 37,605
 
 It is new. The texts and grades were compared between data sources by computer. A hadith specialist has not reviewed them yet, and no grade was checked against a printed book. Mizan does not give its own grades. For Abu Dawud, Tirmidhi, Nasa'i and Ibn Majah, a grade shows only when two separate records of this scholar's grade agree on weak or not weak. That is 17,177 of 19,169 hadiths. The two records may not be independent, and nobody has compared them with the printed books. For 1,912 of these grades, another scholar in the same source grades the hadith the other way, and the page says "Scholars differ".
 
+When the wording is the same and your text names a book ("reported by Muslim"), Mizan also says if that book has the words. It never says that a book is wrong, because a book can have the hadith in other words, and our copies have gaps.
+
 "Not found" means the text is not in these collections. It does not prove that it is false.
 
 Measured on hadith quotes of 3 words or more from real AI answers, labelled by the authors of the sets:
@@ -39,13 +41,13 @@ Measured on hadith quotes of 3 words or more from real AI answers, labelled by t
 - For 27 of the 2,311 and 25 of the 85, only a part of the quote was compared. The page says when this happens.
 - 13,000 real hadiths were changed on purpose. No changed words were reported as the same wording. Changed texts that are themselves in a source are not counted. In 602 cases the change was in the introduction, so only the rest was compared, and the page says so.
 
-Limits: vowel marks and some spelling differences are not compared, translations are not checked, and the book or number the AI named is not checked. The [methodology page](https://azri.work/mizan-checker/methodology.html#hadith) has the rules and the audit.
+Limits: vowel marks and some spelling differences are not compared, translations are not checked, and the hadith number the AI named is not checked. The [methodology page](https://azri.work/mizan-checker/methodology.html#hadith) has the rules and the audit.
 
 Sources:
 
 - [HadeethEnc.com](https://hadeethenc.com), Arabic v1.8.0 and English v1.25.0: texts, grades, English and explanations, unchanged.
 - [hadith-api by fawazahmed0](https://github.com/fawazahmed0/hadith-api), version `df57907`: texts of the six books and scholars' grades.
-- [IslamicEval 2026](https://github.com/Watheq9/IslamicEval2026), CC BY 4.0: only for measuring and comparing. `test-data/hadith-quotes.json` holds its hadith quotes and labels.
+- [IslamicEval 2026](https://github.com/Watheq9/IslamicEval2026), version `d2db5e2`, CC BY 4.0: `gaps.json` has the words that its copy of the six books has and ours does not, in a plain spelling. They are used to check a named book, and never shown. Its answers are used for measuring. `test-data/hadith-quotes.json` holds its hadith quotes and labels.
 
 The MIT license covers the code, not the hadith texts, grades or translations. The credits and the audit are in `hadith-data/`. To report a mistake, [open an issue](https://github.com/azrirefik/mizan-checker/issues/new?title=Hadith%20module).
 

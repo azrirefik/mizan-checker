@@ -1,3 +1,5 @@
+import { namedBooks } from './book';
+import { compareBooks, type BookCheck, type Gaps } from './compare';
 import { chainEnd, introduction, isFrameWord, onlyNarrators, sourceNote, starts } from './frame';
 import { GRADE_TEXT, gradeView, type GradeView } from './grade';
 import { MIN_SAME, rank, type Close, type HadithIndex, type Match } from './index';
@@ -61,6 +63,10 @@ export interface HadithResult {
      * side, and are from different hadiths.
      */
     joined?: 'cut' | 'many';
+    /** The words of the quote with no introduction and no source note, when that is less than `quote` */
+    core?: string;
+    /** The books that the text names, compared with the books that have the words */
+    books?: BookCheck;
 }
 
 export interface CheckResult {
@@ -360,7 +366,7 @@ function checkSpan({ text, index, isVerse }: Checker, { start, end, verse = fals
         const stops = goesOn(match, list.slice(p[0], p[1]));
         const next = stops ? undefined : nextWords(match);
         const other = spelling(result(...p, { wording: 'same' }).quote, match);
-        return result(...p, { wording: 'same', match, others, alsoVerse, grade: view(match), ...flags, ...(stops && { goesOn: stops }), ...(next && { next }), ...(other.length && { spelling: other }) });
+        return result(...p, { wording: 'same', match, others, alsoVerse, grade: view(match), ...flags, ...(stops && { goesOn: stops }), ...(next && { next }), ...(other.length && { spelling: other }), ...((p[0] !== core[0] || p[1] !== core[1]) && { core: cut(core) }) });
     }
     if (onlySame) return undefined;
 
@@ -663,9 +669,10 @@ function checkPlain(c: Checker): HadithResult[] {
 
 /**
  * Check pasted text. `isVerse` says if a text is a Quran verse (the Quran
- * engine gives it). Nothing here changes a source's text or grade.
+ * engine gives it). Nothing here changes a source's text or grade. Without
+ * `gaps`, a named book that does not have the words is not mentioned.
  */
-export function checkHadith(text: string, index: HadithIndex, isVerse: (t: string) => boolean): CheckResult {
+export function checkHadith(text: string, index: HadithIndex, isVerse: (t: string) => boolean, gaps?: Gaps): CheckResult {
     const none = { results: [], uncheckedText: false, quotesFound: 0, quotesChecked: 0 };
     if (text.length > MAX_CHARS) return { ...none, message: 'too_long' };
     if (!words(text).length) return { ...none, message: 'no_arabic' };
@@ -681,6 +688,13 @@ export function checkHadith(text: string, index: HadithIndex, isVerse: (t: strin
         results = checkPlain(c);
         found = results.length;
     }
+
+    const named = results.some((r) => r.wording === 'same' && !r.joined) ? namedBooks(text, results) : [];
+    results.forEach((r, i) => {
+        if (r.wording !== 'same' || r.joined || !named[i]) return;
+        const books = compareBooks(r.core ?? r.quote, [r.match!, ...r.others].map((m) => m.hadith), named[i]!, index, gaps);
+        if (books) r.books = books;
+    });
 
     // Is there a word that no result covers?
     let rest = '';

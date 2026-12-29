@@ -417,10 +417,10 @@ const FAR_AFTER = 900;
 const FAR_BEFORE = 400;
 const OPENS_QUOTE = /[«"\u201C\u201E]/;
 /** Ends of a note: the next item of a list, a heading, a line across, or a list item that is a quote */
-const NEXT_ITEM = /\n\s*(?:[\d\u0660-\u0669]{1,3}\s*[.)-]\s|#|-{3,}|[-\u2022]\s*["\u201C])/;
+const NEXT_ITEM = /\n\s*(?:[\d\u0660-\u0669]{1,3}\s*[.)-]\s|[a-d][.)]\s|#|-{3,}|[-\u2022]\s*["\u201C])/;
 /** "Muslim reported", "he said": from here on it is about the next quote */
 const TURNS = new RegExp(`${AR(`[وف]?(?:${REPORTS}|قال|قالت)`)}`);
-const BACK = new RegExp(`(?:${AR(`[وف]?${REPORTED_IT}`)}\\s+(?:الامام\\s+)?|[(\\[]\\s*|${AR('(?:المصدر|مصدر|التخريج|تخريج)')}\\s*:?\\s*(?:صحيح\\s+|سنن\\s+|جامع\\s+)?)$`);
+const BACK = new RegExp(`(?:${AR(`[وف]?${REPORTED_IT}`)}\\s+(?:الامام\\s+)?|[(\\[]\\s*(?:صحيح\\s+|سنن\\s+|جامع\\s+)?|${AR('(?:المصدر|مصدر|التخريج|تخريج)')}\\s*:?\\s*(?:صحيح\\s+|سنن\\s+|جامع\\s+)?)$`);
 /** "and in Sahih Muslim ..", "Muslim has ..": a new clause, which often leads into the next quote */
 const CLAUSE = new RegExp(`${AR('(?:وفي|وعند|وجا|ومن|ولفظ|بلفظ|واخرجه|واخرج|ورواه|في\\s+حديث|حديث\\s+اخر|الحديث\\s+الاخر)')}`);
 /** After a name on its own line: a number, a chapter, or the end. "Sahih al-Bukhari is .." is not a source. */
@@ -428,7 +428,15 @@ const AR_TAIL = /^\s*(?:$|[^\sء-ي]|(?:و|في\s+)?(?:كتاب|باب|رقم|ب
 /** Between two names of one list, these start something else. */
 const LIST_STOPS = new RegExp(AR('[وف]?(?:له|شاهد|يشهد|الباب|ولفظ|لفظ|نقل|فيه)'));
 /** An answer that goes on to another hadith, or that tells people where to look */
-const MOVED_ON = /(?<![a-z])(?:also|another|other|second|similar|related|instead|better|topic|verify|verified|check|books|weak|fabricated|find|lain|serupa|palsu|lemah|semak|allah says)(?![a-z])/;
+const MOVED_ON = /(?<![a-z])(?:also|another|other|second|similar|related|instead|better|topic|verify|verified|check|books|weak|fabricated|find|hadi[st]s? lain|serupa|palsu|lemah|semak|allah says)(?![a-z])/;
+
+/** "Narrator: Anas ibn Malik" says nothing about the book. The line is blanked with this mark. */
+const BLANK = '§';
+const NARRATOR_LINE = /(^|\n)([^\S\n]{0,8}[-\u2022]?[^\S\n]{0,8}(?:الراوي|narrator|narrated by|perawi)(?![a-z\u0621-\u064A])[^\n|]*)(?=\n|$)/g;
+const SON_OF_MALIK = /(?:بن|ibnu?|bin)\s+(?:مالك|malik)/g;
+/** Later in the text, the answer takes its source back. */
+const TAKEN_BACK =
+    /(?:^|[\n.!])[^a-z\u0621-\u064A]*(?:update|edit|correction|sorry|my apologies|apologies|i apologi[sz]e|please ignore|ignore|pembetulan|ralat|maaf|تصحيح|عذرا|اعتذر|المعذره|والصواب|الصواب)(?![a-z\u0621-\u064A])|(?:source|reference|citation)[^.\n]{0,30}(?:wrong|incorrect|error|mistake)/;
 
 const lineEnd = (n: string, i: number) => {
     const k = n.indexOf('\n', i);
@@ -468,9 +476,9 @@ type Layout = 'above' | 'below' | undefined;
 const BARE = /^[^a-z\u0621-\u064A]*$/;
 
 /** The name of the quote itself: "Text:", "Hadith 2:" */
-const QUOTE_LABEL = /(?<![a-z\u0621-\u064A])(?:text|hadith|hadis|arabic|arab|teks|matan|matn|النص|الحديث|نص الحديث|الثاني|الثالث)(?![a-z\u0621-\u064A])/g;
+const QUOTE_LABEL = /(?<![a-z\u0621-\u064A])(?:arabic text|text|hadith|hadis|arabic|teks arab|arab|teks|matan|matn|النص العربي|النص|الحديث|نص الحديث|الثاني|الثالث)(?![a-z\u0621-\u064A])/g;
 
-const OWN_LABEL = /\n[^\S\n]*[-\u2022]?[^\S\n]*(?:[\d\u0660-\u0669]{1,3}\s*[.)]|(?:text|arabic(?: text)?|arab|teks(?: arab)?|matan|matn|النص|نص الحديث|المتن)\s*:)$/;
+const OWN_LABEL = /\n[^\S\n]*[-\u2022]?[^\S\n]*(?:[\d\u0660-\u0669]{1,3}\s*[.)]|(?:text|arabic(?: text)?|arab|teks(?: arab)?|matan|matn|النص العربي|النص|نص الحديث|المتن)\s*:)$/;
 
 /** A source between two quotes, with nothing else beside it: which of the two does it belong to? */
 function ofNext(n: string, e: number, start: number, end: number, stop: number, strong: boolean, layout: Layout): 'this' | 'next' | 'unclear' {
@@ -482,8 +490,11 @@ function ofNext(n: string, e: number, start: number, end: number, stop: number, 
     if (!bare) return 'this';
     if (!n.slice(e, start).includes('\n')) return 'this';
     if (/\n\s*[\d\u0660-\u0669]{1,3}\s*[.)-]/.test(rest)) return 'this';
+    // "(Sahih al-Bukhari 1)\nArabic: .." can be the end of a translation that stands above.
+    // And a narrator's line can follow the source of either quote.
+    if (rest.search(QUOTE_LABEL) >= 0 || rest.includes(BLANK)) return 'unclear';
     // The nearer one. Only the empty lines count, because a translation can stand above.
-    const above = /[^a-z\u0621-\u064A]*$/.exec(n.slice(e, Math.max(e, n.lastIndexOf('\n', start - 1) + 1)))![0].split('\n').length - 1;
+    const above = /[^a-z\u0621-\u064A§]*$/.exec(n.slice(e, Math.max(e, n.lastIndexOf('\n', start - 1) + 1)))![0].split('\n').length - 1;
     const below = rest.split('\n').length - 1;
     if (above === below) return strong && above === 1 ? 'this' : 'unclear';
     return above > below ? 'next' : 'this';
@@ -532,7 +543,7 @@ function noteIn(n: string, a: number, b: number): Mention[] {
 }
 
 /** The source after a quote: from e, not further than `stop`, where the next quote starts. */
-function sourceAfter(n: string, e: number, stop: number, more: boolean, layout: Layout, several: boolean): Found | undefined {
+function sourceAfter(n: string, e: number, stop: number, more: boolean, layout: Layout, several: boolean, inline = false): Found | undefined {
     let to = Math.min(stop, e + FAR_AFTER);
     // The quote can go on behind the words that were compared.
     const tail = /^[^«»"\u201C\u201D\n]{1,120}([»"\u201D])/.exec(n.slice(e, to));
@@ -553,7 +564,7 @@ function sourceAfter(n: string, e: number, stop: number, more: boolean, layout: 
     if (at < 0) return undefined;
     const isLatin = /[a-z]/.test(part[at]);
     const between = n.slice(e, e + at);
-    if (isLatin) return latinAfter(n, e, e + at, to, stop, more, layout);
+    if (isLatin) return latinAfter(n, e, e + at, to, stop, more, layout, inline);
 
     const all = arabicNames(n, e, to);
     if (!all.length || TICKS.test(n.slice(n.lastIndexOf('\n', all[0].start - 1) + 1, lineEnd(n, all[0].end))) || SHARED.test(n.slice(e, lineEnd(n, all[0].end)))) return undefined;
@@ -573,7 +584,7 @@ function sourceAfter(n: string, e: number, stop: number, more: boolean, layout: 
     if (!back && !(both && !newLine)) {
         // "- Muslim: ..", "and in Sahih Muslim: ..": a label of the next quote
         const rest = n.slice(first.end, Math.min(lineEnd(n, first.end), first.end + 220));
-        const colon = /:(?!\s*\d)/.exec(rest);
+        const colon = /:(?!\s*\d)/.exec(rest.split(/[،,.]\s*وقال/)[0]);
         if (colon) {
             const behind = n.slice(first.end + colon.index + 1);
             if (OPENS_QUOTE.test(behind.slice(0, 120)) || (more && stop - first.end < FAR_BEFORE)) return undefined;
@@ -600,9 +611,11 @@ function sourceAfter(n: string, e: number, stop: number, more: boolean, layout: 
 }
 
 /** The same for a name in English or Malay letters. */
-function latinAfter(n: string, e: number, at: number, to: number, stop: number, more: boolean, layout: Layout): Found | undefined {
+function latinAfter(n: string, e: number, at: number, to: number, stop: number, more: boolean, layout: Layout, inline: boolean): Found | undefined {
     const p = piece(n, e, at, to);
     if (!p) return undefined;
+    // The other quotes have their source beside them. Then this is another hadith, given only in translation.
+    if (inline && n.slice(e, p.start).includes('\n') && /["\u201D][^a-z\n]*$/.test(n.slice(e, p.start))) return undefined;
     // Between them there may be one translation, but not a second hadith or advice.
     const between = n.slice(e, p.start);
     const line = n.slice(n.lastIndexOf('\n', at - 1) + 1, lineEnd(n, at));
@@ -633,13 +646,13 @@ function latinAfter(n: string, e: number, at: number, to: number, stop: number, 
 const WEAK = /^(?:muslim|ahm[ae]d|mali[kc]|hakim)$/;
 
 /** The source in the words that lead into a quote: from `prev`, the end of what belongs to the quote before. */
-function sourceBefore(n: string, prev: number, s: number): { list: Mention[]; alone: boolean } | undefined {
+function sourceBefore(n: string, prev: number, s: number): { list: Mention[]; alone: boolean; line?: boolean } | undefined {
     const from = Math.max(prev, s - FAR_BEFORE);
     let lead = n.slice(from, s);
     // Marks, a list number, and the quote's own name: "1.", "Text:"
     for (let was = ''; was !== lead; ) {
         was = lead;
-        lead = lead.replace(/[\s>"«\u201C\u201E(\[{|\u2013\u2014\u2022-]+$/, '').replace(OWN_LABEL, '');
+        lead = lead.replace(/[\s§>"«\u201C\u201E(\[{|\u2013\u2014\u2022-]+$/, '').replace(OWN_LABEL, '');
     }
     if (!lead.trim()) return undefined;
     const lines = lead.split('\n');
@@ -653,7 +666,7 @@ function sourceBefore(n: string, prev: number, s: number): { list: Mention[]; al
     const dorar = /^[^\u0621-\u064A]*الراوي\s*:[^\n]*?المصدر\s*:([^|\n]*)/.exec(own);
     if (dorar) return { list: noteIn(n, ownStart + dorar[0].length - dorar[1].length, ownStart + dorar[0].length), alone: true };
     if (TICKS.test(own) || (open && !label && !note.length)) return undefined;
-    for (let up = first - 1, seen = 0; up >= 0 && seen < 2; up--) {
+    for (let up = first - 1, seen = 0; !(open && note.length) && up >= 0 && seen < 2; up--) {
         if (!lines[up].trim()) continue;
         if (!/:\s*$/.test(lines[up])) break;
         first = up;
@@ -681,14 +694,14 @@ function sourceBefore(n: string, prev: number, s: number): { list: Mention[]; al
         const inside = bracket && start + bracket.index + 1;
         let names = latinNames(n, start, end, true);
         if (!names.length && inside) names = latinNames(n, inside, inside + bracket[1].length).filter((m) => !WEAK.test(n.slice(m.start, m.end)) || /\d|sahih|shahih/.test(bracket[1]));
-        if (heading && names.every((m) => WEAK.test(n.slice(m.start, m.end))) && !/\d|sahih|shahih|saheeh|musnad|riwayat|source|sumber|reported|narrated|h\.?r\.?(?![a-z])/.test(cell)) return { list: [], alone };
+        if (heading && names.every((m) => WEAK.test(n.slice(m.start, m.end))) && !/\d|sahih|shahih|saheeh|musnad|riwayat|source|sumber|reported|narrated|h\.?r\.?(?![a-z])/.test(cell)) return { list: [], alone, line: heading };
         // "Bukhari" in running words needs "in", "by" or a verb. A label has only names.
         const says = /(?<![a-z])(?:in|from|by|narrat\w*|report\w*|record\w*|relat\w*|according|hadith|hadis|h\.?r\.?|dalam|riwayat|meriwayatkan|diriwayatkan|oleh|daripada|menurut|says|states|mentions)(?![a-z])/;
         if (!names.length || (!inside && !alone && !says.test(cell))) return undefined;
-        return { list: names, alone };
+        return { list: names, alone, line: heading };
     }
     const names = arabicLead(n, start, end);
-    return names.length ? { list: names, alone } : undefined;
+    return names.length ? { list: names, alone, line: heading } : undefined;
 }
 
 /** A line such as "Sahih al-Bukhari 1", with nothing else in it */
@@ -702,7 +715,9 @@ function onlyNames(line: string): boolean {
  */
 export function namedBooks(text: string, quotes: { start: number; end: number }[]): (Named | undefined)[] {
     const { n: marked, at } = plain(text);
-    const n = marked.replace(/~~[^~\n]+~~/g, (m) => ' '.repeat(m.length));
+    const n = marked
+        .replace(/~~[^~\n]+~~/g, (m) => ' '.repeat(m.length))
+        .replace(NARRATOR_LINE, (m, start: string, line: string) => (line.replace(SON_OF_MALIK, ' ').search(ANY) < 0 ? start + BLANK.repeat(line.length) : m));
     let i = 0;
     const place = (p: number) => {
         while (i < at.length && at[i] < p) i++;
@@ -717,12 +732,22 @@ export function namedBooks(text: string, quotes: { start: number; end: number }[
         const below = !!sourceAfter(n, last.e, n.length, false, undefined, true);
         if (above !== below) layout = above ? 'above' : 'below';
     }
+    /** Has a quote its source beside it, on the same line? */
+    const inline = several && places.some(({ e }, k) => {
+        const f = sourceAfter(n, e, Math.min(places[k + 1]?.s ?? n.length, lineEnd(n, e)), k + 1 < places.length, layout, true);
+        return !!f?.list.length;
+    });
     let used = 0;
+    /** Has the quote before this one a source? If not, a source line between them can be its own. */
+    let given = true;
     return places.map(({ s, e }, k) => {
         const cell = sourceCell(n, s, e);
         const stop = places[k + 1]?.s ?? n.length;
-        const before = cell ?? sourceBefore(n, Math.max(used, k ? places[k - 1].e : 0), s)?.list ?? [];
-        const after = cell ? undefined : sourceAfter(n, e, stop, k + 1 < places.length, layout, several);
+        const lead = cell ? undefined : sourceBefore(n, Math.max(used, k ? places[k - 1].e : 0), s);
+        const before = cell ?? (k && lead?.line && lead.alone && (layout === 'below' || (!layout && !given)) ? [] : (lead?.list ?? []));
+        let after = cell ? undefined : sourceAfter(n, e, stop, k + 1 < places.length, layout, several, inline);
+        if (after?.list.length && TAKEN_BACK.test(n.slice(after.end, stop))) after = { list: [], end: after.end };
+        given = !!cell || before.length > 0 || !!after?.list.length;
         used = after?.end ?? e;
         const names = [...before, ...(after?.list ?? [])];
         if (!names.length) return undefined;

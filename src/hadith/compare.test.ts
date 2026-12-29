@@ -29,6 +29,13 @@ const list = [
     make('nasai', 'كل بيمينك وكل مما يليك يا غلام'),
     make('muslim', 'والله لا يؤمن عبد بهذا الأمر العظيم حقا إلا من صدق'),
     make('tirmidhi', 'لا يؤمن عبد بهذا الأمر العظيم حقا أبدا'),
+    make('bukhari', 'حدثنا أبو الوليد، حدثنا سلم بن زرير، عن عمران بن حصين، عن النبي قال " اطلعت في الجنة فرأيت أكثر أهلها الفقراء "'),
+    make('muslim', 'وحدثنا زهير بن حرب، حدثنا إسماعيل، عن أيوب، عن ابن عباس قال " اطلعت في الجنة فرأيت أكثر أهلها الفقراء "'),
+    make('hadeethenc', 'خير الناس أنفعهم للناس في كل زمان', 'متفق عليه واللفظ بنحوه لمسلم'),
+    make('hadeethenc', 'أحب البلاد إلى الله مساجدها في كل زمان', 'رواه النسائي في الكبرى'),
+    make('bukhari', 'التسبيح للرجال والتصفيح للنساء'),
+    make('muslim', 'التسبيح للرجال والتصفيق للنساء'),
+    { ...make('muslim', 'ما لم تسمعوا أنتم ولا آباؤكم فإياكم وإياهم'), gradeState: 'intro' as const },
 ];
 const index = new HadithIndex(list);
 const none: Gaps = { bukhari: '', muslim: '', abudawud: '', tirmidhi: '', nasai: '', ibnmajah: '' };
@@ -97,6 +104,37 @@ describe('the book that the text names', () => {
     });
     it('says nothing when the wording is not the same', () => {
         for (const t of ['«تبسمك في وجه جارك لك صدقة وأمرك بالمعروف» رواه البخاري', '«كلام لم يرد في أي كتاب من الكتب» رواه البخاري', '«صدقة» رواه البخاري']) expect([t, one(t)]).toEqual([t, undefined]);
+    });
+    it('a pasted chain of narrators is not part of the words', () => {
+        const chain = 'حدثنا أبو الوليد، حدثنا سلم بن زرير، عن عمران بن حصين، عن النبي قال " اطلعت في الجنة فرأيت أكثر أهلها الفقراء "';
+        expect(one(`${chain}\nرواه مسلم`)!.lines[0]).toBe('Your text names Sahih Muslim. These words are in it.');
+        expect(one(`${chain}\nرواه الترمذي`)!.title).toBe('Check the book');
+    });
+    it('is never doubted when the source line of HadeethEnc mentions it in any way', () => {
+        expect(one('«خير الناس أنفعهم للناس» متفق عليه')).toBeUndefined();
+        expect(one('«أحب البلاد إلى الله مساجدها» رواه النسائي')).toBeUndefined();
+        expect(one('«أحب البلاد إلى الله مساجدها» رواه مسلم')!.title).toBe('Check the book');
+    });
+    it('has a short quote with one word changed: never amber', () => {
+        expect(one('«التسبيح للرجال والتصفيح للنساء» رواه مسلم')).toEqual({ lines: ['Your text names Sahih Muslim. Our copy does not have these exact words. It may have this hadith in other words.'] });
+    });
+    it('no amber for one book when we are not sure about another one that is named', () => {
+        const t = '«ارجعوا إلى أهليكم وصلوا كما رأيتموني أفعل» رواه البخاري والترمذي';
+        expect(checkHadith(t, index, () => false, none).results[0].wording).toBe('differs');
+        // Bukhari has it with one word changed, so we say nothing about it.
+        const u = '«لا تقبل صلاة بغير طهور ولا صدقة من غلول» رواه ابن ماجه والترمذي';
+        expect(one(u)!.title).toBeUndefined();
+    });
+    it('is Sahih Muslim, but only its introduction', () => {
+        expect(one('«ما لم تسمعوا أنتم ولا آباؤكم» رواه مسلم')!.lines[0]).toBe('Your text names Sahih Muslim. These words are in it, in the introduction.');
+    });
+    it('uses the plural for two books', () => {
+        expect(one('«لا ضرر ولا ضرار في هذا الدين» رواه أحمد والبخاري ومسلم')!.lines[0]).toBe(
+            'Your text names Sahih al-Bukhari and Sahih Muslim. Our copies do not have these exact words. They may have this hadith in other words.'
+        );
+        expect(one('«صلوا كما رأيتموني أصلي فإذا حضرت الصلاة» رواه البخاري ومسلم')!.lines[0]).toBe(
+            'Your text names Sahih al-Bukhari and Sahih Muslim. HadeethEnc gives them as sources of this hadith.'
+        );
     });
     it('changes nothing else', () => {
         const strip = (t: string, gaps?: Gaps) => pageView(t, checkHadith(t, index, () => false, gaps)).results.map(({ book: _, ...r }) => r);

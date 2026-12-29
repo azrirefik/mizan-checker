@@ -1,5 +1,5 @@
 import type { Book, Named } from './book';
-import { readBooks } from './book';
+import { mentionsBook, readBooks } from './book';
 import type { HadithIndex } from './index';
 import { bestShare, stem } from './stem';
 import type { Hadith } from './types';
@@ -16,7 +16,7 @@ import { words } from './words';
 export type Gaps = Record<Book, string>;
 
 export interface BookCheck {
-    /** The books of the six that the text names. A book that we cannot judge is left out. */
+    /** The books of the six that the text names, without the unsure ones */
     named: Book[];
     /** They have the words */
     has: Book[];
@@ -26,6 +26,10 @@ export interface BookCheck {
     near: Book[];
     /** They have nothing close */
     none: Book[];
+    /** Nothing is said about these: our copy has a gap, or editions differ */
+    unsure: Book[];
+    /** Sahih Muslim has the words, but only in its introduction */
+    intro?: true;
     /** Named books that Mizan does not have */
     others: string[];
 }
@@ -103,18 +107,50 @@ function inGap(list: string[], book: Book, index: HadithIndex, gaps: Gaps): bool
     });
 }
 
+const stemmed = new WeakMap<Gaps, Partial<Record<Book, { ids: Map<string, number>; list: Int32Array }>>>();
+/** The stems of each word in the list, as numbers. -1 ends a part. Made once. */
+function gapStems(gaps: Gaps, book: Book) {
+    let all = stemmed.get(gaps);
+    if (!all) stemmed.set(gaps, (all = {}));
+    if (!all[book]) {
+        const ids = new Map<string, number>();
+        const known = new Map<string, number>();
+        const list: number[] = [];
+        for (const part of gaps[book].split('\n')) {
+            for (const w of part.split(' ')) {
+                let id = known.get(w);
+                if (id === undefined) {
+                    const s = stem(w);
+                    id = ids.get(s) ?? ids.size;
+                    ids.set(s, id);
+                    known.set(w, id);
+                }
+                list.push(id);
+            }
+            list.push(-1);
+        }
+        all[book] = { ids, list: Int32Array.from(list) };
+    }
+    return all[book]!;
+}
+
 /** Does the other copy have it in other words, in a gap of ours? */
 function nearGap(quote: string, book: Book, index: HadithIndex, gaps: Gaps): boolean {
     const w = index.weights(quote);
-    const known = new Map<string, number | undefined>();
-    const at = (x: string) => {
-        if (!known.has(x)) known.set(x, w.ids.get(stem(x)));
-        return known.get(x);
-    };
-    return gaps[book].split('\n').some((part) => {
-        const list = part.split(' ');
-        return bestShare(w, list.length, (i) => at(list[i])) >= NEAR_SHARE;
-    });
+    const { ids, list } = gapStems(gaps, book);
+    const of = new Int32Array(ids.size).fill(-1);
+    for (const [s, k] of w.ids) if (ids.has(s)) of[ids.get(s)!] = k;
+    for (let from = 0, i = 0, hits = 0; i < list.length; i++) {
+        if (list[i] >= 0) {
+            if (of[list[i]] >= 0) hits++;
+            continue;
+        }
+        const start = from;
+        from = i + 1;
+        if (hits && bestShare(w, i - start, (k) => (of[list[start + k]] < 0 ? undefined : of[list[start + k]])) >= NEAR_SHARE) return true;
+        hits = 0;
+    }
+    return false;
 }
 
 /**
@@ -122,27 +158,30 @@ function nearGap(quote: string, book: Book, index: HadithIndex, gaps: Gaps): boo
  * Undefined when there is nothing to say.
  */
 export function compareBooks(quote: string, found: Hadith[], text: Named, index: HadithIndex, gaps: Gaps | undefined): BookCheck | undefined {
-    const out: BookCheck = { named: [], has: [], stated: [], near: [], none: [], others: text.others };
+    const out: BookCheck = { named: [], has: [], stated: [], near: [], none: [], unsure: [], others: text.others };
     const list = words(quote).map((x) => x.w);
     for (const book of text.books) {
-        let where: Book[] | undefined;
-        if (found.some((h) => h.c === book)) where = out.has;
-        else if (found.some((h) => h.attribution && says(h.attribution, book))) where = out.stated;
+        const where = judge(book);
+        out[where].push(book);
+        if (where !== 'unsure') out.named.push(book);
+    }
+    const inMuslim = found.filter((h) => h.c === 'muslim');
+    if (out.has.includes('muslim') && inMuslim.every((h) => h.gradeState === 'intro')) out.intro = true;
+    return out.named.length || out.others.length ? out : undefined;
+
+    function judge(book: Book): 'has' | 'stated' | 'near' | 'none' | 'unsure' {
+        if (found.some((h) => h.c === book)) return 'has';
+        const lines = found.flatMap((h) => h.attribution ?? []);
+        if (lines.some((a) => says(a, book))) return 'stated';
+        // HadeethEnc mentions the book in another way, such as "the meaning is in Muslim".
+        if (lines.some((a) => mentionsBook(a, book))) return 'unsure';
         // The text claims less than the exact words. Or we cannot know: the list is
         // missing, the book has the words and goes on with "except", or ours has a gap.
-        else if (text.meaning || !gaps || index.hasRun(list, book) || inGap(list, book, index, gaps)) continue;
-        else if (edits(index, quote, book) <= EDITION) continue;
-        else if (index.close(quote, book) || index.share(quote, book) >= NEAR_SHARE || nearGap(quote, book, index, gaps)) where = out.near;
-        else where = out.none;
-        where.push(book);
-        out.named.push(book);
+        if (text.meaning || !gaps || index.hasRun(list, book) || inGap(list, book, index, gaps)) return 'unsure';
+        const close = index.close(quote, book);
+        if (close) return close.ops.filter((o) => o.op !== 'same').length <= EDITION ? 'unsure' : 'near';
+        return index.hasRunButOne(list, book) || index.isNear(quote, book, NEAR_SHARE) || nearGap(quote, book, index, gaps) ? 'near' : 'none';
     }
-    return out.named.length || out.others.length ? out : undefined;
-}
-
-/** How many words differ from the nearest hadith of the book. Infinity when none is near. */
-function edits(index: HadithIndex, quote: string, book: Book): number {
-    return index.close(quote, book)?.ops.filter((o) => o.op !== 'same').length ?? Infinity;
 }
 
 function says(attribution: string, book: Book): boolean {

@@ -1,6 +1,6 @@
 import { namedBooks } from './book';
 import { compareBooks, type BookCheck, type Gaps } from './compare';
-import { chainEnd, introduction, isFrameWord, onlyNarrators, sourceNote, starts } from './frame';
+import { chainEnd, hasChain, introduction, isFrameWord, onlyNarrators, sourceNote, starts } from './frame';
 import { GRADE_TEXT, gradeView, type GradeView } from './grade';
 import { MIN_SAME, rank, type Close, type HadithIndex, type Match } from './index';
 import { mayName, namesIn, saysGodSaid } from './names';
@@ -692,7 +692,17 @@ export function checkHadith(text: string, index: HadithIndex, isVerse: (t: strin
     const named = results.some((r) => r.wording === 'same' && !r.joined) ? namedBooks(text, results) : [];
     results.forEach((r, i) => {
         if (r.wording !== 'same' || r.joined || !named[i]) return;
-        const books = compareBooks(r.core ?? r.quote, [r.match!, ...r.others].map((m) => m.hadith), named[i]!, index, gaps);
+        const found = [r.match!, ...r.others].map((m) => m.hadith);
+        // A pasted chain belongs to one book. Another book has the saying behind its own chain.
+        let quote = r.core ?? r.quote;
+        const list = words(quote);
+        const from = chainEnd(quote, list, (w) => index.isName(w));
+        if (from && list.length - from >= MIN_SAME) {
+            quote = quote.slice(list[from].start);
+            for (const m of index.same(quote)) if (!found.includes(m.hadith)) found.push(m.hadith);
+        }
+        // With a chain that we cannot cut off, only what was found is said.
+        const books = compareBooks(quote, found, named[i]!, index, hasChain(words(quote)) ? undefined : gaps);
         if (books) r.books = books;
     });
 

@@ -236,12 +236,12 @@ const MAX_PLACES = 3;
 
 /** What to say about the books that the text names. It says what was found, and never "wrong". */
 function bookView(c: BookCheck, found: Hadith[]): { title?: string; lines: string[] } {
-    const { named, has, stated, near, none, others } = c;
+    const { named, has, stated, near, none, unsure, others } = c;
     const notOurs = (also: string, what: string) => `Your text ${also}names ${nameList(others)}. Mizan does not have ${others.length > 1 ? 'them' : 'it'}, so ${what} was not checked.`;
     if (!named.length) return { lines: [notOurs('', 'this')] };
     const start = `Your text names ${bookList(named)}. `;
 
-    if (none.length === named.length && !others.length) {
+    if (none.length === named.length && !others.length && !unsure.length) {
         const places = new Map<string, Hadith>();
         for (const h of found) if (h.c !== 'hadeethenc' && !places.has(h.c)) places.set(h.c, h);
         const enc = found.find((h) => h.attribution);
@@ -257,10 +257,10 @@ function bookView(c: BookCheck, found: Hadith[]): { title?: string; lines: strin
     }
     const all = has.length === named.length;
     const parts: string[] = [];
-    if (has.length) parts.push(`These words are in ${!all ? bookList(has) : has.length === 1 ? 'it' : has.length === 2 ? 'both' : 'all of them'}.`);
-    if (stated.length) parts.push(`HadeethEnc gives ${stated.length < named.length ? bookList(stated) : stated.length > 1 ? 'them' : 'it'} as a source of this hadith.`);
+    if (has.length) parts.push(`These words are in ${!all ? bookList(has) : has.length === 1 ? 'it' : has.length === 2 ? 'both' : 'all of them'}${c.intro ? (named.length > 1 ? '. In Sahih Muslim, they are in the introduction' : ', in the introduction') : ''}.`);
+    if (stated.length) parts.push(`HadeethEnc gives ${stated.length < named.length ? bookList(stated) : stated.length > 1 ? 'them' : 'it'} as ${stated.length > 1 ? 'sources' : 'a source'} of this hadith.`);
     const not = [...near, ...none];
-    if (not.length) parts.push(`Our copy ${not.length < named.length ? `of ${bookList(not)} ` : ''}does not have these exact words. ${not.length > 1 ? BOOK_TEXT.others : BOOK_TEXT.other}`);
+    if (not.length) parts.push(`Our ${not.length > 1 ? 'copies' : 'copy'} ${not.length < named.length ? `of ${bookList(not)} ` : ''}${not.length > 1 ? 'do' : 'does'} not have these exact words. ${not.length > 1 ? BOOK_TEXT.others : BOOK_TEXT.other}`);
     return { lines: [start + parts.join(' '), ...(others.length ? [notOurs('also ', 'that')] : []), ...(has.length || stated.length ? [BOOK_TEXT.number] : [])] };
 }
 

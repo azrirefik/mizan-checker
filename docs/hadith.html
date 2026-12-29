@@ -487,7 +487,9 @@ function wordingHtml(r) {
 // The book that the pasted text names. Amber only when that book has nothing close to these words.
 function bookHtml(b) {
   if (!b) return '';
-  return b.title ? `<div class="warning book"><p class="book-title">${esc(b.title)}</p>${b.lines.map((l) => `<p>${esc(l)}</p>`).join('')}</div>` : list('notes', b.lines.map(esc));
+  // A source line of HadeethEnc is in Arabic, inside an English sentence.
+  const line = (l) => esc(l).replace(/[\u0600-\u06FF](?:.*[\u0600-\u06FF.)])?/s, '<bdi lang="ar" dir="rtl">$&</bdi>');
+  return b.title ? `<div class="warning book"><p class="book-title">${esc(b.title)}</p>${b.lines.map((l) => `<p>${line(l)}</p>`).join('')}</div>` : list('notes', b.lines.map(line));
 }
 
 function spellingHtml(pairs) {

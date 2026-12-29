@@ -44,6 +44,9 @@ export interface Op {
     textRange?: [number, number];
 }
 
+/** In a pattern: one word of any kind */
+const ANY_WORD = -2;
+
 export interface Close {
     hadith: Hadith;
     /** 1 - edits / words in the quote */
@@ -227,6 +230,8 @@ export class HadithIndex {
     private readonly names = new Map<string, boolean>();
     /** Word ids of each stem. Made when it is first needed. */
     private stems: Map<string, number[]> | undefined;
+    /** The last quote that was weighed. It is asked for once per book. */
+    private weighed: { quote: string; w: Weights } | undefined;
 
     constructor(hadiths: Hadith[]) {
         this.all = hadiths;
@@ -390,20 +395,35 @@ export class HadithIndex {
 
     /** Does one hadith of this collection have these words, side by side? No other rule of same() counts here. */
     hasRun(list: string[], c: Collection): boolean {
+        return this.hasPattern(list.map((w) => this.ids.get(w) ?? -1), c);
+    }
+
+    /** As hasRun, but one word may be changed, added or left out. For quotes that are too short for close(). */
+    hasRunButOne(list: string[], c: Collection): boolean {
         const id = list.map((w) => this.ids.get(w) ?? -1);
-        if (!id.length || id.includes(-1)) return false;
-        let key = 0;
-        for (let k = 1; k < id.length; k++) if (this.count(id[k]) < this.count(id[key])) key = k;
+        return id.some((_, k) => {
+            const [a, b] = [id.slice(0, k), id.slice(k + 1)];
+            return this.hasPattern([...a, ANY_WORD, ...b], c) || (k > 0 && this.hasPattern([...a, ANY_WORD, id[k], ...b], c)) || (id.length > 3 && this.hasPattern([...a, ...b], c));
+        });
+    }
+
+    /** Numbers of words, side by side in one hadith. ANY_WORD stands for one word of any kind. */
+    private hasPattern(id: number[], c: Collection): boolean {
+        if (id.includes(-1)) return false;
+        let key = -1;
+        for (let k = 0; k < id.length; k++) if (id[k] !== ANY_WORD && (key < 0 || this.count(id[k]) < this.count(id[key]))) key = k;
+        if (key < 0) return false;
         for (let i = this.at[id[key]]; i < this.at[id[key] + 1]; i++) {
             const d = this.docOf[this.post[i]];
             const p = this.post[i] - key;
-            if (this.all[d].c === c && p >= this.off[d] && p + id.length <= this.off[d + 1] && id.every((x, k) => this.tok[p + k] === x)) return true;
+            if (this.all[d].c === c && p >= this.off[d] && p + id.length <= this.off[d + 1] && id.every((x, k) => x === ANY_WORD || this.tok[p + k] === x)) return true;
         }
         return false;
     }
 
     /** The stems of a quote, and what each is worth. A stem in few hadiths is worth more. */
     weights(quote: string): Weights {
+        if (this.weighed?.quote === quote) return this.weighed.w;
         if (!this.stems) {
             this.stems = new Map();
             for (const [id, w] of this.vocab.entries()) {
@@ -414,45 +434,52 @@ export class HadithIndex {
             }
         }
         const list = words(quote);
-        const w: Weights = { ids: new Map(), value: [], total: 0, size: list.length };
+        const w: Weights = { ids: new Map(), of: new Map(), value: [], total: 0, size: list.length };
+        const seen = new Int32Array(this.size);
         for (const x of list) {
             const s = stem(x.w);
             if (w.ids.has(s)) continue;
-            const docs = new Set<number>();
-            for (const id of this.stems.get(s) ?? []) for (let i = this.at[id]; i < this.at[id + 1]; i++) docs.add(this.docOf[this.post[i]]);
-            w.ids.set(s, w.value.length);
-            w.value.push(Math.log((this.size + 1) / (docs.size + 1)));
+            const place = w.value.length;
+            let docs = 0;
+            const forms: number[] = this.stems.get(s) ?? [];
+            for (const id of forms) {
+                w.of.set(id, place);
+                for (let i = this.at[id]; i < this.at[id + 1]; i++) {
+                    const d = this.docOf[this.post[i]];
+                    if (seen[d] === place + 1) continue;
+                    seen[d] = place + 1;
+                    docs++;
+                }
+            }
+            w.ids.set(s, place);
+            w.value.push(Math.log((this.size + 1) / (docs + 1)));
         }
         w.total = w.value.reduce((a, b) => a + b, 0);
+        this.weighed = { quote, w };
         return w;
     }
 
     /**
-     * The largest share of the quote, 0 to 1, that one hadith of this collection has
-     * close together, in any order and any form of the words. A book with a high share
-     * may have the hadith in other words.
+     * Does one hadith of this collection have at least this share of the quote, 0 to 1,
+     * close together, in any order and any form of the words? Then the book may have the
+     * hadith in other words.
      */
-    share(quote: string, c: Collection): number {
+    isNear(quote: string, c: Collection, least: number): boolean {
         const w = this.weights(quote);
-        const placeOf = new Map<number, number>();
-        const sums = new Map<number, number>();
-        for (const [s, k] of w.ids) {
-            const docs = new Set<number>();
-            for (const id of this.stems!.get(s) ?? []) {
-                placeOf.set(id, k);
-                for (let i = this.at[id]; i < this.at[id + 1]; i++) {
-                    const d = this.docOf[this.post[i]];
-                    if (this.all[d].c === c) docs.add(d);
-                }
+        const need = w.total * least;
+        const sums = new Float64Array(this.size);
+        const seen = new Int32Array(this.size);
+        for (const [id, k] of w.of)
+            for (let i = this.at[id]; i < this.at[id + 1]; i++) {
+                const d = this.docOf[this.post[i]];
+                if (seen[d] & (1 << (k & 31)) && k < 32) continue;
+                if (k < 32) seen[d] |= 1 << k;
+                sums[d] += w.value[k];
             }
-            for (const d of docs) sums.set(d, (sums.get(d) ?? 0) + w.value[k]);
-        }
-        let best = 0;
-        for (const [d, sum] of [...sums].sort((a, b) => b[1] - a[1])) {
-            if (!w.total || sum / w.total <= best) break;
-            best = Math.max(best, bestShare(w, this.off[d + 1] - this.off[d], (i) => placeOf.get(this.tok[this.off[d] + i])));
-        }
-        return best;
+        // sums is never too low, so no hadith is left out here.
+        for (let d = 0; d < this.size; d++)
+            if (this.all[d].c === c && sums[d] >= need && bestShare(w, this.off[d + 1] - this.off[d], (i) => w.of.get(this.tok[this.off[d] + i])) >= least) return true;
+        return false;
     }
 
     /**

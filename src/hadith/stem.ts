@@ -15,6 +15,8 @@ export function stem(w: string): string {
 export interface Weights {
     /** Stem to its place in `value` */
     ids: Map<string, number>;
+    /** The same for the number of a word in the index */
+    of: Map<number, number>;
     value: number[];
     total: number;
     /** Words in the quote */

@@ -78,6 +78,7 @@ describe('the Hadith page', () => {
         const draw = runInContext(`${code}; bookHtml`, createContext({})) as (b: any) => string;
         expect(draw(undefined)).toBe('');
         expect(draw({ title: 'Check the book', lines: ['<one>', 'two'] })).toBe('<div class="warning book"><p class="book-title">Check the book</p><p>&lt;one&gt;</p><p>two</p></div>');
+        expect(draw({ lines: ['a source: رواه ابن ماجه والدارقطني'] })).toBe('<ul class="notes"><li>a source: <bdi lang="ar" dir="rtl">رواه ابن ماجه والدارقطني</bdi></li></ul>');
         expect(draw({ lines: ['one'] })).toBe('<ul class="notes"><li>one</li></ul>');
         expect(page.split('${bookHtml(r.book)}')).toHaveLength(2);
         expect(page).toContain('...(r.book ? [r.book.title, ...r.book.lines] : []),');

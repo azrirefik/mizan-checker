@@ -45,7 +45,7 @@ Limits: vowel marks and some spelling differences are not compared, translations
 
 Sources:
 
-- [HadeethEnc.com](https://hadeethenc.com), Arabic v1.8.0 and English v1.25.0: texts, grades, English and explanations, unchanged.
+- [HadeethEnc.com](https://hadeethenc.com), Arabic v1.9.0 and English v1.25.0: texts, grades, English and explanations, unchanged.
 - [hadith-api by fawazahmed0](https://github.com/fawazahmed0/hadith-api), version `df57907`: texts of the six books and scholars' grades.
 - [IslamicEval 2026](https://github.com/Watheq9/IslamicEval2026), version `d2db5e2`, CC BY 4.0: `gaps.json` has the words that its copy of the six books has and ours does not, in a plain spelling. They are used to check a named book, and never shown. Its answers are used for measuring. `test-data/hadith-quotes.json` holds its hadith quotes and labels.
 

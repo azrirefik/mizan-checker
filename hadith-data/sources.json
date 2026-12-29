@@ -3,9 +3,9 @@
     "name": "HadeethEnc.com",
     "url": "https://hadeethenc.com",
     "licence": "Free to republish if the content is not modified, added to or deleted, HadeethEnc.com is credited, and the version number is stated. Offline use in applications is allowed. See https://hadeethenc.com/llms.txt and the terms on the home page.",
-    "version": { "ar": "v1.8.0", "en": "v1.25.0" },
-    "updated": { "ar": "2026-10-14", "en": "2026-05-10" },
-    "fetched": "2026-12-23",
+    "version": { "ar": "v1.9.0", "en": "v1.25.0" },
+    "updated": { "ar": "2026-12-23", "en": "2026-05-10" },
+    "fetched": "2026-12-29",
     "shipped": true
   },
   "hadith-api": {

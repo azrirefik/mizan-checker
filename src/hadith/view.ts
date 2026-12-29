@@ -1,5 +1,7 @@
 import { MESSAGE_TEXT, NOTE_TEXT, wordingView, type CheckResult, type HadithResult, type Wording } from './check';
-import { GRADE_TEXT, gradeView, sourceName, type GradeView } from './grade';
+import type { Book } from './book';
+import type { BookCheck } from './compare';
+import { COLLECTION_NAMES, GRADE_TEXT, gradeView, sourceName, type GradeView } from './grade';
 import type { Op } from './index';
 import type { Collection, Hadith } from './types';
 
@@ -35,6 +37,8 @@ export interface ResultView {
     aside?: string;
     /** Must be easy to see: the narrator, or "Allah said", is not in this narration */
     warnings: string[];
+    /** The book that the text names. With a title it needs attention, else it is a small line. */
+    book?: { title?: string; lines: string[] };
     /** The end of the matched part, marked, and the words of the hadith that come after it */
     goesOn?: { note: string; text: Seg[] };
     /** The words of the source after the match, when the sentence goes on. goesOn is the stronger form. */
@@ -71,6 +75,13 @@ export const PAGE_TEXT = {
     limit: (found: number, checked: number) => `Your text has ${found} quotes. Mizan checked the first ${checked}. Paste the others separately.`,
     markedAsVerse: 'The answer marks this as a Quran verse. Check it in the Quran module.',
     noArabicHelp: 'Mizan compares the Arabic wording only. Ask the AI for the Arabic text, then paste it here.',
+};
+
+export const BOOK_TEXT = {
+    title: 'Check the book',
+    number: 'The hadith number was not checked.',
+    other: 'It may have this hadith in other words.',
+    others: 'They may have this hadith in other words.',
 };
 
 /** One plain line for each of the four grade meanings that gradeView gives. */
@@ -217,6 +228,42 @@ function card(h: Hadith, start: number, end: number, full = true, spelled: [numb
     };
 }
 
+const nameList = (list: string[]) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`);
+const bookList = (list: Book[]) => nameList(list.map((b) => COLLECTION_NAMES[b]));
+
+/** Most hadiths named as the place where the words are */
+const MAX_PLACES = 3;
+
+/** What to say about the books that the text names. It says what was found, and never "wrong". */
+function bookView(c: BookCheck, found: Hadith[]): { title?: string; lines: string[] } {
+    const { named, has, stated, near, none, unsure, others } = c;
+    const notOurs = (also: string, what: string) => `Your text ${also}names ${nameList(others)}. Mizan does not have ${others.length > 1 ? 'them' : 'it'}, so ${what} was not checked.`;
+    if (!named.length) return { lines: [notOurs('', 'this')] };
+    const start = `Your text names ${bookList(named)}. `;
+
+    if (none.length === named.length && !others.length && !unsure.length) {
+        const places = new Map<string, Hadith>();
+        for (const h of found) if (h.c !== 'hadeethenc' && !places.has(h.c)) places.set(h.c, h);
+        const enc = found.find((h) => h.attribution);
+        const where = places.size
+            ? ` We found them in ${nameList([...places.values()].slice(0, MAX_PLACES).map(sourceName))}.`
+            : enc
+              ? ` HadeethEnc has them, and gives this source: ${enc.attribution!.trim()}`
+              : '';
+        return {
+            title: BOOK_TEXT.title,
+            lines: [`${start}We did not find these words there.${where}`, `The named book${named.length > 1 ? 's' : ''} may have this hadith in other words.`],
+        };
+    }
+    const all = has.length === named.length;
+    const parts: string[] = [];
+    if (has.length) parts.push(`These words are in ${!all ? bookList(has) : has.length === 1 ? 'it' : has.length === 2 ? 'both' : 'all of them'}${c.intro ? (named.length > 1 ? '. In Sahih Muslim, they are in the introduction' : ', in the introduction') : ''}.`);
+    if (stated.length) parts.push(`HadeethEnc gives ${stated.length < named.length ? bookList(stated) : stated.length > 1 ? 'them' : 'it'} as ${stated.length > 1 ? 'sources' : 'a source'} of this hadith.`);
+    const not = [...near, ...none];
+    if (not.length) parts.push(`Our ${not.length > 1 ? 'copies' : 'copy'} ${not.length < named.length ? `of ${bookList(not)} ` : ''}${not.length > 1 ? 'do' : 'does'} not have these exact words. ${not.length > 1 ? BOOK_TEXT.others : BOOK_TEXT.other}`);
+    return { lines: [start + parts.join(' '), ...(others.length ? [notOurs('also ', 'that')] : []), ...(has.length || stated.length ? [BOOK_TEXT.number] : [])] };
+}
+
 const WARNINGS = [NOTE_TEXT.narrator, NOTE_TEXT.god];
 /** Notes that are not in the list of small notes. They have a place of their own. The one about spelling is said by the sentence under the title. */
 const OWN_PLACE = [NOTE_TEXT.part, NOTE_TEXT.cut, NOTE_TEXT.many, NOTE_TEXT.goesOn, NOTE_TEXT.spelling, ...WARNINGS];
@@ -234,6 +281,7 @@ function resultView(text: string, r: Result, uncheckedText: boolean): ResultView
         text: words.text,
         ...(aside && { aside }),
         warnings: words.notes.filter((n) => WARNINGS.includes(n)),
+        ...(r.books && r.match && { book: bookView(r.books, [r.match, ...r.others].map((m) => m.hadith)) }),
         ...(r.match && r.goesOn && { goesOn: { note: NOTE_TEXT.goesOn, text: nextWords(r.match.hadith.text, r.match.start, r.goesOn) } }),
         ...(r.match && r.next && !r.goesOn && { next: [{ t: `… ${r.match.hadith.text.slice(...r.next)}${HAS_WORD.test(r.match.hadith.text.slice(r.next[1])) ? ' …' : ''}` }] }),
         ...(r.narratorsOnly && { neutral: true as const }),

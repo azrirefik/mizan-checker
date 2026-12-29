@@ -133,6 +133,9 @@ export const isBookName = (list: Word[], i: number): boolean => phrase(list, i, 
 /** Does an introduction start here: "and he said", "and from Anas"? */
 export const startsIntro = (list: Word[], i: number): boolean => base(list[i].w, SAID) || base(list[i].w, FROM);
 
+/** Does a chain of narrators stand in these words, or start them? */
+export const hasChain = (list: Word[]): boolean => list.some((x) => base(x.w, TOLD)) || (list.length > 0 && base(list[0].w, FROM_WHOM));
+
 /** Longest chain looked for before a saying, in words */
 const MAX_CHAIN = 80;
 

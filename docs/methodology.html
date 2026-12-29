@@ -172,6 +172,22 @@ section .plain{padding-left:20px;margin:0 0 1em} section .plain li{margin:5px 0}
     <p>If a quote leaves out a &ldquo;not&rdquo; just before it, or an &ldquo;except&rdquo; just after it, it is not called the same wording, because the meaning can change.</p>
     <p>The page also says when the hadith goes on with a condition after your quote, when a word is spelled differently from the source, and when the narrator you named is not in the narration.</p>
 
+    <h3>The book that your text names</h3>
+    <p>AI answers often name a book, such as &ldquo;reported by Muslim&rdquo;. When the wording is the same, Mīzān looks for the words in that book. This never changes the wording result or the grade.</p>
+    <ul class="plain">
+      <li><strong>The book has the words.</strong> A small line says so. The hadith number is not checked.</li>
+      <li><strong>The book has something close.</strong> A small line says that our copy does not have these exact words, and that the book may have the hadith in other words.</li>
+      <li><strong>The book has nothing close.</strong> The page says &ldquo;Check the book&rdquo;, in amber, and shows where we found the words. This is a reason to look. It does not prove that the book is wrong.</li>
+      <li><strong>Mīzān does not have the book,</strong> such as Musnad Ahmad. The page says that it was not checked.</li>
+    </ul>
+    <p>Our copies of the six books have gaps, and printed editions differ. So we compared them with a second copy. The page says nothing about a named book in these cases:</p>
+    <ul class="plain">
+      <li>The words are in the second copy only.</li>
+      <li>Your quote has 6 words or more, and the nearest hadith of that book differs by one or two words. A shorter quote gets the small line.</li>
+      <li>HadeethEnc says that the book has the hadith with a similar text or meaning.</li>
+      <li>It is not clear which book your text means.</li>
+    </ul>
+
     <h3>Grade</h3>
     <ul class="plain">
       <li>If HadeethEnc.com has the hadith, its grade is shown in its own words. We use the Arabic page, because in a few entries the English page says less.</li>
@@ -251,12 +267,19 @@ section .plain{padding-left:20px;margin:0 0 1em} section .plain li{margin:5px 0}
     </ul>
     <p>We also changed real hadiths on purpose, 13,000 times. No changed words were reported as the same wording. Changed texts that are themselves in a source are not counted. In 602 cases, the change was in the introduction, such as the names before the hadith. Mīzān then compared only the rest, and the page says so.</p>
 
+    <p>For the check of the named book, we used 2,591 AI answers that we had not looked at while building it. They are the test part of IslamicEval 2026.</p>
+    <ul class="plain">
+      <li>Mīzān read a book for 3,416 of the quotes. In 3,383 of them (99%) it read the same books as the people who marked the answers. It missed 466 more, and a missed book gives no line.</li>
+      <li>&ldquo;Check the book&rdquo; came up 36 times. We looked up each one. In 32, we did not find the hadith in our copy of the named book. Some of these books have a different hadith on the same subject. In 3, the book has the hadith in other words. In 1, the quote was a note about a grade, not a hadith.</li>
+      <li>In none of the 36 did we find the exact words in any of the copies of that book that we have. No hadith specialist has checked this.</li>
+    </ul>
+
     <h3>Limits</h3>
     <ul class="plain">
       <li>Mīzān compares your text with 37,605 hadiths from seven collections. It does not hold every hadith.</li>
       <li>Vowel marks and some spelling differences are not compared. A changed vowel is not seen, even if it changes the meaning.</li>
       <li>Only Arabic is compared. An English or Malay translation cannot be checked this way.</li>
-      <li>Mīzān does not check the book or the number that the AI named.</li>
+      <li>Mīzān does not check the hadith number that the AI named. It checks the named book only when the wording is the same.</li>
       <li>A match does not prove that the Prophet said the words. A collection also holds words of companions and notes of its author. Read the full narration.</li>
       <li>For religious decisions, ask a scholar.</li>
     </ul>
@@ -264,13 +287,13 @@ section .plain{padding-left:20px;margin:0 0 1em} section .plain li{margin:5px 0}
 
     <h3>Sources</h3>
     <ul class="refs">
-      <li><span class="t">HadeethEnc.com</span><span class="d">Arabic v1.8.0, English v1.25.0. Texts, grades, English and explanations, shown unchanged.</span><a href="https://hadeethenc.com" target="_blank" rel="noopener noreferrer">hadeethenc.com</a></li>
+      <li><span class="t">HadeethEnc.com</span><span class="d">Arabic v1.9.0, English v1.25.0. Texts, grades, English and explanations, shown unchanged.</span><a href="https://hadeethenc.com" target="_blank" rel="noopener noreferrer">hadeethenc.com</a></li>
       <li><span class="t">hadith-api by fawazahmed0</span><span class="d">Version df57907, 2026-12-23. Texts of the six books, and the scholars&rsquo; grades. It gathered them from other sites.</span><a href="https://github.com/fawazahmed0/hadith-api" target="_blank" rel="noopener noreferrer">github.com/fawazahmed0/hadith-api</a></li>
+      <li><span class="t">IslamicEval 2026</span><span class="d">Version d2db5e2, CC BY 4.0. Words that its copy of the six books has and ours does not, in a plain spelling. Used only to check the book that a text names, and never shown. We also used its labelled quotes from AI answers for the measurements. The 2025 set was used for the second one.</span><a href="https://github.com/Watheq9/IslamicEval2026" target="_blank" rel="noopener noreferrer">github.com/Watheq9/IslamicEval2026</a></li>
     </ul>
     <p style="margin-top:16px">These sets were used only to compare, and are not part of the site:</p>
     <ul class="refs">
       <li><span class="t">Open-Hadith-Data</span><span class="d">ODbL 1.0. Is the wording also in a second text?</span><a href="https://github.com/mhashim6/Open-Hadith-Data" target="_blank" rel="noopener noreferrer">github.com/mhashim6/Open-Hadith-Data</a></li>
-      <li><span class="t">IslamicEval 2026</span><span class="d">CC BY 4.0. Six hadith books for the wording, and labelled quotes from AI answers. The 2025 set was used for the second measurement.</span><a href="https://github.com/Watheq9/IslamicEval2026" target="_blank" rel="noopener noreferrer">github.com/Watheq9/IslamicEval2026</a></li>
       <li><span class="t">Sunnah Hadith Dataset by meeAtif</span><span class="d">Gathered from Sunnah.com. Does the grade agree, and is the number right?</span><a href="https://huggingface.co/datasets/meeAtif/hadith_datasets" target="_blank" rel="noopener noreferrer">huggingface.co/datasets/meeAtif/hadith_datasets</a></li>
       <li><span class="t">LK Hadith Corpus</span><span class="d">Leeds University and King Saud University. A separate look at 30 shown grades. All 30 agreed on weak or not weak. Its grades may come from the same place, so this proves little.</span><a href="https://github.com/ShathaTm/LK-Hadith-Corpus" target="_blank" rel="noopener noreferrer">github.com/ShathaTm/LK-Hadith-Corpus</a></li>
     </ul>

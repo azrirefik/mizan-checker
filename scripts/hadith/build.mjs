@@ -6,7 +6,7 @@
 // Stops on a grade that is not in hadith-data/grade-map.json.
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BOOKS, SCHOLAR, cache, kept, loadBook, loadHadeethEnc, readJson, root, sha256 } from './lib.mjs';
+import { BOOKS, SCHOLAR, cache, gapParts, kept, loadBook, loadHadeethEnc, loadSecondCopy, readJson, root, sha256, wordList } from './lib.mjs';
 
 const VERSION = 'v1';
 const DETAILS_PER_FILE = 100;
@@ -39,6 +39,8 @@ const list = audited.hadeethenc.map(({ id, unconfirmed }) => {
 counts.hadeethenc = list.length;
 write('hadeethenc.json', lines(list));
 
+const second = loadSecondCopy();
+const gaps = {};
 for (const book of BOOKS) {
   const raw = new Map(loadBook(book).map((h) => [h.hadithnumber, h]));
   const hadiths = audited[book].map(({ id, n, gradeState, grade: g, levelDiffers, othersDiffer, unconfirmed }) => {
@@ -50,7 +52,12 @@ for (const book of BOOKS) {
   });
   counts[book] = hadiths.length;
   write(`${book}.json`, lines(hadiths));
+  const plain = (texts) => texts.map((t) => wordList(t).join(' '));
+  gaps[book] = gapParts(plain(hadiths.map((h) => h.text)), plain(second[book])).join('\n');
 }
+// Words that a second copy of each book has and ours does not. Only used to stay
+// silent about a book. Never shown, because this text was not checked.
+write('gaps.json', JSON.stringify(gaps) + '\n');
 
 // Details: 100 HadeethEnc hadiths per file, in the order of hadeethenc.json.
 const english = new Map(readJson(join(cache, 'hadeethenc', 'en.json')).map((h) => [h.id, h]));

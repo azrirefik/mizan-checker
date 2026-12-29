@@ -3,10 +3,12 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as compareModule from '../../src/hadith/compare.ts';
 import * as wordsModule from '../../src/hadith/words.ts';
 
 // The engine's own words(), so word positions here are the engine's positions.
 export const words = wordsModule.words ?? wordsModule.default.words;
+export const gapParts = compareModule.gapParts ?? compareModule.default.gapParts;
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const cache = join(root, '.cache', 'hadith');
 export const BOOKS = ['bukhari', 'muslim', 'abudawud', 'tirmidhi', 'nasai', 'ibnmajah'];
@@ -50,6 +52,21 @@ export function loadBook(book) {
 
 export const loadHadeethEnc = () =>
   readJson(join(cache, 'hadeethenc', 'ar.json')).sort((a, b) => Number(a.id) - Number(b.id));
+
+/** The six books as IslamicEval has them: a second copy of each. */
+export function loadSecondCopy() {
+  const names = { 'صحيح البخاري': 'bukhari', 'صحيح مسلم': 'muslim', 'سنن أبي داود': 'abudawud', 'جامع الترمذي': 'tirmidhi', 'سنن النسائي': 'nasai', 'سنن ابن ماجه': 'ibnmajah' };
+  const out = Object.fromEntries(BOOKS.map((b) => [b, []]));
+  for (const h of readJson(join(cache, 'islamiceval', 'six_hadith_books.json'))) {
+    const book = names[(h.title ?? '').split(' - ')[0].trim()];
+    if (!book) throw new Error(`Not a known book: ${h.title}`);
+    out[book].push(h.hadithTxt ?? '');
+  }
+  return out;
+}
+
+/** Open-Hadith-Data: a third copy of each book. Only for tests. */
+export const loadThirdCopy = (book) => parseCsv(readFileSync(join(cache, 'open-hadith-data', `${book}.csv`), 'utf8').replace(/^\uFEFF/, '')).filter((r) => r.length > 1).map((r) => r[1]);
 
 /** Texts of the two sets that only confirm wording: a small CSV reader and a JSON file. */
 export function loadConfirming() {

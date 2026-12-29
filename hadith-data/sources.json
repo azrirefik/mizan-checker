@@ -3,9 +3,9 @@
     "name": "HadeethEnc.com",
     "url": "https://hadeethenc.com",
     "licence": "Free to republish if the content is not modified, added to or deleted, HadeethEnc.com is credited, and the version number is stated. Offline use in applications is allowed. See https://hadeethenc.com/llms.txt and the terms on the home page.",
-    "version": { "ar": "v1.8.0", "en": "v1.25.0" },
-    "updated": { "ar": "2026-10-14", "en": "2026-05-10" },
-    "fetched": "2026-12-23",
+    "version": { "ar": "v1.9.0", "en": "v1.25.0" },
+    "updated": { "ar": "2026-12-23", "en": "2026-05-10" },
+    "fetched": "2026-12-29",
     "shipped": true
   },
   "hadith-api": {
@@ -26,13 +26,13 @@
     "usedFor": "Yes or no: is this run of words in a second text"
   },
   "islamiceval": {
-    "name": "IslamicEval 2026, six hadith books",
+    "name": "IslamicEval 2026",
     "url": "https://github.com/Watheq9/IslamicEval2026",
     "licence": "CC BY 4.0",
     "version": "d2db5e28253e3cd6da4495c9cd96edda2e6f7c50",
     "fetched": "2026-12-23",
-    "shipped": false,
-    "usedFor": "Yes or no: is this run of words in a second text"
+    "shipped": true,
+    "usedFor": "Yes or no: is this run of words in a second text. gaps.json holds the runs of words that this copy of each book has and ours does not, in a plain spelling. They are never shown."
   },
   "sunnah-check": {
     "name": "Sunnah Hadith Dataset by meeAtif, gathered from Sunnah.com",

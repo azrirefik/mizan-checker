@@ -56,12 +56,12 @@ export function startWorker(site: string, post: (message: unknown) => void): (me
             if (percent !== shown) post({ type: 'progress', loaded, total });
             shown = percent;
         };
-        const [{ manifest, hadiths }] = await Promise.all([loadHadiths(base, store, onProgress), loadQuran(site)]);
+        const [{ manifest, hadiths, gaps }] = await Promise.all([loadHadiths(base, store, onProgress), loadQuran(site)]);
         const index = new HadithIndex(hadiths);
         const isVerse = verseChecker();
         const place = new Map(hadiths.filter((h) => h.c === 'hadeethenc').map((h, i) => [h.n, i]));
         post({ type: 'ready', total: manifest.total, credits: manifest.credits, meanings: GRADE_MEANING });
-        return { check: (text) => pageView(text, checkHadith(text, index, isVerse)), manifest, place, store };
+        return { check: (text) => pageView(text, checkHadith(text, index, isVerse, gaps)), manifest, place, store };
     }
 
     async function details({ manifest, place, store }: Ready, id: string): Promise<Details> {

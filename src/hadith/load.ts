@@ -1,8 +1,12 @@
 /// <reference lib="webworker" />
+import type { Gaps } from './compare';
 import type { Collection, Hadith } from './types';
 
 export const CACHE_NAME = 'mizan-hadith-v1';
 export const COLLECTIONS: Collection[] = ['hadeethenc', 'bukhari', 'muslim', 'abudawud', 'tirmidhi', 'nasai', 'ibnmajah'];
+
+/** What another copy of each book has and ours does not. A release from before 2026-12-29 has no such file. */
+export const GAPS = 'gaps.json';
 
 export interface DataFile {
     name: string;
@@ -110,7 +114,7 @@ export async function loadHadiths(
     base: string,
     store: Store | undefined,
     onProgress: (loaded: number, total: number) => void = () => {}
-): Promise<{ manifest: Manifest; hadiths: Hadith[] }> {
+): Promise<{ manifest: Manifest; hadiths: Hadith[]; gaps?: Gaps }> {
     const url = `${base}manifest.json`;
     const { manifest, body } = await loadManifest(url, store);
     const files = COLLECTIONS.map((c) => {
@@ -118,21 +122,24 @@ export async function loadHadiths(
         if (!f) throw new Error(`The manifest has no ${c}.json`);
         return f;
     });
-    const total = files.reduce((a, f) => a + f.bytes, 0);
+    const gapFile = manifest.files.find((f) => f.name === GAPS);
+    const total = [...files, ...(gapFile ? [gapFile] : [])].reduce((a, f) => a + f.bytes, 0);
     let loaded = 0;
-    const lists = (await Promise.all(files.map((f) => loadFile(base, f, store, (n) => onProgress((loaded += n), total))))) as Hadith[][];
+    const get = (f: DataFile) => loadFile(base, f, store, (n) => onProgress((loaded += n), total));
+    // The hadiths can be checked without the list of gaps. Then no book is said to lack the words.
+    const wanted = gapFile ? (get(gapFile) as Promise<Gaps>).then((g) => (COLLECTIONS.every((c) => c === 'hadeethenc' || typeof g[c] === 'string') ? g : undefined)).catch(() => undefined) : undefined;
+    const lists = (await Promise.all(files.map(get))) as Hadith[][];
+    const gaps = await wanted;
     COLLECTIONS.forEach((c, i) => {
         if (!Array.isArray(lists[i]) || lists[i].length !== manifest.counts[c]) throw new Error(`${c}.json has the wrong number of hadiths`);
     });
-    if (body !== undefined && store) await quietly(keep(url, body, manifest, base, store));
-    return { manifest, hadiths: lists.flat() };
+    // Without the list, the manifest is not kept, so the next visit loads it again.
+    if (body !== undefined && store && !gapFile === !gaps) await quietly(keep(url, body, files, manifest, base, store));
+    return { manifest, hadiths: lists.flat(), ...(gaps && { gaps }) };
 }
 
-async function keep(url: string, body: string, manifest: Manifest, base: string, store: Store): Promise<void> {
-    for (const c of COLLECTIONS) {
-        const f = manifest.files.find((x) => x.name === `${c}.json`)!;
-        if (!(await store.match(fileUrl(base, f)))) return;
-    }
+async function keep(url: string, body: string, files: DataFile[], manifest: Manifest, base: string, store: Store): Promise<void> {
+    for (const f of files) if (!(await store.match(fileUrl(base, f)))) return;
     await store.put(url, new Response(body, { headers: { 'Content-Type': 'application/json' } }));
     const current = new Set([url, ...manifest.files.map((f) => fileUrl(base, f))].map((u) => new URL(u, base).href));
     for (const k of await store.keys()) if (!current.has(k.url)) await store.delete(k.url);

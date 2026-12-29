@@ -150,6 +150,7 @@ mark{color:inherit;background:none;padding:0 2px 1px;border-radius:2px;-webkit-b
 .diffs{margin:16px 0 0;padding:0;list-style:none;display:grid;gap:6px;font-size:15px}
 .diffs bdi,.term{font-family:var(--font-arabic);font-size:22px;line-height:1.6}
 .warning{margin-top:12px;padding:10px 14px;border:1px solid var(--warn);border-radius:var(--r);background:var(--warn-soft);font-size:16px;font-weight:600}
+.book{font-weight:400;display:grid;gap:5px} .book-title{font-weight:600}
 .next{margin-top:14px;padding:12px 18px;border:1px solid var(--border-2);border-radius:var(--r)}
 .next .cap{font-size:15px;font-weight:600;color:var(--fg)}
 .next .plain{margin-top:6px;font-size:15px}
@@ -290,7 +291,7 @@ progress{width:100%;height:8px;margin-top:16px;accent-color:var(--accent)}
 </main>
 
 <footer class="foot">
-  <span>Hadith data: <a href="https://hadeethenc.com" target="_blank" rel="noopener noreferrer">HadeethEnc.com</a> (Arabic v1.8.0, English v1.25.0) and <a href="https://github.com/fawazahmed0/hadith-api" target="_blank" rel="noopener noreferrer">hadith-api by fawazahmed0</a>.</span>
+  <span>Hadith data: <a href="https://hadeethenc.com" target="_blank" rel="noopener noreferrer">HadeethEnc.com</a> (Arabic v1.9.0, English v1.25.0) and <a href="https://github.com/fawazahmed0/hadith-api" target="_blank" rel="noopener noreferrer">hadith-api by fawazahmed0</a>. To check named books: <a href="https://github.com/Watheq9/IslamicEval2026" target="_blank" rel="noopener noreferrer">IslamicEval 2026</a> (CC BY 4.0).</span>
   <a href="methodology.html#hadith">How it works</a>
   <a href="about.html#hadith">About &amp; data</a>
 </footer>
@@ -315,9 +316,9 @@ progress{width:100%;height:8px;margin-top:16px;accent-color:var(--accent)}
 
 <script>
 'use strict';
-const WORKER = 'mizan-hadith.js?v=8b7897b63a9c';
-// Seven files with gzip -5, which is what GitHub Pages sends. The browser may need the Quran text too (1.3 MB).
-const DOWNLOAD = 'about 7.5 MB';
+const WORKER = 'mizan-hadith.js?v=dc63aee48c36';
+// Eight files with gzip -5, which is what GitHub Pages sends. The browser may need the Quran text too (1.3 MB).
+const DOWNLOAD = 'about 8.3 MB';
 const ISSUES = 'https://github.com/azrirefik/mizan-checker/issues/new';
 const HISTORY = 'mizan_hadith_hist';
 const EXAMPLES = [
@@ -474,13 +475,21 @@ function wordingHtml(r) {
   const quran = r.verse ? out('index.html' + encode(r.verse), 'Open it in the Quran module').replace(' target="_blank"', '') : '';
   let html = `<section class="part"><h3>Wording</h3>
     <div class="head"><span class="badge ${r.neutral ? '' : COLOUR[r.wording] || ''}">${esc(r.title)}</span>${r.aside ? `<span class="aside">${esc(r.aside)}</span>` : ''}</div>
-    <p class="plain">${esc(r.text)}${r.wording === 'verse' ? ` ${quran}.` : ''}</p>${r.warnings.map((w) => `<p class="warning">${esc(w)}</p>`).join('')}
+    <p class="plain">${esc(r.text)}${r.wording === 'verse' ? ` ${quran}.` : ''}</p>${r.warnings.map((w) => `<p class="warning">${esc(w)}</p>`).join('')}${bookHtml(r.book)}
     ${r.goesOn ? `<div class="next"><p class="cap">The hadith goes on:</p>${block(r.goesOn.text)}<p class="plain">${esc(r.goesOn.note)}</p></div>` : ''}`;
   if (r.theirs) html += differsHtml(r);
   else html += `<div class="quote"><p class="cap">Your text</p>${block(r.yours)}</div>${r.next ? `<div class="after"><p class="cap">In the source, the next words are:</p>${block(r.next)}</div>` : ''}${r.spelling ? spellingHtml(r.spelling) : ''}`;
   if (r.markedAsVerse) html += `<p class="plain">${esc(r.markedAsVerse).replace('Check it in the Quran module', quran.replace('Open', 'Check'))}</p>`;
   else if (r.verse && r.wording !== 'verse') html += `<p class="plain">${quran}.</p>`;
   return html + list('notes', r.notes.map(esc)) + '</section>';
+}
+
+// The book that the pasted text names. Amber only when that book has nothing close to these words.
+function bookHtml(b) {
+  if (!b) return '';
+  // A source line of HadeethEnc is in Arabic, inside an English sentence.
+  const line = (l) => esc(l).replace(/[\u0600-\u06FF](?:.*[\u0600-\u06FF.)])?/s, '<bdi lang="ar" dir="rtl">$&</bdi>');
+  return b.title ? `<div class="warning book"><p class="book-title">${esc(b.title)}</p>${b.lines.map((l) => `<p>${line(l)}</p>`).join('')}</div>` : list('notes', b.lines.map(line));
 }
 
 function spellingHtml(pairs) {
@@ -585,6 +594,7 @@ function asText(view) {
     `Text: ${flat(r.yours)}`,
     `Wording: ${r.title}. ${r.text}${r.aside ? ` ${r.aside}` : ''}`,
     ...r.warnings,
+    ...(r.book ? [r.book.title, ...r.book.lines] : []),
     ...(r.goesOn ? [`The hadith goes on: ${flat(r.goesOn.text)}`, r.goesOn.note] : []),
     r.next ? `In the source, the next words are: ${flat(r.next)}` : '',
     ...(r.spelling ? r.spelling.map((p) => `- Spelled differently: ${p.yours} / ${p.source}`) : []),

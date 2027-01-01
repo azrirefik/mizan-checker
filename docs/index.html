@@ -18,7 +18,13 @@
 <title>Mizan - Quran Text Validator</title>
 <meta property="og:title" content="Mizan - Quran Text Validator">
 <meta property="og:description" content="Verify if Arabic text is an authentic Quranic verse. Works with diacritics, simplified spelling, and LLM output.">
-<meta name="twitter:card" content="summary">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://azri.work/mizan-checker/">
+<meta property="og:image" content="https://azri.work/mizan-checker/share-quran.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Mizan: check the Quran verse an AI gave you. An Arabic verse with the result Real verse.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -100,7 +106,7 @@ textarea#input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accen
 .btn{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:500;padding:11px 18px;border-radius:var(--r);border:1px solid transparent;transition:background .15s,border-color .15s,color .15s}
 .btn:active{transform:translateY(1px)}
 .btn.primary{background:var(--accent);color:var(--accent-fg)}
-.btn.primary:hover{background:oklch(43% 0.09 172)}
+.btn.primary:hover{filter:brightness(.93)}
 .btn.ghost{background:transparent;border-color:var(--border);color:var(--muted)}
 .btn.ghost:hover{color:var(--fg);border-color:var(--border-2)}
 .btn.sm{padding:8px 14px;font-size:13px}
@@ -123,6 +129,8 @@ textarea#input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accen
 .empty{border:1px solid var(--border);border-radius:var(--r-lg);padding:clamp(40px,7vw,72px) 24px;text-align:center}
 .empty .mark{width:54px;height:54px;color:var(--accent);opacity:.55;margin:0 auto 22px}
 .empty h2{font-size:clamp(20px,2.6vw,26px);color:var(--fg)}
+.empty .ask{margin-top:18px;max-width:46ch;margin-inline:auto;padding:12px 16px;border:1px solid var(--border-2);border-radius:var(--r);background:var(--bg);font-size:16px;color:var(--fg)}
+.empty .btn{margin-top:16px}
 .empty p{margin-top:10px;color:var(--muted);max-width:46ch;margin-inline:auto;font-size:15px}
 
 .result{display:flex;flex-direction:column;gap:16px}
@@ -296,6 +304,7 @@ textarea#input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accen
   <span class="sep">·</span>
   <a href="methodology.html">Methodology</a>
   <a href="about.html">About &amp; data</a>
+  <span>If you see a mistake, please <a href="https://www.linkedin.com/in/azriehsan" target="_blank" rel="noopener noreferrer">tell Azri on LinkedIn</a> or <a href="https://github.com/azrirefik/mizan-checker/issues/new?title=Quran%20module" target="_blank" rel="noopener noreferrer">report it on GitHub</a>.</span>
   <span class="right">Uthmani text · Tanzil</span>
 </footer>
 
@@ -678,7 +687,7 @@ function verseRange(allSegs) {
 function renderSingle(text) {
   const trimmed = cleanQuranInput(text);
   if (!/[\u0600-\u06FF]/.test(trimmed)) {
-    document.getElementById('results').innerHTML = `<div class="empty"><h2>No Arabic text</h2><p>Paste the Arabic text, or the whole AI answer that quotes it.</p></div>`;
+    document.getElementById('results').innerHTML = `<div class="empty"><h2>No Arabic text</h2><p>Mizan compares the Arabic text only, not a translation. Ask the AI this question, then paste its answer here.</p><div class="ask">${ASK_FOR_ARABIC}</div><button class="btn primary" onclick="copyQuestion()">Copy this question</button></div>`;
     return;
   }
   const c = checkQuote(trimmed);
@@ -1263,6 +1272,8 @@ function copyText() {
   let text = ''; blocks.forEach(b => { text += b.textContent.trim() + '\n\n'; });
   navigator.clipboard.writeText(text.trim()).then(() => showToast('Results copied'));
 }
+const ASK_FOR_ARABIC = 'Give me the Arabic text of this verse, with the surah and ayah number.';
+function copyQuestion() { navigator.clipboard.writeText(ASK_FOR_ARABIC).then(() => showToast('Question copied')); }
 function showToast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1800); }
 
 // History

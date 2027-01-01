@@ -31,7 +31,7 @@ describe('the Hadith page', () => {
         const notice = 'The texts and grades were compared between data sources by computer. A hadith specialist has not reviewed them yet. If you see a mistake, please';
         expect(page.split(notice)).toHaveLength(2);
         expect(page.indexOf(notice)).toBeLessThan(page.indexOf('id="results"'));
-        expect(page).toContain("const report = (h) => `If you see a mistake, please ${out(issue(h), 'report it')}.`");
+        expect(page).toContain("const report = (h) => `If you see a mistake, please ${out(LINKEDIN, 'tell Azri on LinkedIn')} or ${out(issue(h), 'report it on GitHub')}.`");
         expect(page).toContain("${$('limits').innerHTML}<p>${report(");
     });
     it('says that nothing was checked when the data does not load', () => {
@@ -118,6 +118,53 @@ describe('the English, explanation and lessons', () => {
     it('say so when something goes wrong, and never load for ever', () => {
         expect(page).toContain('We could not show this part.');
         expect(page).toContain('fillDetails(m.id, safe(() => detailsHtml(m.details)))');
+    });
+});
+
+describe('a way to report a mistake without a GitHub account', () => {
+    it.each(['docs/hadith.html', 'docs/index.html', 'docs/about.html', 'docs/methodology.html'])('%s has both links', (f) => {
+        const html = read(f);
+        expect(html).toMatch(/mistake, please <a href="https:\/\/www\.linkedin\.com\/in\/azriehsan" target="_blank" rel="noopener noreferrer">tell Azri on LinkedIn<\/a> or <a href="https:\/\/github\.com\/azrirefik\/mizan-checker\/issues\/new[^"]*" target="_blank" rel="noopener noreferrer">report it on GitHub<\/a>\./);
+    });
+});
+
+describe('a text with no Arabic', () => {
+    // People often have only the English or Malay. They need to know what to ask for.
+    it('gives a question to copy on the Hadith page', () => {
+        const start = page.indexOf('function askHtml(');
+        const html = new Function('esc', `${page.slice(start, page.indexOf('\n}', start) + 2)}; return askHtml;`)((s: string) => s.replace(/</g, '&lt;'))(PAGE_TEXT.askForArabic);
+        expect(html).toContain(PAGE_TEXT.askForArabic);
+        expect(html).toContain('data-do="ask"');
+        expect(page).toContain("if (b.dataset.do === 'ask') copy(shown.ask, 'Question copied');");
+    });
+    it('gives a question to copy on the Quran page', () => {
+        const ask = 'Give me the Arabic text of this verse, with the surah and ayah number.';
+        expect(index).toContain(`const ASK_FOR_ARABIC = '${ask}';`);
+        const start = index.indexOf('function renderSingle(');
+        const out = { innerHTML: '' };
+        new Function('cleanQuranInput', 'document', 'ASK_FOR_ARABIC', `${index.slice(start, index.indexOf('\n}', start) + 2)}; renderSingle('With hardship comes ease');`)(
+            (s: string) => s, { getElementById: () => out }, ask
+        );
+        expect(out.innerHTML).toContain('No Arabic text');
+        expect(out.innerHTML).toContain(ask);
+        expect(out.innerHTML).toContain('onclick="copyQuestion()"');
+        expect(index).toContain("function copyQuestion() { navigator.clipboard.writeText(ASK_FOR_ARABIC).then(() => showToast('Question copied')); }");
+    });
+});
+
+describe('the picture of a shared link', () => {
+    it.each([['docs/hadith.html', 'share-hadith.png', 'https://azri.work/mizan-checker/hadith.html'], ['docs/index.html', 'share-quran.png', 'https://azri.work/mizan-checker/']])('%s has %s', (f, file, url) => {
+        const tag = (name: string) => new RegExp(`<meta (?:property|name)="${name}" content="([^"]*)">`).exec(read(f))?.[1];
+        expect(tag('og:image')).toBe(`https://azri.work/mizan-checker/${file}`);
+        expect(tag('og:url')).toBe(url);
+        expect(tag('og:type')).toBe('website');
+        expect(tag('og:image:alt')).toBeTruthy();
+        expect(tag('twitter:card')).toBe('summary_large_image');
+        const png = readFileSync(`docs/${file}`);
+        expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+        expect([tag('og:image:width'), tag('og:image:height')]).toEqual(['1200', '630']);
+        // WhatsApp may leave out a large picture.
+        expect(png.length).toBeLessThan(300_000);
     });
 });
 

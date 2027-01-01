@@ -64,6 +64,8 @@ export interface ResultView {
 }
 export interface PageView {
     message?: string;
+    /** A question for the AI, when the text has no Arabic */
+    ask?: string;
     summary?: string;
     notices: string[];
     results: ResultView[];
@@ -74,7 +76,8 @@ export const PAGE_TEXT = {
     outside: 'Text outside these quotes was not checked.',
     limit: (found: number, checked: number) => `Your text has ${found} quotes. Mizan checked the first ${checked}. Paste the others separately.`,
     markedAsVerse: 'The answer marks this as a Quran verse. Check it in the Quran module.',
-    noArabicHelp: 'Mizan compares the Arabic wording only. Ask the AI for the Arabic text, then paste it here.',
+    noArabicHelp: 'Mizan compares the Arabic wording only, not a translation. Ask the AI this question, then paste its answer here.',
+    askForArabic: 'Give me the full Arabic text of this hadith, and the name of the book it is from.',
 };
 
 export const BOOK_TEXT = {
@@ -319,7 +322,8 @@ const SHORT: Record<Wording, (n: number) => string> = {
 };
 
 export function pageView(text: string, res: CheckResult): PageView {
-    if (res.message) return { message: MESSAGE_TEXT[res.message], notices: res.message === 'no_arabic' ? [PAGE_TEXT.noArabicHelp] : [], results: [] };
+    if (res.message === 'no_arabic') return { message: MESSAGE_TEXT.no_arabic, notices: [PAGE_TEXT.noArabicHelp], ask: PAGE_TEXT.askForArabic, results: [] };
+    if (res.message) return { message: MESSAGE_TEXT[res.message], notices: [], results: [] };
     const results = res.results.map((r) => resultView(text, r, res.uncheckedText));
     const view: PageView = { notices: [], results };
     if (res.quotesFound > res.quotesChecked) view.notices.push(PAGE_TEXT.limit(res.quotesFound, res.quotesChecked));

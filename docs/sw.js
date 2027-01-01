@@ -13,7 +13,7 @@ const PRECACHE = [
   'index.html',
   'hadith.html',
   // npm run build:browser writes this number, and the same one in hadith.html
-  'mizan-hadith.js?v=92720b8d4cce',
+  'mizan-hadith.js?v=49ffbfbea1e1',
   'about.html',
   'methodology.html',
   'manifest.json',

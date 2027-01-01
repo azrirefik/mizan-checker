@@ -541,13 +541,21 @@ _BOOK_ARABIC = (
     f"(?<![{_ARABIC}])[وفبل]{{0,2}}(?:ال|ل)?(?:بخار[يى]|ترم[ذز][يى]|نسا[يى]{{1,2}}|بيهق[يى]|طبران[يى]|دارم[يى]"
     + f"|موطا(?:\\s+(?:الامام\\s+)?مالك)?|اب[ويا]\\s+داوو?د|ابن\\s+(?:ماج[هة]|حبان)|رياض\\s+الصالحين|متفق\\s+عليه)(?![{_ARABIC}])"
 )
-_LIST_LATIN = f"{_BOOK_LATIN}(?:.{{0,40}}[{_DIGITS}])?\\)?\\s*[,;/&]?\\s*(?:(?:and|dan|or)\\s+)?"
-_LIST_ARABIC = f"{_BOOK_ARABIC}(?:.{{0,40}}[{_DIGITS}])?\\)?\\s*[,\u060C;\u061B/]?\\s*(?:وايضا\\s+|و\\s*)?"
+_PART = (
+    """(?:[\\s(\\[{,\u060C:*_"\u201C\u201D'\u2018\u2019\u00AB\u00BB/#\u2013\u2014-]"""
+    + "|(?<![a-z])(?:(?:book of|kitab) (?!allah|god)[a-z]+(?:'[a-z]+)?(?:[ -](?!sura|quran|qur'an|verse|aya|allah|god|baqara|on |for |about |qs )[a-z]+(?:'[a-z]+)?){0,3}"
+    + f"|(?:book|bk|vol|volume|kitab|jilid|chapter)(?![a-z])\\.?(?:[\\s:(#]*[{_DIGITS}]{{1,5}}(?![{_DIGITS}:]))?"
+    + "|(?:no|nos|num|number|nombor|nomor|hadith|hadeeth|hadis|hadits)(?![a-z])\\.?)"
+    + f"|(?<![{_ARABIC}])(?:كتاب(?:\\s+(?!سور[هة]|(?:ال)?اي[هة]|(?:ال)?قران|الله|[ولبف]{{0,2}}(?:قال|قول|يقول|تعال[يى]))[{_ARABIC}]+){{1,4}}"
+    + f"|(?:رقم|برقم|(?:ال)?حديث|(?:ال)?جز\u0621|باب|(?:ال)?صفح[هة]|(?:ف[يى]\\s+)?(?:(?:ال)?صحيح|صحيحه|سننه|مسنده)|ج|ص)(?![{_ARABIC}])))"
+)
+_LIST_LATIN = f"{_BOOK_LATIN}(?:{_PART}{{0,12}}[{_DIGITS}][{_DIGITS}:,;\u060C\u061B\\s\u2013-]{{0,30}})?\\)?\\s*[,;/&]?\\s*(?:(?:and|dan|or)\\s+)?"
+_LIST_ARABIC = f"{_BOOK_ARABIC}(?:{_PART}{{0,12}}[{_DIGITS}][{_DIGITS}:,;\u060C\u061B\\s\u2013-]{{0,30}})?\\)?\\s*[,\u060C;\u061B/]?\\s*(?:وايضا\\s+|و\\s*)?"
 _LEAD_LATIN = (
-    "(?<![a-z])(?:(?:source|reference|ref|sumber)\\**\\s*:\\**\\s*|(?:sahih|saheeh|shahih|shohih|sohih|sunan|musnad|imam|riwayat|h\\.?\\s?r\\.?|oleh"
+    "(?<![a-z])(?:(?:source|reference|ref|sumber)\\**\\s*:\\**\\s*|(?:sahih|saheeh|shahih|shohih|sohih|sunan|musnad(?: of)?|imam|riwayat|h\\.?\\s?r\\.?|oleh"
     + "|hadith|hadeeth|hadis|hadits|(?:reported|narrated|recorded|collected|related|transmitted) by)\\s+)"
 )
-_LEAD_ARABIC = f"(?<![{_ARABIC}])(?:(?:(?:ال)?مصدر|(?:ال)?مرجع|الحديث|الاستشهاد)\\**\\s*:\\**\\s*|و?(?:صحيح[يى]?|سنن|مسند|الامام|رواه|اخرجه|(?:ال)?حديث)\\s+)"
+_LEAD_ARABIC = f"(?<![{_ARABIC}])(?:(?:(?:ال)?مصدر|(?:ال)?مرجع|الحديث|الاستشهاد)\\**\\s*:\\**\\s*|و?(?:صحيح[يى]?|سنن|مسند|الامام|رو[اي]ه|رو[يى]|اخرجه|(?:ال)?حديث)\\s+)"
 _OPENING = """^\\s*(?:[-\u2013\u2014*\u2022]\\s+)?|["\u201D\u00BB]\\s*[-\u2013\u2014]\\s*|[(\\[{]\\s*"""
 _MUSLIM = (
     f"(?:{_OPENING}|{_LEAD_LATIN}|{_LIST_LATIN}|(?<![a-z])in\\s+)muslim(?![a-z])"
@@ -557,16 +565,8 @@ _AHMAD = (
     f"(?:{_LEAD_LATIN}|{_LIST_LATIN})ahm[ae]d(?:\\s+(?:ibn|bin)\\s+hanbal)?(?![a-z])"
     + f"|(?:{_LEAD_ARABIC}|{_LIST_ARABIC})احمد(?:\\s+بن\\s+حنبل)?(?![{_ARABIC}])"
 )
-_BETWEEN = (
-    """(?:[\\s(\\[{,\u060C:*_"\u201C\u201D'\u2018\u2019\u00AB\u00BB/#\u2013\u2014-]"""
-    + "|(?<![a-z])(?:book of (?!allah|god)[a-z']+(?: (?!sura|quran|qur'an|verse|aya|allah|god)[a-z']+){0,3}"
-    + f"|(?:book|bk|vol|volume|kitab|jilid|chapter)(?![a-z])\\.?(?:[\\s:(#]*[{_DIGITS}]{{1,5}}(?![{_DIGITS}:]))?"
-    + "|(?:no|nos|num|number|nombor|nomor|hadith|hadeeth|hadis|hadits)(?![a-z])\\.?)"
-    + f"|(?<![{_ARABIC}])(?:كتاب(?:\\s+(?!سور[هة]|(?:ال)?اي[هة]|(?:ال)?قران|الله)[{_ARABIC}]+){{1,4}}"
-    + f"|(?:رقم|برقم|(?:ال)?حديث|(?:ال)?جز\u0621|باب|(?:ال)?صفح[هة]|(?:ف[يى]\\s+)?(?:(?:ال)?صحيح|صحيحه|سننه|مسنده)|ج|ص)(?![{_ARABIC}])))*$"
-)
 _HADITH_BOOK_BEFORE = re.compile(
-    f"(?:{_BOOK_LATIN}|{_BOOK_ARABIC}|{_MUSLIM}|{_AHMAD}){_BETWEEN}"
+    f"(?:{_BOOK_LATIN}|{_BOOK_ARABIC}|{_MUSLIM}|{_AHMAD}){_PART}*$"
 )
 
 
@@ -605,7 +605,27 @@ _BLESSINGS = {
         "جل وعلا",
     )
 }
-_AFTER_BLESSING = re.compile(r'[()\[\]:"\u201C\u201D\u00AB\u00BB\u060C,.]')
+_AFTER_BLESSING = re.compile(r'[()\[\]:"\u201C\u201D\u00AB\u00BB\uFD3E\uFD3F]')
+_BEFORE_NUMBER = re.compile(rf"[{_DIGITS}]{{1,3}}\s*:\s*[{_DIGITS}]")
+
+
+def is_blessing(text: str, start: int, end: int) -> bool:
+    """Is this part a blessing after a name?
+
+    "Umar (X) said" has a blessing. 'Allah says: "X" (98:8)' has a quote, and it is wrong, so it must be checked.
+    """
+    if norm_key(clean_quran_input(text[start:end])) not in _BLESSINGS:
+        return False
+    if text[start] in "\uFDFA\uFDFB":
+        return True
+    i = start - 1
+    while i >= max(0, start - 20) and (text[i].isspace() or text[i] in "([*_" or unicodedata.category(text[i]) in ("Mn", "Mc", "Me", "Cf")):
+        i -= 1
+    if i < max(0, start - 20) or not unicodedata.category(text[i]).startswith("L"):
+        return False
+    after = text[end:end + 20]
+    n = next((k for k, ch in enumerate(after) if unicodedata.category(ch)[0] in "LN"), 20)
+    return n > 8 or not _BEFORE_NUMBER.match(after, n)
 
 
 def find_quote_spans(text: str) -> list[tuple[int, int]]:
@@ -633,13 +653,17 @@ def find_quote_spans(text: str) -> list[tuple[int, int]]:
             sp[1] += 1
     # "The Prophet ﷺ: " before a quote is not a part of the quote.
     for sp in spans:
-        sign = _AFTER_BLESSING.search(text, sp[0], sp[1])
-        if sign and norm_key(clean_quran_input(text[sp[0]:sign.start()])) in _BLESSINGS:
-            following = _ARABIC_LETTER.search(text, sign.start(), sp[1])
+        if text[sp[0]] in "\uFDFA\uFDFB":
+            cut = sp[0] + 1
+        else:
+            sign = _AFTER_BLESSING.search(text, sp[0], sp[1])
+            cut = sign.start() if sign else sp[0]
+        if cut > sp[0] and is_blessing(text, sp[0], cut):
+            following = _ARABIC_LETTER.search(text, cut, sp[1])
             if following:
                 sp[0] = following.start()
     # "The Prophet ﷺ said" has no quote. A blessing that is the whole text is still checked.
-    rest = [sp for sp in spans if norm_key(clean_quran_input(text[sp[0]:sp[1]])) not in _BLESSINGS]
+    rest = [sp for sp in spans if not is_blessing(text, sp[0], sp[1])]
     if rest or any(not _ARABIC_BLOCK.match(ch) and unicodedata.category(ch).startswith("L") for ch in text):
         spans = rest
     multi = [sp for sp in spans if len(clean_quran_input(text[sp[0]:sp[1]]).split()) >= 2]

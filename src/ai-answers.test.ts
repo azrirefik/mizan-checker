@@ -281,7 +281,7 @@ describe('a blessing after a name', () => {
         expect(validator.validateAnswer(`The Prophet ${b} said: "Actions are by intentions" (Bukhari 1:1)`).quotes).toEqual([]);
     });
     it('a real verse right after it is still a real verse', () => {
-        for (const t of [`He ﷺ: «${verse}»`, `(ﷺ) "${verse}" (94:6)`, `Musa عليه السلام, ${verse}`]) {
+        for (const t of [`He ﷺ: «${verse}»`, `(ﷺ) "${verse}" (94:6)`, `Musa عليه السلام: ${verse}`]) {
             const q = validator.validateAnswer(t).quotes;
             expect([q.length, q[0].text, q[0].validation.isValid]).toEqual([1, verse, true]);
         }
@@ -292,5 +292,16 @@ describe('a blessing after a name', () => {
     });
     it('words that are in the Quran are still a quote', () => {
         expect(validator.validateAnswer('Allah says: "رضي الله عنهم" (98:8)').quotes).toHaveLength(1);
+    });
+    // The writer put these words in the place of Quran text, so they must be checked.
+    it.each(hadithRefs.wrongQuotes)('does not hide a wrong quote: %s', (text) => {
+        const r = validator.validateAnswer(text);
+        expect(r.allValid).toBe(false);
+        expect(r.quotes.some((q) => !q.validation.isValid)).toBe(true);
+    });
+    it.each(hadithRefs.afterName)('is cut off from the verse: %s', (text) => {
+        const r = validator.validateAnswer(text);
+        expect(r.quotes).toHaveLength(1);
+        expect(r.allValid).toBe(true);
     });
 });

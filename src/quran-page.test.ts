@@ -71,7 +71,7 @@ describe('a hadith number on the Quran page', () => {
     // The page has its own copy of the code that reads an answer. Run that copy.
     const cut = (a: string, b: string) => page.slice(page.indexOf(a), page.indexOf(b, page.indexOf(a)));
     const source = cut('// ---- AI answers', '\nfunction renderMatchResult(');
-    const real = new Set(['إن مع العسر يسرا']);
+    const real = new Set(['إن مع العسر يسرا', 'ورضوا عنه', 'قل هو الله أحد']);
     const run = new Function(
         'cleanQuranInput', 'checkQuote', 'surahCounts', 'versesData', 'normKey', 'wholeWordMatch', 'esc', 'hadithLine', 'getSurahName', 'renderShare',
         `${source}; return { findReferences, checkAnswer, renderAnswer };`
@@ -113,6 +113,14 @@ describe('a hadith number on the Quran page', () => {
         expect(html).not.toContain('checks out');
         expect(html).not.toContain('has a problem');
         expect(html).not.toContain('against the reference the answer gives');
+    });
+    it.each(hadithRefs.wrongQuotes)('a blessing in the place of Quran text is not hidden: %s', (text) => {
+        const html = run.renderAnswer(run.checkAnswer(text));
+        expect(html).toContain('Not in the Quran');
+        expect(html).toMatch(/ha(s|ve) a problem/);
+    });
+    it.each(hadithRefs.afterName)('a blessing after a name is cut off from the verse: %s', (text) => {
+        expect(run.renderAnswer(run.checkAnswer(text))).toContain('The quote checks out');
     });
     it('still says when a real verse has the wrong number', () => {
         expect(run.renderAnswer(run.checkAnswer('"إن مع العسر يسرا" (94:8)'))).toContain('The answer cites <strong>94:8</strong>, but that verse says:');

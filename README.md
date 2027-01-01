@@ -98,7 +98,7 @@ r.quotes.map((q) => [q.validation.reference, q.citedReference, q.referenceCheck]
 r.allValid; // false
 ```
 
-`referenceCheck` is `matches`, `mismatch` (the cited verse exists but does not contain the quote; `citedText` has what it really says), `not_found` (no such verse) or `none` (no verse reference given). A number after the name of a hadith book, like "Sahih al-Bukhari 1:1", is not a verse. It goes in `hadithReference` and is not checked.
+`referenceCheck` is `matches`, `mismatch` (the cited verse exists but does not contain the quote; `citedText` has what it really says), `not_found` (no such verse) or `none` (no verse reference given). A number after a hadith source, like "Sahih al-Bukhari 1:1", is not a verse. It goes in `hadithReference`, and `allValid` is `false` because no verse number was checked for that quote.
 
 ### With LLM output
 

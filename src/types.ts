@@ -189,7 +189,7 @@ export interface AnswerQuote {
      * - none: no surah:ayah given
      */
     referenceCheck: 'matches' | 'mismatch' | 'not_found' | 'none';
-    /** The number after the name of a hadith book, like "1:1" in "Sahih al-Bukhari 1:1". It is not a surah:ayah, so it is not checked. */
+    /** The number after a hadith source, like "1:1" in "Sahih al-Bukhari 1:1". It is not a surah:ayah, so no reference was checked for this quote. */
     hadithReference?: string;
     /** Uthmani text of the cited verse(s), when the reference exists */
     citedText?: string;
@@ -205,6 +205,6 @@ export interface AnswerQuote {
 export interface AnswerCheck {
     /** Each quote found, in order */
     quotes: AnswerQuote[];
-    /** True when there is at least one quote and every quote is real and correctly cited */
+    /** True when there is at least one quote, every quote is real, and no reference is wrong or left unchecked */
     allValid: boolean;
 }

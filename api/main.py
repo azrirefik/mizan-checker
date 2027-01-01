@@ -212,7 +212,7 @@ class AnswerQuote(BaseModel):
     cited_reference: str | None = None
     # "matches" | "mismatch" | "not_found" | "none"
     reference_check: str = "none"
-    # The number after the name of a hadith book, like "1:1" in "Sahih al-Bukhari 1:1". Not a verse, so not checked.
+    # The number after a hadith source, like "1:1" in "Sahih al-Bukhari 1:1". Not a verse, so not checked.
     hadith_reference: str | None = None
     cited_text: str | None = None
     cited_translation: str | None = None
@@ -519,9 +519,9 @@ def _to_int(s: str) -> int:
     return int("".join(str(unicodedata.digit(c)) for c in s))
 
 
-# Hadith book names. "(Sahih al-Bukhari 1:1)" is the number of a hadith, not of a verse.
+# Hadith sources. "(Sahih al-Bukhari 1:1)" is the number of a hadith, not of a verse.
 # They are compared with the text before the number, in lower case and without marks.
-# Muslim and Ahmad are also ordinary words, so they need a sign that a book is meant.
+# Muslim and Ahmad are also ordinary words, and Ahmad is a name in 61:6, so they need a sign that a book is meant.
 # docs/index.html, src/validator.ts and api/main.py have the same list.
 _ARABIC = "\u0621-\u064A"
 _QUOTE_MARK = "['\u2018\u2019`\u02BB-\u02BF\u00B4]?"
@@ -531,37 +531,49 @@ _BOOK_LATIN = (
     + "(?:ii?|ee|y)|(?:abu|abi|aboo|abou)[\\s-]+da"
     + _QUOTE_MARK
     + "a?w?(?:uu?|oo|ou)?d|ibn[iu]?[\\s-]+(?:maa?j[ae]h?|h?ibbaa?n)|ba[iy]haq(?:ii?|ee|y)"
-    + "|tabaraa?ni|daa?rimi|muwatt?aa?"
+    + "|tabaraa?ni|daa?rimi|muttafaq(?:un?)?\\s+"
+    + _QUOTE_MARK
+    + "ala[iy]h[ia]?|muwatt?aa?"
     + _QUOTE_MARK
     + "(?:\\s+(?:imam\\s+)?malik)?|riyadh?[a-z\\s'-]{0,6}sal[a-z]{3,8})(?![a-z])"
 )
 _BOOK_ARABIC = (
-    f"(?<![{_ARABIC}])[وفبل]{{0,2}}(?:ال|ل)?(?:بخار[يى]|ترم[ذز][يى]|نسا[يى]{{1,2}}"
-    + f"|بيهق[يى]|طبران[يى]|دارم[يى]|موطا|اب[ويا]\\s+داوو?د|ابن\\s+(?:ماج[هة]|حبان)|رياض\\s+الصالحين)(?![{_ARABIC}])"
+    f"(?<![{_ARABIC}])[وفبل]{{0,2}}(?:ال|ل)?(?:بخار[يى]|ترم[ذز][يى]|نسا[يى]{{1,2}}|بيهق[يى]|طبران[يى]|دارم[يى]"
+    + f"|موطا(?:\\s+(?:الامام\\s+)?مالك)?|اب[ويا]\\s+داوو?د|ابن\\s+(?:ماج[هة]|حبان)|رياض\\s+الصالحين|متفق\\s+عليه)(?![{_ARABIC}])"
 )
-_OPENING = """^|[(\\[{,\u060C:;\u061B/&*"\u201C\u201D\u00AB\u00BB|>]\\s*|(?:^|\\s)[-\u2013\u2014]\\s+"""
-_MUSLIM_LATIN = (
-    f"(?:{_OPENING}|(?<![a-z])(?:sahih|saheeh|shahih|shohih|sohih|sunan|musnad|imam|riwayat|hr\\.?|in|oleh|(?:reported|narrated|recorded|collected|related|transmitted) by)\\s+|[0-9]\\)?,?\\s*(?:and|dan|&)\\s*"
-    + f"|{_BOOK_LATIN}\\s*(?:and|dan|or|&)\\s*)(?:muslim|ahm[ae]d(?:\\s+(?:ibn|bin)\\s+hanbal)?)(?![a-z])"
+_LIST_LATIN = f"{_BOOK_LATIN}(?:.{{0,40}}[{_DIGITS}])?\\)?\\s*[,;/&]?\\s*(?:(?:and|dan|or)\\s+)?"
+_LIST_ARABIC = f"{_BOOK_ARABIC}(?:.{{0,40}}[{_DIGITS}])?\\)?\\s*[,\u060C;\u061B/]?\\s*(?:وايضا\\s+|و\\s*)?"
+_LEAD_LATIN = (
+    "(?<![a-z])(?:(?:source|reference|ref|sumber)\\**\\s*:\\**\\s*|(?:sahih|saheeh|shahih|shohih|sohih|sunan|musnad|imam|riwayat|h\\.?\\s?r\\.?|oleh"
+    + "|hadith|hadeeth|hadis|hadits|(?:reported|narrated|recorded|collected|related|transmitted) by)\\s+)"
 )
-_MUSLIM_ARABIC = (
-    f"(?:{_OPENING}|(?<![{_ARABIC}])و?(?:صحيح[يى]?|سنن|مسند|الامام|رواه|اخرجه|عند|ف[يى]|(?:ال)?حديث)\\s+|[0-9]\\)?\u060C?\\s*(?=و)"
-    + f"|{_BOOK_ARABIC}\\s+)(?:و\\s*)?(?:(?:ال)?مسلم|احمد(?:\\s+بن\\s+حنبل)?)(?![{_ARABIC}])"
+_LEAD_ARABIC = f"(?<![{_ARABIC}])(?:(?:(?:ال)?مصدر|(?:ال)?مرجع|الحديث|الاستشهاد)\\**\\s*:\\**\\s*|و?(?:صحيح[يى]?|سنن|مسند|الامام|رواه|اخرجه|(?:ال)?حديث)\\s+)"
+_OPENING = """^\\s*(?:[-\u2013\u2014*\u2022]\\s+)?|["\u201D\u00BB]\\s*[-\u2013\u2014]\\s*|[(\\[{]\\s*"""
+_MUSLIM = (
+    f"(?:{_OPENING}|{_LEAD_LATIN}|{_LIST_LATIN}|(?<![a-z])in\\s+)muslim(?![a-z])"
+    + f"|(?:{_OPENING}|{_LEAD_ARABIC}|{_LIST_ARABIC}|(?<![{_ARABIC}])و?(?:عند|ف[يى])\\s+)(?:ال)?مسلم(?![{_ARABIC}])"
+)
+_AHMAD = (
+    f"(?:{_LEAD_LATIN}|{_LIST_LATIN})ahm[ae]d(?:\\s+(?:ibn|bin)\\s+hanbal)?(?![a-z])"
+    + f"|(?:{_LEAD_ARABIC}|{_LIST_ARABIC})احمد(?:\\s+بن\\s+حنبل)?(?![{_ARABIC}])"
 )
 _BETWEEN = (
-    """(?:[\\s(\\[{,\u060C:*_"\u201C\u201D'\u2018\u2019\u00AB\u00BB/#|>~\u2013\u2014-]"""
-    + "|(?<![a-z])(?:book of [a-z]+|(?:no|nos|number|nombor|nomor|hadith|hadeeth|hadis|hadits|book|bk|vol|volume|kitab|jilid|chapter)(?![a-z])\\.?(?:[\\s:(#]*[0-9]{1,5}(?![0-9:]))?)"
-    + f"|(?<![{_ARABIC}])(?:كتاب\\s+(?!الله)[{_ARABIC}]+|(?:رقم|برقم|(?:ال)?حديث|(?:ال)?جز\u0621|باب|(?:ال)?صفح[هة]|(?:ف[يى]\\s+)?(?:(?:ال)?صحيح|صحيحه|سننه|مسنده)|ج|ص)(?![{_ARABIC}])))*$"
+    """(?:[\\s(\\[{,\u060C:*_"\u201C\u201D'\u2018\u2019\u00AB\u00BB/#\u2013\u2014-]"""
+    + "|(?<![a-z])(?:book of (?!allah|god)[a-z']+(?: (?!sura|quran|qur'an|verse|aya|allah|god)[a-z']+){0,3}"
+    + f"|(?:book|bk|vol|volume|kitab|jilid|chapter)(?![a-z])\\.?(?:[\\s:(#]*[{_DIGITS}]{{1,5}}(?![{_DIGITS}:]))?"
+    + "|(?:no|nos|num|number|nombor|nomor|hadith|hadeeth|hadis|hadits)(?![a-z])\\.?)"
+    + f"|(?<![{_ARABIC}])(?:كتاب(?:\\s+(?!سور[هة]|(?:ال)?اي[هة]|(?:ال)?قران|الله)[{_ARABIC}]+){{1,4}}"
+    + f"|(?:رقم|برقم|(?:ال)?حديث|(?:ال)?جز\u0621|باب|(?:ال)?صفح[هة]|(?:ف[يى]\\s+)?(?:(?:ال)?صحيح|صحيحه|سننه|مسنده)|ج|ص)(?![{_ARABIC}])))*$"
 )
 _HADITH_BOOK_BEFORE = re.compile(
-    f"(?:{_BOOK_LATIN}|{_BOOK_ARABIC}|{_MUSLIM_LATIN}|{_MUSLIM_ARABIC}){_BETWEEN}"
+    f"(?:{_BOOK_LATIN}|{_BOOK_ARABIC}|{_MUSLIM}|{_AHMAD}){_BETWEEN}"
 )
 
 
 def follows_hadith_book(text: str, index: int) -> bool:
-    """Does the name of a hadith book stand right before this position, on the same line?"""
+    """Does a hadith source stand right before this position, on the same line?"""
     line = unicodedata.normalize("NFKD", text[max(0, index - 90):index].split("\n")[-1])
-    return bool(_HADITH_BOOK_BEFORE.search("".join(c for c in line if not unicodedata.category(c).startswith("M")).lower()))
+    return bool(_HADITH_BOOK_BEFORE.search("".join(c for c in line if unicodedata.category(c)[0] != "M" and unicodedata.category(c) != "Cf").lower()))
 
 
 def find_references(text: str) -> list[tuple[str, int, int, bool]]:
@@ -572,6 +584,28 @@ def find_references(text: str) -> list[tuple[str, int, int, bool]]:
         raw = f"{_to_int(a)}:{_to_int(b)}" + (f"-{_to_int(c)}" if c else "")
         out.append((raw, m.start(), m.end(), follows_hadith_book(text, m.start())))
     return out
+
+
+# Blessings after a name. Their words are not in the Quran in this order, and they are not a quote.
+_BLESSINGS = {
+    norm_key(b)
+    for b in (
+        "صلى الله عليه وسلم",
+        "صلى الله عليه وآله وسلم",
+        "صلى الله عليه وعلى آله وسلم",
+        "عليه الصلاة والسلام",
+        "عليه السلام",
+        "عليها السلام",
+        "عليهم السلام",
+        "رضي الله عنه",
+        "رضي الله عنها",
+        "رضي الله عنهما",
+        "عز وجل",
+        "جل جلاله",
+        "جل وعلا",
+    )
+}
+_AFTER_BLESSING = re.compile(r'[()\[\]:"\u201C\u201D\u00AB\u00BB\u060C,.]')
 
 
 def find_quote_spans(text: str) -> list[tuple[int, int]]:
@@ -597,6 +631,17 @@ def find_quote_spans(text: str) -> list[tuple[int, int]]:
     for sp in spans:
         while sp[1] < len(text) and unicodedata.category(text[sp[1]]).startswith("M"):
             sp[1] += 1
+    # "The Prophet ﷺ: " before a quote is not a part of the quote.
+    for sp in spans:
+        sign = _AFTER_BLESSING.search(text, sp[0], sp[1])
+        if sign and norm_key(clean_quran_input(text[sp[0]:sign.start()])) in _BLESSINGS:
+            following = _ARABIC_LETTER.search(text, sign.start(), sp[1])
+            if following:
+                sp[0] = following.start()
+    # "The Prophet ﷺ said" has no quote. A blessing that is the whole text is still checked.
+    rest = [sp for sp in spans if norm_key(clean_quran_input(text[sp[0]:sp[1]])) not in _BLESSINGS]
+    if rest or any(not _ARABIC_BLOCK.match(ch) and unicodedata.category(ch).startswith("L") for ch in text):
+        spans = rest
     multi = [sp for sp in spans if len(clean_quran_input(text[sp[0]:sp[1]]).split()) >= 2]
     return [tuple(sp) for sp in (multi or spans)]
 
@@ -697,7 +742,7 @@ def validate_answer(text: str) -> AnswerCheck:
                 q.reference_check = "matches" if citation_fits(quote_text, rng) else "mismatch"
         quotes.append(q)
     all_valid = bool(quotes) and all(
-        q.validation.is_valid and q.reference_check in ("matches", "none") for q in quotes
+        q.validation.is_valid and not q.hadith_reference and q.reference_check in ("matches", "none") for q in quotes
     )
     return AnswerCheck(quotes=quotes, all_valid=all_valid)
 

@@ -101,3 +101,12 @@ def test_a_number_after_a_hadith_book_is_not_a_verse():
     for place in cases["quran"]:
         q = validate_answer(f'"{verse}" ' + place.replace("{}", "2:255")).quotes[0]
         assert (q.cited_reference, q.reference_check, q.hadith_reference) == ("2:255", "mismatch", None), place
+    assert validate_answer(f'"{verse}" (Sahih al-Bukhari 65:4; Quran 94:7)').all_valid is False
+
+
+def test_a_blessing_after_a_name_is_not_a_quote():
+    for b in ("ﷺ", "(صلى الله عليه وسلم)", "(عليه السلام)", "(رضي الله عنه)"):
+        r = validate_answer(f'Allah told the Prophet {b}: "إن مع العسر يسرا" (94:6)')
+        assert (len(r.quotes), r.all_valid) == (1, True), b
+        assert validate_answer(f'The Prophet {b} said: "Actions are by intentions"').quotes == [], b
+    assert len(validate_answer("صلى الله عليه وسلم").quotes) == 1

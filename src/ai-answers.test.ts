@@ -255,4 +255,42 @@ describe('a number after the name of a hadith book', () => {
         expect(spans('(Bukhari 1:1)')).toEqual(spans('(Number 1:1)'));
         expect(spans('(Bukhari 1:1)')).toHaveLength(2);
     });
+    // The number of the verse can stand next to it, so the answer is not called correct.
+    it.each([
+        `"${verse}" (Sahih al-Bukhari 65:4; Quran 94:7)`,
+        `Sahih al-Bukhari 65:4 explains this verse. Allah says: "${verse}" (94:7)`,
+        `In Quran 94:7 (see also Sahih al-Bukhari 65:4), Allah says: "${verse}"`,
+    ])('a hadith number never makes a wrong verse number correct: %s', (text) => {
+        const r = validator.validateAnswer(text);
+        expect(r.quotes[0].validation.isValid).toBe(true);
+        expect(r.allValid).toBe(false);
+    });
+});
+
+describe('a blessing after a name', () => {
+    const verse = 'إن مع العسر يسرا';
+    it.each(hadithRefs.blessings)('%s is not in the Quran, and is not a quote', (b) => {
+        expect(validator.validate(b).isValid).toBe(false);
+        expect(validator.validateAnswer(`He (${b}) said this.`).quotes).toEqual([]);
+    });
+    it.each(['ﷺ', '(ﷺ)', '(صلى الله عليه وسلم)', '(صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ)', '(عليه السلام)', '(رضي الله عنه)'])('%s is not a quote', (b) => {
+        const r = validator.validateAnswer(`Allah told the Prophet ${b}: "${verse}" (94:6)`);
+        expect(r.quotes.map((q) => q.text)).toEqual([verse]);
+        expect(r.quotes[0].referenceCheck).toBe('matches');
+        expect(r.allValid).toBe(true);
+        expect(validator.validateAnswer(`The Prophet ${b} said: "Actions are by intentions" (Bukhari 1:1)`).quotes).toEqual([]);
+    });
+    it('a real verse right after it is still a real verse', () => {
+        for (const t of [`He ﷺ: «${verse}»`, `(ﷺ) "${verse}" (94:6)`, `Musa عليه السلام, ${verse}`]) {
+            const q = validator.validateAnswer(t).quotes;
+            expect([q.length, q[0].text, q[0].validation.isValid]).toEqual([1, verse, true]);
+        }
+    });
+    it('is still checked when it is the whole text, or a part of a longer quote', () => {
+        expect(validator.validateAnswer('صلى الله عليه وسلم').quotes).toHaveLength(1);
+        expect(validator.validateAnswer(`He said: "قال رسول الله ﷺ إنما الأعمال بالنيات"`).quotes[0].text).toContain('ﷺ');
+    });
+    it('words that are in the Quran are still a quote', () => {
+        expect(validator.validateAnswer('Allah says: "رضي الله عنهم" (98:8)').quotes).toHaveLength(1);
+    });
 });

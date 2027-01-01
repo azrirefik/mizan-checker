@@ -100,13 +100,25 @@ describe('a hadith number on the Quran page', () => {
         expect(html).toContain('Is this a hadith?');
         expect(html).not.toContain('The answer cites');
         expect(html).not.toContain(versesData[0].text);
-        expect(html).toContain('<strong>1:1</strong> comes after the name of a hadith book, so Mizan did not read it as a surah and ayah.');
+        expect(html).toContain('<strong>1:1</strong> comes after a hadith source, so Mizan did not read it as a surah and ayah. No verse number was checked for this quote.');
+    });
+    it.each([
+        ['"إن مع العسر يسرا" (Sahih al-Bukhari 65:4; Quran 94:7)', 'Real verse, number not checked'],
+        ['"إن مع العسر يسرا" (Bukhari 65:4) "إن مع العسر يسرا" (94:6)', 'All 2 quotes are real verses, but not every number was checked'],
+    ])('is not green when a real verse has only a hadith number: %s', (text, badge) => {
+        const html = run.renderAnswer(run.checkAnswer(text));
+        expect(html).toContain(badge);
+        expect(html).toContain('badge warn');
+        expect(html).not.toContain('check out');
+        expect(html).not.toContain('checks out');
+        expect(html).not.toContain('has a problem');
+        expect(html).not.toContain('against the reference the answer gives');
     });
     it('still says when a real verse has the wrong number', () => {
         expect(run.renderAnswer(run.checkAnswer('"إن مع العسر يسرا" (94:8)'))).toContain('The answer cites <strong>94:8</strong>, but that verse says:');
     });
-    it('has the same list of book names as the package', () => {
-        const rule = (s: string) => s.slice(s.indexOf('// Hadith book names'), s.indexOf('// End of hadith book names')).replace(/^\s+/gm, '');
+    it('has the same list of hadith sources as the package', () => {
+        const rule = (s: string) => s.slice(s.indexOf('// Hadith sources'), s.indexOf('// End of hadith sources')).replace(/^\s+/gm, '');
         expect(rule(page).length).toBeGreaterThan(500);
         expect(rule(page)).toBe(rule(readFileSync('src/validator.ts', 'utf8')));
     });

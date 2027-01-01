@@ -140,11 +140,9 @@ describe('a text with no Arabic', () => {
     it('gives a question to copy on the Quran page', () => {
         const ask = 'Give me the Arabic text of this verse, with the surah and ayah number.';
         expect(index).toContain(`const ASK_FOR_ARABIC = '${ask}';`);
-        const start = index.indexOf('function renderSingle(');
+        const start = index.indexOf('function renderNoArabic(');
         const out = { innerHTML: '' };
-        new Function('cleanQuranInput', 'document', 'ASK_FOR_ARABIC', `${index.slice(start, index.indexOf('\n}', start) + 2)}; renderSingle('With hardship comes ease');`)(
-            (s: string) => s, { getElementById: () => out }, ask
-        );
+        new Function('document', 'ASK_FOR_ARABIC', `${index.slice(start, index.indexOf('\n}', start) + 2)}; renderNoArabic();`)({ getElementById: () => out }, ask);
         expect(out.innerHTML).toContain('No Arabic text');
         expect(out.innerHTML).toContain(ask);
         expect(out.innerHTML).toContain('onclick="copyQuestion()"');
@@ -169,12 +167,12 @@ describe('the picture of a shared link', () => {
 });
 
 describe('the Quran page', () => {
-    // The engine as it was before the Hadith module, plus the rule that "Bukhari 1:1" is not a verse number.
+    // The engine as it was before the Hadith module, plus two rules: "Bukhari 1:1" is not a verse number, and a blessing after a name is not a quote.
     it('has the engine that was checked, byte for byte', () => {
         const cut = (a: string, b: string) => index.slice(index.indexOf(a), index.indexOf(b, index.indexOf(a)));
         const engine =
             cut('let verseMap = null', 'function renderSingle(') + cut('// ---- AI answers', 'function renderAnswer(') + cut('function analyzeFabrication(', 'function clearAll()');
-        expect(createHash('sha256').update(engine).digest('hex')).toBe('0dddc56800c72a031f6bc2281b951031447db831910c62e381e52263474707ed');
+        expect(createHash('sha256').update(engine).digest('hex')).toBe('be20575e8ff48f86facee0cd4067f2d1ac1fede7f4436902c35cac6e494a8b07');
     });
     it('has the switch and one line to the Hadith module', () => {
         expect(index).toContain('<a href="hadith.html">Hadith</a>');

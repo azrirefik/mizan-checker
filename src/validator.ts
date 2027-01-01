@@ -119,38 +119,51 @@ const toAscii = (s: string) =>
     s.replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
         .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
 
-// Hadith book names. "(Sahih al-Bukhari 1:1)" is the number of a hadith, not of a verse.
+// Hadith sources. "(Sahih al-Bukhari 1:1)" is the number of a hadith, not of a verse.
 // They are compared with the text before the number, in lower case and without marks.
-// Muslim and Ahmad are also ordinary words, so they need a sign that a book is meant.
+// Muslim and Ahmad are also ordinary words, and Ahmad is a name in 61:6, so they need a sign that a book is meant.
 // docs/index.html, src/validator.ts and api/main.py have the same list.
 const ARABIC = '\u0621-\u064A';
 const QUOTE_MARK = "['\u2018\u2019`\u02BB-\u02BF\u00B4]?";
 const BOOK_LATIN =
     '(?<![a-z])(?:al|an|at)?(?:b(?:u|ou|o)(?:kh|k|ch)aa?r(?:ii?|ee|y)|t[iue]rm[ie](?:dh|dz|th|d|z)(?:ii?|ee|y)|nasaa?' + QUOTE_MARK +
     '(?:ii?|ee|y)|(?:abu|abi|aboo|abou)[\\s-]+da' + QUOTE_MARK + 'a?w?(?:uu?|oo|ou)?d|ibn[iu]?[\\s-]+(?:maa?j[ae]h?|h?ibbaa?n)|ba[iy]haq(?:ii?|ee|y)' +
-    '|tabaraa?ni|daa?rimi|muwatt?aa?' + QUOTE_MARK + "(?:\\s+(?:imam\\s+)?malik)?|riyadh?[a-z\\s'-]{0,6}sal[a-z]{3,8})(?![a-z])";
+    '|tabaraa?ni|daa?rimi|muttafaq(?:un?)?\\s+' + QUOTE_MARK + 'ala[iy]h[ia]?|muwatt?aa?' + QUOTE_MARK +
+    "(?:\\s+(?:imam\\s+)?malik)?|riyadh?[a-z\\s'-]{0,6}sal[a-z]{3,8})(?![a-z])";
 const BOOK_ARABIC =
-    `(?<![${ARABIC}])[وفبل]{0,2}(?:ال|ل)?(?:بخار[يى]|ترم[ذز][يى]|نسا[يى]{1,2}` +
-    `|بيهق[يى]|طبران[يى]|دارم[يى]|موطا|اب[ويا]\\s+داوو?د|ابن\\s+(?:ماج[هة]|حبان)|رياض\\s+الصالحين)(?![${ARABIC}])`;
-const OPENING = '^|[(\\[{,\u060C:;\u061B/&*"\u201C\u201D\u00AB\u00BB|>]\\s*|(?:^|\\s)[-\u2013\u2014]\\s+';
-const MUSLIM_LATIN =
-    `(?:${OPENING}|(?<![a-z])(?:sahih|saheeh|shahih|shohih|sohih|sunan|musnad|imam|riwayat|hr\\.?|in|oleh|(?:reported|narrated|recorded|collected|related|transmitted) by)\\s+|[0-9]\\)?,?\\s*(?:and|dan|&)\\s*` +
-    `|${BOOK_LATIN}\\s*(?:and|dan|or|&)\\s*)(?:muslim|ahm[ae]d(?:\\s+(?:ibn|bin)\\s+hanbal)?)(?![a-z])`;
-const MUSLIM_ARABIC =
-    `(?:${OPENING}|(?<![${ARABIC}])و?(?:صحيح[يى]?|سنن|مسند|الامام|رواه|اخرجه|عند|ف[يى]|(?:ال)?حديث)\\s+|[0-9]\\)?\u060C?\\s*(?=و)` +
-    `|${BOOK_ARABIC}\\s+)(?:و\\s*)?(?:(?:ال)?مسلم|احمد(?:\\s+بن\\s+حنبل)?)(?![${ARABIC}])`;
+    `(?<![${ARABIC}])[وفبل]{0,2}(?:ال|ل)?(?:بخار[يى]|ترم[ذز][يى]|نسا[يى]{1,2}|بيهق[يى]|طبران[يى]|دارم[يى]` +
+    `|موطا(?:\\s+(?:الامام\\s+)?مالك)?|اب[ويا]\\s+داوو?د|ابن\\s+(?:ماج[هة]|حبان)|رياض\\s+الصالحين|متفق\\s+عليه)(?![${ARABIC}])`;
+// "Bukhari and Muslim", "Bukhari 1:1, Muslim"
+const LIST_LATIN = `${BOOK_LATIN}(?:.{0,40}[${DIGITS}])?\\)?\\s*[,;/&]?\\s*(?:(?:and|dan|or)\\s+)?`;
+const LIST_ARABIC = `${BOOK_ARABIC}(?:.{0,40}[${DIGITS}])?\\)?\\s*[,\u060C;\u061B/]?\\s*(?:وايضا\\s+|و\\s*)?`;
+const LEAD_LATIN =
+    '(?<![a-z])(?:(?:source|reference|ref|sumber)\\**\\s*:\\**\\s*|(?:sahih|saheeh|shahih|shohih|sohih|sunan|musnad|imam|riwayat|h\\.?\\s?r\\.?|oleh' +
+    '|hadith|hadeeth|hadis|hadits|(?:reported|narrated|recorded|collected|related|transmitted) by)\\s+)';
+const LEAD_ARABIC =
+    `(?<![${ARABIC}])(?:(?:(?:ال)?مصدر|(?:ال)?مرجع|الحديث|الاستشهاد)\\**\\s*:\\**\\s*|و?(?:صحيح[يى]?|سنن|مسند|الامام|رواه|اخرجه|(?:ال)?حديث)\\s+)`;
+const OPENING = '^\\s*(?:[-\u2013\u2014*\u2022]\\s+)?|["\u201D\u00BB]\\s*[-\u2013\u2014]\\s*|[(\\[{]\\s*';
+const MUSLIM =
+    `(?:${OPENING}|${LEAD_LATIN}|${LIST_LATIN}|(?<![a-z])in\\s+)muslim(?![a-z])` +
+    `|(?:${OPENING}|${LEAD_ARABIC}|${LIST_ARABIC}|(?<![${ARABIC}])و?(?:عند|ف[يى])\\s+)(?:ال)?مسلم(?![${ARABIC}])`;
+const AHMAD =
+    `(?:${LEAD_LATIN}|${LIST_LATIN})ahm[ae]d(?:\\s+(?:ibn|bin)\\s+hanbal)?(?![a-z])` +
+    `|(?:${LEAD_ARABIC}|${LIST_ARABIC})احمد(?:\\s+بن\\s+حنبل)?(?![${ARABIC}])`;
 // What may stand between the name and the number: signs, "Book 1", "no.", "كتاب الايمان", "حديث رقم".
+// Not "no. 5010, 2:255": the hadith has its number, so the pair is something else.
 const BETWEEN =
-    '(?:[\\s(\\[{,\u060C:*_"\u201C\u201D\'\u2018\u2019\u00AB\u00BB/#|>~\u2013\u2014-]' +
-    '|(?<![a-z])(?:book of [a-z]+|(?:no|nos|number|nombor|nomor|hadith|hadeeth|hadis|hadits|book|bk|vol|volume|kitab|jilid|chapter)(?![a-z])\\.?(?:[\\s:(#]*[0-9]{1,5}(?![0-9:]))?)' +
-    `|(?<![${ARABIC}])(?:كتاب\\s+(?!الله)[${ARABIC}]+|(?:رقم|برقم|(?:ال)?حديث|(?:ال)?جز\u0621|باب|(?:ال)?صفح[هة]|(?:ف[يى]\\s+)?(?:(?:ال)?صحيح|صحيحه|سننه|مسنده)|ج|ص)(?![${ARABIC}])))*$`;
-const HADITH_BOOK_BEFORE = new RegExp(`(?:${BOOK_LATIN}|${BOOK_ARABIC}|${MUSLIM_LATIN}|${MUSLIM_ARABIC})${BETWEEN}`);
-// End of hadith book names.
+    '(?:[\\s(\\[{,\u060C:*_"\u201C\u201D\'\u2018\u2019\u00AB\u00BB/#\u2013\u2014-]' +
+    "|(?<![a-z])(?:book of (?!allah|god)[a-z']+(?: (?!sura|quran|qur'an|verse|aya|allah|god)[a-z']+){0,3}" +
+    `|(?:book|bk|vol|volume|kitab|jilid|chapter)(?![a-z])\\.?(?:[\\s:(#]*[${DIGITS}]{1,5}(?![${DIGITS}:]))?` +
+    '|(?:no|nos|num|number|nombor|nomor|hadith|hadeeth|hadis|hadits)(?![a-z])\\.?)' +
+    `|(?<![${ARABIC}])(?:كتاب(?:\\s+(?!سور[هة]|(?:ال)?اي[هة]|(?:ال)?قران|الله)[${ARABIC}]+){1,4}` +
+    `|(?:رقم|برقم|(?:ال)?حديث|(?:ال)?جز\u0621|باب|(?:ال)?صفح[هة]|(?:ف[يى]\\s+)?(?:(?:ال)?صحيح|صحيحه|سننه|مسنده)|ج|ص)(?![${ARABIC}])))*$`;
+const HADITH_BOOK_BEFORE = new RegExp(`(?:${BOOK_LATIN}|${BOOK_ARABIC}|${MUSLIM}|${AHMAD})${BETWEEN}`);
+// End of hadith sources.
 
-/** Does the name of a hadith book stand right before this position, on the same line? */
+/** Does a hadith source stand right before this position, on the same line? */
 function followsHadithBook(text: string, index: number): boolean {
     const line = text.slice(Math.max(0, index - 90), index).split('\n').pop()!;
-    return HADITH_BOOK_BEFORE.test(line.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase());
+    return HADITH_BOOK_BEFORE.test(line.normalize('NFKD').replace(/[\p{M}\p{Cf}]/gu, '').toLowerCase());
 }
 
 interface FoundReference {
@@ -170,6 +183,26 @@ function findReferences(text: string): FoundReference[] {
     }
     return out;
 }
+
+/** Blessings after a name. Their words are not in the Quran in this order, and they are not a quote. */
+const BLESSINGS = new Set(
+    [
+        'صلى الله عليه وسلم',
+        'صلى الله عليه وآله وسلم',
+        'صلى الله عليه وعلى آله وسلم',
+        'عليه الصلاة والسلام',
+        'عليه السلام',
+        'عليها السلام',
+        'عليهم السلام',
+        'رضي الله عنه',
+        'رضي الله عنها',
+        'رضي الله عنهما',
+        'عز وجل',
+        'جل جلاله',
+        'جل وعلا',
+    ].map(verseLookupKey)
+);
+const AFTER_BLESSING = /[()[\]:"\u201C\u201D\u00AB\u00BB\u060C,.]/;
 
 /**
  * Spans of Arabic text that read as separate quotes. A span ends where a
@@ -199,10 +232,20 @@ function findQuoteSpans(text: string): Array<{ start: number; end: number }> {
     if (start !== -1) spans.push({ start, end });
     // Include combining marks (harakat) right after the last letter.
     for (const s of spans) while (s.end < text.length && /\p{M}/u.test(text[s.end])) s.end++;
-    const words = (s: { start: number; end: number }) =>
-        cleanQuranInput(text.slice(s.start, s.end)).split(' ').filter(Boolean).length;
-    const multi = spans.filter((s) => words(s) >= 2);
-    return multi.length > 0 ? multi : spans;
+    const clean = (s: { start: number; end: number }) => cleanQuranInput(text.slice(s.start, s.end));
+    // "The Prophet ﷺ: " before a quote is not a part of the quote.
+    for (const s of spans) {
+        const chunk = text.slice(s.start, s.end);
+        const sign = chunk.search(AFTER_BLESSING);
+        if (sign < 1 || !BLESSINGS.has(verseLookupKey(cleanQuranInput(chunk.slice(0, sign))))) continue;
+        const next = chunk.slice(sign).search(ARABIC_LETTER);
+        if (next > 0) s.start += sign + next;
+    }
+    // "The Prophet ﷺ said" has no quote. A blessing that is the whole text is still checked.
+    const rest = spans.filter((s) => !BLESSINGS.has(verseLookupKey(clean(s))));
+    const quotes = rest.length > 0 || [...text].some((ch) => !ARABIC_BLOCK.test(ch) && OTHER_LETTER.test(ch)) ? rest : spans;
+    const multi = quotes.filter((s) => clean(s).split(' ').filter(Boolean).length >= 2);
+    return multi.length > 0 ? multi : quotes;
 }
 
 /** The lines of a span, each trimmed to its Arabic text. */
@@ -805,7 +848,7 @@ export class QuranValidator {
             allValid:
                 quotes.length > 0 &&
                 quotes.every(
-                    (q) => q.validation.isValid && (q.referenceCheck === 'matches' || q.referenceCheck === 'none')
+                    (q) => q.validation.isValid && !q.hadithReference && (q.referenceCheck === 'matches' || q.referenceCheck === 'none')
                 ),
         };
     }

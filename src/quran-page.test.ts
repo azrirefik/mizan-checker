@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import versesData from '../data/quran-verses.min.json';
+import hadithRefs from '../test-data/hadith-references.json';
 
 const page = readFileSync('docs/index.html', 'utf8');
 
@@ -62,5 +64,50 @@ describe('the Quran page on a phone', () => {
     it('uses the same check for the button, the examples, the history and links', () => {
         expect(page.match(/(?<!function )\bvalidate\(\)/g)).toHaveLength(1);
         expect(page.match(/(?<!function )\bcheckInput\(\)/g)).toHaveLength(5);
+    });
+});
+
+describe('a hadith number on the Quran page', () => {
+    // The page has its own copy of the code that reads an answer. Run that copy.
+    const cut = (a: string, b: string) => page.slice(page.indexOf(a), page.indexOf(b, page.indexOf(a)));
+    const source = cut('// ---- AI answers', '\nfunction renderMatchResult(');
+    const real = new Set(['إن مع العسر يسرا']);
+    const run = new Function(
+        'cleanQuranInput', 'checkQuote', 'surahCounts', 'versesData', 'normKey', 'wholeWordMatch', 'esc', 'hadithLine', 'getSurahName', 'renderShare',
+        `${source}; return { findReferences, checkAnswer, renderAnswer };`
+    )(
+        (s: string) => s.replace(/[^\u0621-\u064A\s]/g, '').replace(/\s+/g, ' ').trim(),
+        (s: string) => (real.has(s) ? { valid: true, kind: 'match', refs: ['94:6'] } : { valid: false, kind: 'none', fab: { words: [] } }),
+        new Map([[1, 7], [2, 286], [94, 8]]),
+        versesData,
+        (s: string) => s,
+        (a: string, b: string) => a.includes(b),
+        (s: string) => s,
+        () => '<p>Is this a hadith?</p>',
+        () => null,
+        () => ''
+    ) as { findReferences(t: string): { raw: string; hadith: boolean }[]; checkAnswer(t: string): any[]; renderAnswer(q: any[]): string };
+
+    it.each(hadithRefs.hadith)('%s is a hadith number', (place) => {
+        expect(run.findReferences(place.replace('{}', '2:255')).pop()).toMatchObject({ raw: '2:255', hadith: true });
+    });
+    it.each(hadithRefs.quran)('%s is a surah and ayah', (place) => {
+        expect(run.findReferences(place.replace('{}', '2:255')).pop()).toMatchObject({ raw: '2:255', hadith: false });
+    });
+    it('does not say that Bukhari 1:1 is the Fatihah', () => {
+        const html = run.renderAnswer(run.checkAnswer('"إنما الأعمال بالنيات" (Sahih al-Bukhari 1:1)'));
+        expect(html).toContain('Not in the Quran');
+        expect(html).toContain('Is this a hadith?');
+        expect(html).not.toContain('The answer cites');
+        expect(html).not.toContain(versesData[0].text);
+        expect(html).toContain('<strong>1:1</strong> comes after the name of a hadith book, so Mizan did not read it as a surah and ayah.');
+    });
+    it('still says when a real verse has the wrong number', () => {
+        expect(run.renderAnswer(run.checkAnswer('"إن مع العسر يسرا" (94:8)'))).toContain('The answer cites <strong>94:8</strong>, but that verse says:');
+    });
+    it('has the same list of book names as the package', () => {
+        const rule = (s: string) => s.slice(s.indexOf('// Hadith book names'), s.indexOf('// End of hadith book names')).replace(/^\s+/gm, '');
+        expect(rule(page).length).toBeGreaterThan(500);
+        expect(rule(page)).toBe(rule(readFileSync('src/validator.ts', 'utf8')));
     });
 });

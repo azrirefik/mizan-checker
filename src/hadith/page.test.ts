@@ -122,11 +122,12 @@ describe('the English, explanation and lessons', () => {
 });
 
 describe('the Quran page', () => {
-    it('has the same engine as before the Hadith module, byte for byte', () => {
+    // The engine as it was before the Hadith module, plus the rule that "Bukhari 1:1" is not a verse number.
+    it('has the engine that was checked, byte for byte', () => {
         const cut = (a: string, b: string) => index.slice(index.indexOf(a), index.indexOf(b, index.indexOf(a)));
         const engine =
             cut('let verseMap = null', 'function renderSingle(') + cut('// ---- AI answers', 'function renderAnswer(') + cut('function analyzeFabrication(', 'function clearAll()');
-        expect(createHash('sha256').update(engine).digest('hex')).toBe('198bab3e956256ddca9261672f259b8d8068958f7904b44a6f892d3ced30cdb4');
+        expect(createHash('sha256').update(engine).digest('hex')).toBe('0dddc56800c72a031f6bc2281b951031447db831910c62e381e52263474707ed');
     });
     it('has the switch and one line to the Hadith module', () => {
         expect(index).toContain('<a href="hadith.html">Hadith</a>');

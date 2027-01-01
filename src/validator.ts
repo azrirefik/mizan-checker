@@ -119,12 +119,54 @@ const toAscii = (s: string) =>
     s.replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
         .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
 
+// Hadith book names. "(Sahih al-Bukhari 1:1)" is the number of a hadith, not of a verse.
+// They are compared with the text before the number, in lower case and without marks.
+// Muslim and Ahmad are also ordinary words, so they need a sign that a book is meant.
+// docs/index.html, src/validator.ts and api/main.py have the same list.
+const ARABIC = '\u0621-\u064A';
+const QUOTE_MARK = "['\u2018\u2019`\u02BB-\u02BF\u00B4]?";
+const BOOK_LATIN =
+    '(?<![a-z])(?:al|an|at)?(?:b(?:u|ou|o)(?:kh|k|ch)aa?r(?:ii?|ee|y)|t[iue]rm[ie](?:dh|dz|th|d|z)(?:ii?|ee|y)|nasaa?' + QUOTE_MARK +
+    '(?:ii?|ee|y)|(?:abu|abi|aboo|abou)[\\s-]+da' + QUOTE_MARK + 'a?w?(?:uu?|oo|ou)?d|ibn[iu]?[\\s-]+(?:maa?j[ae]h?|h?ibbaa?n)|ba[iy]haq(?:ii?|ee|y)' +
+    '|tabaraa?ni|daa?rimi|muwatt?aa?' + QUOTE_MARK + "(?:\\s+(?:imam\\s+)?malik)?|riyadh?[a-z\\s'-]{0,6}sal[a-z]{3,8})(?![a-z])";
+const BOOK_ARABIC =
+    `(?<![${ARABIC}])[وفبل]{0,2}(?:ال|ل)?(?:بخار[يى]|ترم[ذز][يى]|نسا[يى]{1,2}` +
+    `|بيهق[يى]|طبران[يى]|دارم[يى]|موطا|اب[ويا]\\s+داوو?د|ابن\\s+(?:ماج[هة]|حبان)|رياض\\s+الصالحين)(?![${ARABIC}])`;
+const OPENING = '^|[(\\[{,\u060C:;\u061B/&*"\u201C\u201D\u00AB\u00BB|>]\\s*|(?:^|\\s)[-\u2013\u2014]\\s+';
+const MUSLIM_LATIN =
+    `(?:${OPENING}|(?<![a-z])(?:sahih|saheeh|shahih|shohih|sohih|sunan|musnad|imam|riwayat|hr\\.?|in|oleh|(?:reported|narrated|recorded|collected|related|transmitted) by)\\s+|[0-9]\\)?,?\\s*(?:and|dan|&)\\s*` +
+    `|${BOOK_LATIN}\\s*(?:and|dan|or|&)\\s*)(?:muslim|ahm[ae]d(?:\\s+(?:ibn|bin)\\s+hanbal)?)(?![a-z])`;
+const MUSLIM_ARABIC =
+    `(?:${OPENING}|(?<![${ARABIC}])و?(?:صحيح[يى]?|سنن|مسند|الامام|رواه|اخرجه|عند|ف[يى]|(?:ال)?حديث)\\s+|[0-9]\\)?\u060C?\\s*(?=و)` +
+    `|${BOOK_ARABIC}\\s+)(?:و\\s*)?(?:(?:ال)?مسلم|احمد(?:\\s+بن\\s+حنبل)?)(?![${ARABIC}])`;
+// What may stand between the name and the number: signs, "Book 1", "no.", "كتاب الايمان", "حديث رقم".
+const BETWEEN =
+    '(?:[\\s(\\[{,\u060C:*_"\u201C\u201D\'\u2018\u2019\u00AB\u00BB/#|>~\u2013\u2014-]' +
+    '|(?<![a-z])(?:book of [a-z]+|(?:no|nos|number|nombor|nomor|hadith|hadeeth|hadis|hadits|book|bk|vol|volume|kitab|jilid|chapter)(?![a-z])\\.?(?:[\\s:(#]*[0-9]{1,5}(?![0-9:]))?)' +
+    `|(?<![${ARABIC}])(?:كتاب\\s+(?!الله)[${ARABIC}]+|(?:رقم|برقم|(?:ال)?حديث|(?:ال)?جز\u0621|باب|(?:ال)?صفح[هة]|(?:ف[يى]\\s+)?(?:(?:ال)?صحيح|صحيحه|سننه|مسنده)|ج|ص)(?![${ARABIC}])))*$`;
+const HADITH_BOOK_BEFORE = new RegExp(`(?:${BOOK_LATIN}|${BOOK_ARABIC}|${MUSLIM_LATIN}|${MUSLIM_ARABIC})${BETWEEN}`);
+// End of hadith book names.
+
+/** Does the name of a hadith book stand right before this position, on the same line? */
+function followsHadithBook(text: string, index: number): boolean {
+    const line = text.slice(Math.max(0, index - 90), index).split('\n').pop()!;
+    return HADITH_BOOK_BEFORE.test(line.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase());
+}
+
+interface FoundReference {
+    raw: string;
+    index: number;
+    end: number;
+    /** The number of a hadith, such as Bukhari 1:1, and not a surah and ayah */
+    hadith: boolean;
+}
+
 /** surah:ayah references in the text, with their positions. */
-function findReferences(text: string): Array<{ raw: string; index: number; end: number }> {
-    const out: Array<{ raw: string; index: number; end: number }> = [];
+function findReferences(text: string): FoundReference[] {
+    const out: FoundReference[] = [];
     for (const m of text.matchAll(REFERENCE)) {
         const [s, a, b] = [m[1], m[2], m[3]].map((x) => (x ? String(Number(toAscii(x))) : x));
-        out.push({ raw: b ? `${s}:${a}-${b}` : `${s}:${a}`, index: m.index!, end: m.index! + m[0].length });
+        out.push({ raw: b ? `${s}:${a}-${b}` : `${s}:${a}`, index: m.index!, end: m.index! + m[0].length, hadith: followsHadithBook(text, m.index!) });
     }
     return out;
 }
@@ -717,7 +759,7 @@ export class QuranValidator {
 
         // Answers either put the reference after each quote ("...", 2:255) or
         // before it ("In 2:255, Allah says ..."). Decide from the first one.
-        const cited = new Map<number, { raw: string }>();
+        const cited = new Map<number, FoundReference>();
         if (spans.length > 0 && refs.length > 0) {
             const before = refs[0].index < spans[0].start;
             for (let i = 0; i < spans.length; i++) {
@@ -741,6 +783,10 @@ export class QuranValidator {
                 referenceCheck: 'none',
             };
             if (!ref) return quote;
+            if (ref.hadith) {
+                quote.hadithReference = ref.raw;
+                return quote;
+            }
             quote.citedReference = ref.raw;
             const range = this.citedRange(ref.raw);
             if (!range) {

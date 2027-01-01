@@ -212,6 +212,8 @@ class AnswerQuote(BaseModel):
     cited_reference: str | None = None
     # "matches" | "mismatch" | "not_found" | "none"
     reference_check: str = "none"
+    # The number after the name of a hadith book, like "1:1" in "Sahih al-Bukhari 1:1". Not a verse, so not checked.
+    hadith_reference: str | None = None
     cited_text: str | None = None
     cited_translation: str | None = None
     cited_translation_notes: str | None = None
@@ -517,18 +519,64 @@ def _to_int(s: str) -> int:
     return int("".join(str(unicodedata.digit(c)) for c in s))
 
 
-def find_references(text: str) -> list[tuple[str, int, int]]:
+# Hadith book names. "(Sahih al-Bukhari 1:1)" is the number of a hadith, not of a verse.
+# They are compared with the text before the number, in lower case and without marks.
+# Muslim and Ahmad are also ordinary words, so they need a sign that a book is meant.
+# docs/index.html, src/validator.ts and api/main.py have the same list.
+_ARABIC = "\u0621-\u064A"
+_QUOTE_MARK = "['\u2018\u2019`\u02BB-\u02BF\u00B4]?"
+_BOOK_LATIN = (
+    "(?<![a-z])(?:al|an|at)?(?:b(?:u|ou|o)(?:kh|k|ch)aa?r(?:ii?|ee|y)|t[iue]rm[ie](?:dh|dz|th|d|z)(?:ii?|ee|y)|nasaa?"
+    + _QUOTE_MARK
+    + "(?:ii?|ee|y)|(?:abu|abi|aboo|abou)[\\s-]+da"
+    + _QUOTE_MARK
+    + "a?w?(?:uu?|oo|ou)?d|ibn[iu]?[\\s-]+(?:maa?j[ae]h?|h?ibbaa?n)|ba[iy]haq(?:ii?|ee|y)"
+    + "|tabaraa?ni|daa?rimi|muwatt?aa?"
+    + _QUOTE_MARK
+    + "(?:\\s+(?:imam\\s+)?malik)?|riyadh?[a-z\\s'-]{0,6}sal[a-z]{3,8})(?![a-z])"
+)
+_BOOK_ARABIC = (
+    f"(?<![{_ARABIC}])[وفبل]{{0,2}}(?:ال|ل)?(?:بخار[يى]|ترم[ذز][يى]|نسا[يى]{{1,2}}"
+    + f"|بيهق[يى]|طبران[يى]|دارم[يى]|موطا|اب[ويا]\\s+داوو?د|ابن\\s+(?:ماج[هة]|حبان)|رياض\\s+الصالحين)(?![{_ARABIC}])"
+)
+_OPENING = """^|[(\\[{,\u060C:;\u061B/&*"\u201C\u201D\u00AB\u00BB|>]\\s*|(?:^|\\s)[-\u2013\u2014]\\s+"""
+_MUSLIM_LATIN = (
+    f"(?:{_OPENING}|(?<![a-z])(?:sahih|saheeh|shahih|shohih|sohih|sunan|musnad|imam|riwayat|hr\\.?|in|oleh|(?:reported|narrated|recorded|collected|related|transmitted) by)\\s+|[0-9]\\)?,?\\s*(?:and|dan|&)\\s*"
+    + f"|{_BOOK_LATIN}\\s*(?:and|dan|or|&)\\s*)(?:muslim|ahm[ae]d(?:\\s+(?:ibn|bin)\\s+hanbal)?)(?![a-z])"
+)
+_MUSLIM_ARABIC = (
+    f"(?:{_OPENING}|(?<![{_ARABIC}])و?(?:صحيح[يى]?|سنن|مسند|الامام|رواه|اخرجه|عند|ف[يى]|(?:ال)?حديث)\\s+|[0-9]\\)?\u060C?\\s*(?=و)"
+    + f"|{_BOOK_ARABIC}\\s+)(?:و\\s*)?(?:(?:ال)?مسلم|احمد(?:\\s+بن\\s+حنبل)?)(?![{_ARABIC}])"
+)
+_BETWEEN = (
+    """(?:[\\s(\\[{,\u060C:*_"\u201C\u201D'\u2018\u2019\u00AB\u00BB/#|>~\u2013\u2014-]"""
+    + "|(?<![a-z])(?:book of [a-z]+|(?:no|nos|number|nombor|nomor|hadith|hadeeth|hadis|hadits|book|bk|vol|volume|kitab|jilid|chapter)(?![a-z])\\.?(?:[\\s:(#]*[0-9]{1,5}(?![0-9:]))?)"
+    + f"|(?<![{_ARABIC}])(?:كتاب\\s+(?!الله)[{_ARABIC}]+|(?:رقم|برقم|(?:ال)?حديث|(?:ال)?جز\u0621|باب|(?:ال)?صفح[هة]|(?:ف[يى]\\s+)?(?:(?:ال)?صحيح|صحيحه|سننه|مسنده)|ج|ص)(?![{_ARABIC}])))*$"
+)
+_HADITH_BOOK_BEFORE = re.compile(
+    f"(?:{_BOOK_LATIN}|{_BOOK_ARABIC}|{_MUSLIM_LATIN}|{_MUSLIM_ARABIC}){_BETWEEN}"
+)
+
+
+def follows_hadith_book(text: str, index: int) -> bool:
+    """Does the name of a hadith book stand right before this position, on the same line?"""
+    line = unicodedata.normalize("NFKD", text[max(0, index - 90):index].split("\n")[-1])
+    return bool(_HADITH_BOOK_BEFORE.search("".join(c for c in line if not unicodedata.category(c).startswith("M")).lower()))
+
+
+def find_references(text: str) -> list[tuple[str, int, int, bool]]:
+    """(reference, start, end, is it the number of a hadith) for each pair such as 2:255."""
     out = []
     for m in _REFERENCE.finditer(text):
         a, b, c = m.group(1), m.group(2), m.group(3)
         raw = f"{_to_int(a)}:{_to_int(b)}" + (f"-{_to_int(c)}" if c else "")
-        out.append((raw, m.start(), m.end()))
+        out.append((raw, m.start(), m.end(), follows_hadith_book(text, m.start())))
     return out
 
 
 def find_quote_spans(text: str) -> list[tuple[int, int]]:
     breaks = [False] * len(text)
-    for _, a, b in find_references(text):
+    for _, a, b, _ in find_references(text):
         for i in range(a, b):
             breaks[i] = True
     spans: list[list[int]] = []
@@ -621,7 +669,7 @@ def validate_answer(text: str) -> AnswerCheck:
         lines = line_spans(text, sp) if "\n" in chunk and not validate_text(chunk).is_valid else []
         spans.extend(lines if len(lines) > 1 else [sp])
     refs = find_references(text)
-    cited: dict[int, str] = {}
+    cited: dict[int, tuple[str, int, int, bool]] = {}
     if spans and refs:
         before = refs[0][1] < spans[0][0]
         for i, (a, b) in enumerate(spans):
@@ -629,15 +677,17 @@ def validate_answer(text: str) -> AnswerCheck:
             hi = a if before else (spans[i + 1][0] if i + 1 < len(spans) else len(text))
             in_gap = [r for r in refs if lo <= r[1] < hi]
             if in_gap:
-                cited[i] = (in_gap[-1] if before else in_gap[0])[0]
+                cited[i] = in_gap[-1] if before else in_gap[0]
     quotes = []
     for i, (a, b) in enumerate(spans):
         quote_text = text[a:b]
         q = AnswerQuote(text=quote_text, start_index=a, end_index=b, validation=validate_text(quote_text))
         ref = cited.get(i)
-        if ref:
-            q.cited_reference = ref
-            rng = cited_range(ref)
+        if ref and ref[3]:
+            q.hadith_reference = ref[0]
+        elif ref:
+            q.cited_reference = ref[0]
+            rng = cited_range(ref[0])
             if rng is None:
                 q.reference_check = "not_found"
             else:

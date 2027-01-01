@@ -1,4 +1,7 @@
 """Correctness checks for the FastAPI engine (mirrors src/correctness.test.ts)."""
+import json
+import pathlib
+
 from api.main import validate_answer, validate_text, verses
 
 BYREF = {f"{v['surah']}:{v['ayah']}": v for v in verses}
@@ -86,3 +89,15 @@ def test_validate_answer_per_quote_and_references():
     assert [q.validation.reference for q in r.quotes] == ["112:1", "94:6"] and r.all_valid
     r = validate_answer("قل هو الله أحد\nإن الله غفور ودود")
     assert [q.validation.is_valid for q in r.quotes] == [True, False]
+
+
+def test_a_number_after_a_hadith_book_is_not_a_verse():
+    cases = json.loads((pathlib.Path(__file__).parent.parent / "test-data" / "hadith-references.json").read_text(encoding="utf-8"))
+    verse = "إن مع العسر يسرا"
+    for place in cases["hadith"]:
+        q = validate_answer(f'"{verse}" ' + place.replace("{}", "2:255")).quotes[0]
+        assert (q.cited_reference, q.reference_check) == (None, "none"), place
+        assert q.hadith_reference, place
+    for place in cases["quran"]:
+        q = validate_answer(f'"{verse}" ' + place.replace("{}", "2:255")).quotes[0]
+        assert (q.cited_reference, q.reference_check, q.hadith_reference) == ("2:255", "mismatch", None), place

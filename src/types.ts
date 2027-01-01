@@ -186,9 +186,11 @@ export interface AnswerQuote {
      * - matches: the quote is in the cited verse(s)
      * - mismatch: the cited verse exists but does not contain this quote
      * - not_found: the cited verse does not exist
-     * - none: no reference given
+     * - none: no surah:ayah given
      */
     referenceCheck: 'matches' | 'mismatch' | 'not_found' | 'none';
+    /** The number after the name of a hadith book, like "1:1" in "Sahih al-Bukhari 1:1". It is not a surah:ayah, so it is not checked. */
+    hadithReference?: string;
     /** Uthmani text of the cited verse(s), when the reference exists */
     citedText?: string;
     /** Translation of the cited verse(s), when available */

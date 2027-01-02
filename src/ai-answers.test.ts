@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { QuranValidator } from './index';
 import versesData from '../data/quran-verses.min.json';
+import hadithRefs from '../test-data/hadith-references.json';
 
 // People paste what an AI told them. AI models write the Quran in modern
 // (imla'i) spelling, mix several quotes with English, and attach a surah:ayah
@@ -209,5 +210,98 @@ describe('validateAnswer: a whole AI answer, one verdict per quote', () => {
         const r = validator.validateAnswer('No Arabic here, 2:255.');
         expect(r.quotes).toEqual([]);
         expect(r.allValid).toBe(false);
+    });
+});
+
+describe('a number after the name of a hadith book', () => {
+    const verse = 'إن مع العسر يسرا';
+    const say = (place: string, ref: string) => place.replace('{}', ref);
+
+    it.each(hadithRefs.hadith)('%s is not read as surah:ayah', (place) => {
+        const q = validator.validateAnswer(`"${verse}" ${say(place, '2:255')}`).quotes[0];
+        expect(q.citedReference).toBeUndefined();
+        expect(q.referenceCheck).toBe('none');
+        expect(q.hadithReference).toMatch(/^\d+:\d+$/);
+    });
+    it.each(hadithRefs.quran)('%s is read as surah:ayah', (place) => {
+        const q = validator.validateAnswer(`"${verse}" ${say(place, '2:255')}`).quotes[0];
+        expect(q.citedReference).toBe('2:255');
+        expect(q.referenceCheck).toBe('mismatch');
+        expect(q.hadithReference).toBeUndefined();
+    });
+
+    it('a hadith with Bukhari 1:1 is not told that it cites the Fatihah', () => {
+        const r = validator.validateAnswer('The Prophet said: "إنما الأعمال بالنيات، وإنما لكل امرئ ما نوى" (Sahih al-Bukhari 1:1)');
+        expect(r.quotes).toHaveLength(1);
+        expect(r.quotes[0].validation.isValid).toBe(false);
+        expect(r.quotes[0].hadithReference).toBe('1:1');
+        expect(r.quotes[0].citedText).toBeUndefined();
+        expect(r.allValid).toBe(false);
+    });
+    it('the wrong verse number next to it is still found', () => {
+        const r = validator.validateAnswer(`"إنما الأعمال بالنيات" (Bukhari 1:1). Allah says: "${verse}" (94:8).`);
+        expect(r.quotes.map((q) => [q.citedReference, q.hadithReference, q.referenceCheck])).toEqual([
+            [undefined, '1:1', 'none'],
+            ['94:8', undefined, 'mismatch'],
+        ]);
+    });
+    it('a hadith never takes the verse number of the next quote', () => {
+        const r = validator.validateAnswer(`"إنما الأعمال بالنيات" (Bukhari 1:1). In 94:6 Allah says: "${verse}"`);
+        expect(r.quotes[0].citedReference).toBeUndefined();
+        expect(r.quotes[0].hadithReference).toBe('1:1');
+    });
+    it('splits the quotes in the same way as with any other number', () => {
+        const spans = (book: string) => validator.validateAnswer(`«${verse}» ${book} «قل هو الله أحد» (112:1)`).quotes.map((q) => q.text);
+        expect(spans('(Bukhari 1:1)')).toEqual(spans('(Number 1:1)'));
+        expect(spans('(Bukhari 1:1)')).toHaveLength(2);
+    });
+    // The number of the verse can stand next to it, so the answer is not called correct.
+    it.each([
+        `"${verse}" (Sahih al-Bukhari 65:4; Quran 94:7)`,
+        `Sahih al-Bukhari 65:4 explains this verse. Allah says: "${verse}" (94:7)`,
+        `In Quran 94:7 (see also Sahih al-Bukhari 65:4), Allah says: "${verse}"`,
+    ])('a hadith number never makes a wrong verse number correct: %s', (text) => {
+        const r = validator.validateAnswer(text);
+        expect(r.quotes[0].validation.isValid).toBe(true);
+        expect(r.allValid).toBe(false);
+    });
+});
+
+describe('a blessing after a name', () => {
+    const verse = 'إن مع العسر يسرا';
+    it.each(hadithRefs.blessings)('%s is not in the Quran, and is not a quote', (b) => {
+        expect(validator.validate(b).isValid).toBe(false);
+        expect(validator.validateAnswer(`He (${b}) said this.`).quotes).toEqual([]);
+    });
+    it.each(['ﷺ', '(ﷺ)', '(صلى الله عليه وسلم)', '(صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ)', '(عليه السلام)', '(رضي الله عنه)'])('%s is not a quote', (b) => {
+        const r = validator.validateAnswer(`Allah told the Prophet ${b}: "${verse}" (94:6)`);
+        expect(r.quotes.map((q) => q.text)).toEqual([verse]);
+        expect(r.quotes[0].referenceCheck).toBe('matches');
+        expect(r.allValid).toBe(true);
+        expect(validator.validateAnswer(`The Prophet ${b} said: "Actions are by intentions" (Bukhari 1:1)`).quotes).toEqual([]);
+    });
+    it('a real verse right after it is still a real verse', () => {
+        for (const t of [`He ﷺ: «${verse}»`, `(ﷺ) "${verse}" (94:6)`, `Musa عليه السلام: ${verse}`]) {
+            const q = validator.validateAnswer(t).quotes;
+            expect([q.length, q[0].text, q[0].validation.isValid]).toEqual([1, verse, true]);
+        }
+    });
+    it('is still checked when it is the whole text, or a part of a longer quote', () => {
+        expect(validator.validateAnswer('صلى الله عليه وسلم').quotes).toHaveLength(1);
+        expect(validator.validateAnswer(`He said: "قال رسول الله ﷺ إنما الأعمال بالنيات"`).quotes[0].text).toContain('ﷺ');
+    });
+    it('words that are in the Quran are still a quote', () => {
+        expect(validator.validateAnswer('Allah says: "رضي الله عنهم" (98:8)').quotes).toHaveLength(1);
+    });
+    // The writer put these words in the place of Quran text, so they must be checked.
+    it.each(hadithRefs.wrongQuotes)('does not hide a wrong quote: %s', (text) => {
+        const r = validator.validateAnswer(text);
+        expect(r.allValid).toBe(false);
+        expect(r.quotes.some((q) => !q.validation.isValid)).toBe(true);
+    });
+    it.each(hadithRefs.afterName)('is cut off from the verse: %s', (text) => {
+        const r = validator.validateAnswer(text);
+        expect(r.quotes).toHaveLength(1);
+        expect(r.allValid).toBe(true);
     });
 });

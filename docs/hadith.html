@@ -19,7 +19,13 @@
 <meta name="description" content="Paste the hadith an AI gave you. Mizan compares the Arabic wording with seven collections and shows the grade scholars gave it.">
 <meta property="og:title" content="Mizan - Hadith Checker">
 <meta property="og:description" content="Paste the hadith an AI gave you. Mizan compares the Arabic wording with seven collections and shows the grade scholars gave it.">
-<meta name="twitter:card" content="summary">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://azri.work/mizan-checker/hadith.html">
+<meta property="og:image" content="https://azri.work/mizan-checker/share-hadith.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Mizan: check the hadith an AI gave you. An Arabic hadith with the result Same wording.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-128.png">
 <script>
@@ -185,6 +191,7 @@ details.in{border-top:1px solid var(--border);margin-top:10px}
 
 .wait p{margin-top:8px;color:var(--muted);font-size:15px}
 .wait h2{font-size:21px}
+.wait .ask{margin-top:16px;padding:12px 16px;border:1px solid var(--border-2);border-radius:var(--r);background:var(--bg);font-size:16px;color:var(--fg)}
 progress{width:100%;height:8px;margin-top:16px;accent-color:var(--accent)}
 .wait .btn{margin-top:16px}
 .tools{display:flex;gap:10px;flex-wrap:wrap}
@@ -278,7 +285,7 @@ progress{width:100%;height:8px;margin-top:16px;accent-color:var(--accent)}
       <button class="btn ghost" type="button" id="clear">Clear</button>
       <span class="state" id="state">Your text stays on this device.</span>
     </div>
-    <p class="trial"><b>New.</b> The texts and grades were compared between data sources by computer. A hadith specialist has not reviewed them yet. If you see a mistake, please <a href="https://github.com/azrirefik/mizan-checker/issues/new?title=Hadith%20module" target="_blank" rel="noopener noreferrer">report it</a>.</p>
+    <p class="trial"><b>New.</b> The texts and grades were compared between data sources by computer. A hadith specialist has not reviewed them yet. If you see a mistake, please <a href="https://www.linkedin.com/in/azriehsan" target="_blank" rel="noopener noreferrer">tell Azri on LinkedIn</a> or <a href="https://github.com/azrirefik/mizan-checker/issues/new?title=Hadith%20module" target="_blank" rel="noopener noreferrer">report it on GitHub</a>.</p>
   </form>
 
   <div class="results" id="results"></div>
@@ -316,10 +323,11 @@ progress{width:100%;height:8px;margin-top:16px;accent-color:var(--accent)}
 
 <script>
 'use strict';
-const WORKER = 'mizan-hadith.js?v=dc63aee48c36';
+const WORKER = 'mizan-hadith.js?v=49ffbfbea1e1';
 // Eight files with gzip -5, which is what GitHub Pages sends. The browser may need the Quran text too (1.3 MB).
 const DOWNLOAD = 'about 8.3 MB';
 const ISSUES = 'https://github.com/azrirefik/mizan-checker/issues/new';
+const LINKEDIN = 'https://www.linkedin.com/in/azriehsan';
 const HISTORY = 'mizan_hadith_hist';
 const EXAMPLES = [
   { text: 'إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى', note: 'A well known sound hadith' },
@@ -437,8 +445,8 @@ function show(view, { text }) {
   shown = view;
   state(`${$('limits').content.querySelector('[data-total]').textContent} hadiths ready`);
   if (view.message) {
-    results.innerHTML = `<div class="block wait"><h2 tabindex="-1">${esc(view.message)}</h2>${view.notices.map((n) => `<p>${esc(n)}</p>`).join('')}</div>`;
-    say(view.message);
+    results.innerHTML = `<div class="block wait"><h2 tabindex="-1">${esc(view.message)}</h2>${view.notices.map((n) => `<p>${esc(n)}</p>`).join('')}${view.ask ? askHtml(view.ask) : ''}</div>`;
+    say([view.message, ...view.notices, view.ask || ''].join(' '));
     go();
     return;
   }
@@ -465,7 +473,11 @@ function safe(draw) {
 }
 // Only the collection and the number go to GitHub, never the pasted text.
 const issue = (h) => `${ISSUES}?title=${encodeURIComponent(h ? `Hadith module: ${h.source}` : 'Hadith module')}${h ? `&body=${encodeURIComponent(`Hadith: ${h.source}\n\nWhat is wrong?\n`)}` : ''}`;
-const report = (h) => `If you see a mistake, please ${out(issue(h), 'report it')}.`;
+const report = (h) => `If you see a mistake, please ${out(LINKEDIN, 'tell Azri on LinkedIn')} or ${out(issue(h), 'report it on GitHub')}.`;
+
+function askHtml(ask) {
+  return `<p class="ask">${esc(ask)}</p><button class="btn primary" type="button" data-do="ask">Copy this question</button>`;
+}
 
 function resultHtml(r, i, n) {
   return `<article class="block">${n > 1 ? `<p class="count">Quote ${i + 1} of ${n}</p>` : ''}${wordingHtml(r)}${r.grade ? gradePart(r) : ''}${r.hadith ? detailsPart(r, i, n) : ''}</article>`;
@@ -673,6 +685,7 @@ document.addEventListener('click', (e) => {
   if (b.dataset.past) { const x = past()[b.dataset.past]; drawer(false); if (x) { setInput(x.text); check(); } }
   if (b.dataset.do === 'retry') { if (waiting) send(); else { results.innerHTML = ''; start(); } }
   if (b.dataset.do === 'link') copy(location.href, 'Link copied');
+  if (b.dataset.do === 'ask') copy(shown.ask, 'Question copied');
   if (b.dataset.do === 'text') copy(asText(shown), 'Result copied');
   if (b.dataset.do === 'more') moreOthers(b.closest('[data-also]'));
 });

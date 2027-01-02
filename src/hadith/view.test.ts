@@ -141,7 +141,8 @@ describe('what the page shows', () => {
     });
 
     it('messages', () => {
-        expect(see('Actions are by intentions')).toEqual({ message: MESSAGE_TEXT.no_arabic, notices: [PAGE_TEXT.noArabicHelp], results: [] });
+        expect(see('Actions are by intentions')).toEqual({ message: MESSAGE_TEXT.no_arabic, notices: [PAGE_TEXT.noArabicHelp], ask: PAGE_TEXT.askForArabic, results: [] });
+        expect(see('قل '.repeat(20000)).ask).toBeUndefined();
         expect(see('ا'.repeat(50_001))).toMatchObject({ message: MESSAGE_TEXT.too_long, results: [] });
     });
 

@@ -66,6 +66,8 @@ export interface VerseSegment {
     ayah: number;
     /** Display text of the matched verse */
     matchedText: string;
+    /** True when the input has only a part of this verse */
+    partial?: boolean;
     /** English translation (Saheeh International, via QuranEnc.com), word for word */
     translation?: string;
 }
@@ -182,6 +184,8 @@ export interface AnswerQuote {
     validation: ValidationResult;
     /** The surah:ayah the answer gives for this quote, like "2:255" or "112:1-4" */
     citedReference?: string;
+    /** Where that reference starts in the text, when it is only numbers ("2:255", and not "Al-Baqarah 2:255") */
+    referenceIndex?: number;
     /**
      * - matches: the quote is in the cited verse(s)
      * - mismatch: the cited verse exists but does not contain this quote
@@ -205,7 +209,7 @@ export interface AnswerQuote {
 export interface AnswerCheck {
     /** Each quote found, in order */
     quotes: AnswerQuote[];
-    /** Arabic sentences outside the quotation marks. They were not checked, and `allValid` says nothing about them. */
+    /** Sentences in Arabic letters that are not a quote. They were not checked, and `allValid` says nothing about them. */
     unchecked: string[];
     /** True when there is at least one quote, every quote is real, and no reference is wrong or left unchecked */
     allValid: boolean;

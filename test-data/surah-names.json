@@ -1,0 +1,359 @@
+{
+ "one": [
+  {
+   "text": "قال تعالى: ﴿إن مع العسر يسرا﴾ [الشرح: 6]",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "قال تعالى: ﴿إن مع العسر يسرا﴾ [البقرة: 153]",
+   "cited": "2:153",
+   "check": "mismatch"
+  },
+  {
+   "text": "قال تعالى: \"إن مع العسر يسرا\" (سورة الشَّرْح: ٦)",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "قال تعالى في سورة الشرح، الآية 6: \"إن مع العسر يسرا\"",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "قال تعالى: \"إن مع العسر يسرا\" (سورة الشرح آية ٦)",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "قال تعالى: \"إن مع العسر يسرا\" (الانشراح/6)",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "قال تعالى: \"إن مع العسر يسرا\" ﴿الشرح: ٦﴾",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "قال تعالى: \"إن مع العسر يسرا\" [الشرح: 5 - 6]",
+   "cited": "94:5-6",
+   "check": "matches"
+  },
+  {
+   "text": "قال تعالى: \"إن مع العسر يسرا\" [الشرح: 12]",
+   "cited": "94:12",
+   "check": "not_found"
+  },
+  {
+   "text": "قال تعالى: \"إن مع العسر يسرا\" (سورة الشرح 94:6)",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "قال تعالى: \"إن مع العسر يسرا\" [آل عمران: 200]",
+   "cited": "3:200",
+   "check": "mismatch"
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" (Surah Ash-Sharh, verse 6)",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" (Surah Al-Baqarah, verse 153)",
+   "cited": "2:153",
+   "check": "mismatch"
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" (Ash-Sharh: 6)",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" (Surah Al-Inshirah 94:6)",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" (Surah Al-Inshirah (94), verse 6)",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" (QS. Al-Insyirah [94]: 6)",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" (Surah Asy-Syarh ayat 6)",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" (Q.S. Al-Baqarah: 153)",
+   "cited": "2:153",
+   "check": "mismatch"
+  },
+  {
+   "text": "In Surah Al-Inshirah, verse 6, Allah says: \"إن مع العسر يسرا\"",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" - Yasin 12",
+   "cited": "36:12",
+   "check": "mismatch"
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" (Surah 94, verse 6)",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" [Aal-e-Imran 200]",
+   "cited": "3:200",
+   "check": "mismatch"
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" \u2014 Al-Sharh 6",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "**Surah Al-Inshirah (94:6)**: \"إن مع العسر يسرا\"",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" (Ali ‘Imran: 103)",
+   "cited": "3:103",
+   "check": "mismatch"
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" (Surah Ya-Sin, Ayah 12)",
+   "cited": "36:12",
+   "check": "mismatch"
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" and this is in Surah Al-Inshirah.",
+   "cited": null,
+   "check": "none"
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" (Surah Al-Baqarah has 286 verses)",
+   "cited": null,
+   "check": "none"
+  },
+  {
+   "text": "قال تعالى: \"إن مع العسر يسرا\" (تفسير ابن كثير، ص: 45)",
+   "cited": null,
+   "check": "none"
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" (page 12)",
+   "cited": null,
+   "check": "none"
+  },
+  {
+   "text": "قال تعالى: \"إن مع العسر يسرا\" وهذا ما قاله يوسف 12 مرة",
+   "cited": null,
+   "check": "none"
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" Muhammad said this 3 times.",
+   "cited": null,
+   "check": "none"
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" (Tafsir, chapter 5)",
+   "cited": null,
+   "check": "none"
+  },
+  {
+   "text": "قال تعالى: \"إن مع العسر يسرا\" وفي كتاب الحج: 45 بابا",
+   "cited": null,
+   "check": "none"
+  },
+  {
+   "text": "In verse 6 of Surah Ash-Sharh, Allah says: \"إن مع العسر يسرا\"",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "Verse 153 of Surah Al-Baqarah says: \"إن مع العسر يسرا\"",
+   "cited": "2:153",
+   "check": "mismatch"
+  },
+  {
+   "text": "In Surah Ash-Sharh, Allah says: \"إن مع العسر يسرا\" (verse 6).",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "In Surah Al-Baqarah, Allah says: \"إن مع العسر يسرا\" (verse 153).",
+   "cited": "2:153",
+   "check": "mismatch"
+  },
+  {
+   "text": "تقول الآية 6 من سورة الشرح: \"إن مع العسر يسرا\"",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "قال تعالى في سورة البقرة: \"إن مع العسر يسرا\" (الآية 153)",
+   "cited": "2:153",
+   "check": "mismatch"
+  },
+  {
+   "text": "قال تعالى في سورة الشرح: \"إن مع العسر يسرا\" (الآيتان 5-6)",
+   "cited": "94:5-6",
+   "check": "matches"
+  },
+  {
+   "text": "Dalam ayat 6 dari Surah Al-Insyirah: \"إن مع العسر يسرا\"",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" (verse 6)",
+   "cited": null,
+   "check": "none"
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" (An-Nisa': 2)",
+   "cited": "4:2",
+   "check": "mismatch"
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" (Surah 'Abasa, verse 2)",
+   "cited": "80:2",
+   "check": "mismatch"
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" (‘Abasa: 2)",
+   "cited": "80:2",
+   "check": "mismatch"
+  }
+ ],
+ "more": [
+  {
+   "text": "In 94:6 Allah says \"إن مع العسر يسرا\". He also says \"إن الله مع الصابرين\" (2:153).",
+   "cites": [
+    "94:6",
+    "2:153"
+   ]
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" (94:6). In 2:153 Allah says \"إن الله مع الصابرين\".",
+   "cites": [
+    "94:6",
+    "2:153"
+   ]
+  },
+  {
+   "text": "94:6: \"إن مع العسر يسرا\"\n2:153: \"إن الله مع الصابرين\"",
+   "cites": [
+    "94:6",
+    "2:153"
+   ]
+  },
+  {
+   "text": "\"إن مع العسر يسرا\" (94:6)\n\"إن الله مع الصابرين\" (2:153)",
+   "cites": [
+    "94:6",
+    "2:153"
+   ]
+  },
+  {
+   "text": "94:6 \"إن مع العسر يسرا\", 2:153 \"إن الله مع الصابرين\"",
+   "cites": [
+    "94:6",
+    "2:153"
+   ]
+  },
+  {
+   "text": "\"إن مع العسر يسرا\"\n\"إن الله مع الصابرين\" (2:153)",
+   "cites": [
+    null,
+    "2:153"
+   ]
+  },
+  {
+   "text": "قال تعالى: ﴿إن مع العسر يسرا﴾ [الشرح: 6]، وقال تعالى: ﴿إن الله مع الصابرين﴾ [البقرة: 153].",
+   "cites": [
+    "94:6",
+    "2:153"
+   ]
+  },
+  {
+   "text": "## Patience and ease (94:5-6)\n\n\"إن مع العسر يسرا\" (94:6)\n\n\"قل هو الله أحد\" (112:1)",
+   "cites": [
+    "94:6",
+    "112:1"
+   ]
+  },
+  {
+   "text": "In 94:6, Allah says that ease comes. \"إن مع العسر يسرا\" (94:6) and \"قل هو الله أحد\" (112:1) and \"إن الله مع الصابرين\" (2:153)",
+   "cites": [
+    "94:6",
+    "112:1",
+    "2:153"
+   ]
+  },
+  {
+   "text": "وفي سورة الشرح (94:6) يقول الله تعالى:\n\"إن مع العسر يسرا\"\n\n\"قل هو الله أحد\" (112:1)\n\n\"إن الله مع الصابرين\" (2:153)",
+   "cites": [
+    "94:6",
+    "112:1",
+    "2:153"
+   ]
+  }
+ ],
+ "verse": [
+  {
+   "text": "إنا أنزلناه في ليلة القدر (97:1)",
+   "quote": "إنا أنزلناه في ليلة القدر"
+  },
+  {
+   "text": "Allah says: \"إنا أنزلناه في ليلة القدر\" (97:1)",
+   "quote": "إنا أنزلناه في ليلة القدر"
+  },
+  {
+   "text": "قال تعالى: إنا أنزلناه في ليلة القدر (97:1)",
+   "quote": "إنا أنزلناه في ليلة القدر"
+  },
+  {
+   "text": "الرحمن (1)\nعلم القرآن (2)\nخلق الإنسان (3)",
+   "quote": null
+  },
+  {
+   "text": "الرحمن ١ علم القرآن ٢ خلق الإنسان ٣",
+   "quote": null
+  },
+  {
+   "text": "﴿الرحمن ١ علم القرآن ٢﴾",
+   "quote": null
+  },
+  {
+   "text": "(والعصر (1) إن الإنسان لفي خسر (2))",
+   "quote": null
+  },
+  {
+   "text": "والعصر (1) إن الإنسان لفي خسر (2)",
+   "quote": null
+  },
+  {
+   "text": "والفجر (1)\nوليال عشر (2)",
+   "quote": null
+  },
+  {
+   "text": "قل أعوذ برب الفلق (1) من شر ما خلق (2)",
+   "quote": null
+  },
+  {
+   "text": "Surah Ar-Rahman:\n\n1. الرحمن\n2. علم القرآن\n3. خلق الإنسان",
+   "quote": null
+  }
+ ]
+}

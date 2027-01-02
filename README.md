@@ -10,7 +10,7 @@ Turns out the fix is a normalization pipeline and a lookup table. Strip diacriti
 - **Hadith module** (new in V2, web only) - [azri.work/mizan-checker/hadith.html](https://azri.work/mizan-checker/hadith.html) - paste an Arabic hadith, see if the wording is the same as a known one, and the grade scholars gave it. [More below](#hadith-module).
 - **Chrome extension** - auto-detects and validates Quran quotes on any webpage. Not on the Chrome Web Store yet: load `extension/` unpacked from `chrome://extensions` (Developer mode).
 - **npm package** - [`npm install mizan-checker`](https://www.npmjs.com/package/mizan-checker)
-- **Browser script** - `https://azri.work/mizan-checker/mizan.js` exposes `window.Mizan.QuranValidator`, the same engine with the verse data built in (about 1.1 MB gzipped). Rebuilt from `src/` with `npm run build:browser`; CI fails if it drifts.
+- **Browser script** - `https://azri.work/mizan-checker/mizan.js` exposes `window.Mizan.QuranValidator`, the same engine with the verse data built in (about 1.3 MB gzipped). Rebuilt from `src/` with `npm run build:browser`; CI fails if it drifts.
 - **REST API** - FastAPI service (`api/`) with `GET /health`, `POST /validate`, `POST /validate/answer` (a whole AI answer, one verdict per quote) and `POST /validate/batch`. Self-host it with the included Dockerfile (a `railway.json` is there for Railway).
 
 ## Hadith module
@@ -29,17 +29,17 @@ Measured on hadith quotes of 3 words or more from real AI answers, labelled by t
 
 | Mizan says | IslamicEval 2026, correct (2,919) | IslamicEval 2026, incorrect (4,656) | IslamicEval 2025, correct (90) | IslamicEval 2025, incorrect (154) |
 |---|---|---|---|---|
-| Same wording | 2,311 (79%) | 85 (1.8%) | 52 | 16 |
-| Wording differs | 350 (12%) | 308 (7%) | 22 | 20 |
-| Not found | 257 (9%) | 4,257 (91%) | 16 | 117 |
+| Same wording | 2,312 (79%) | 85 (1.8%) | 52 | 16 |
+| Wording differs | 349 (12%) | 309 (7%) | 22 | 20 |
+| Not found | 257 (9%) | 4,256 (91%) | 16 | 117 |
 | Quran verse | 0 | 5 | 0 | 1 |
 | Too short to check | 1 | 1 | 0 | 0 |
 
 - The rules were chosen with the 2026 set. The 2025 set was not used while building, and its results are weaker: 82% of the correct quotes were found, against 91%.
 - 85 quotes labelled incorrect in the 2026 set got "Same wording". We read these 85 against the source text. In 77 the words are in the source as pasted, and the label is about something else, such as another version of the hadith or a verse that the hadith quotes. 7 are unclear and 1 is a clear error. No hadith specialist has checked this.
 - 13 of the 16 in the 2025 set are one hadith whose grade is disputed.
-- For 27 of the 2,311 and 25 of the 85, only a part of the quote was compared. The page says when this happens.
-- 13,000 real hadiths were changed on purpose. No changed words were reported as the same wording. Changed texts that are themselves in a source are not counted. In 602 cases the change was in the introduction, so only the rest was compared, and the page says so.
+- For 28 of the 2,312 and 25 of the 85, only a part of the quote was compared. The page says when this happens.
+- 13,000 real hadiths were changed on purpose. No changed words were reported as the same wording. Changed texts that are themselves in a source are not counted. In 596 cases the change was in the introduction, so only the rest was compared, and the page says so.
 
 Limits: vowel marks and some spelling differences are not compared, translations are not checked, and the hadith number the AI named is not checked. The [methodology page](https://azri.work/mizan-checker/methodology.html#hadith) has the rules and the audit.
 
@@ -100,7 +100,7 @@ r.allValid; // false
 
 `referenceCheck` is `matches`, `mismatch` (the cited verse exists but does not contain the quote; `citedText` has what it really says), `not_found` (no such verse) or `none` (no verse reference given). A number after a hadith source, like "Sahih al-Bukhari 1:1", is not a verse. It goes in `hadithReference`, and `allValid` is `false` because no verse number was checked for that quote.
 
-In a reply that is written in Arabic, a quote is the text in quotation marks or brackets (`" "`, `« »`, `﴿ ﴾`, `{ }`), or after words like "قال الله تعالى:". The other Arabic sentences are in `r.unchecked`, and `allValid` says nothing about them, so show them or read them. When a reply has no such signs, all its Arabic is checked as one quote.
+In a reply that is written in Arabic, a quote is the text in quotation marks or brackets (`" "`, `« »`, `﴿ ﴾`, `{ }`), after words like "قال الله تعالى:", with vowel marks, or a sentence that is a verse or close to one. The other sentences are in `r.unchecked`, and `allValid` says nothing about them, so show them or read them. When a reply has no quotes of this kind, all its Arabic is checked, except titles and the lines around a list. Sentences in Urdu, Persian or Jawi are never checked. They are in `r.unchecked` too.
 
 ### With LLM output
 
@@ -126,7 +126,7 @@ if (result.allValid) {
 - Every Arabic quote is read as a verse, so a hadith in the reply also makes `allValid` false. Its `hadithReference` has the hadith number, if the reply gives one in the form 1:1.
 - Translations are not checked. A reply with no Arabic quote has an empty `quotes` and `allValid` true.
 - `SYSTEM_PROMPTS.xml` asks the model to put each verse in a `<quran ref="2:255">` tag. This makes it clear what is a verse.
-- **Replies in Arabic:** the same rule as in `validateAnswer` applies. The sentences that were not checked are in `warnings`. With the tags of the system prompt, use `new LLMProcessor({ scanUntagged: false })`, or a sentence with no quote next to it is checked as a verse.
+- **Replies in Arabic:** the same rule as in `validateAnswer` applies. The sentences that were not checked are in `warnings`. If your model uses the tags of the system prompt, you can set `new LLMProcessor({ scanUntagged: false })`. Then only tagged verses, verses with a reference and verses after words like "Allah says" are checked.
 
 Before 1.6.0, `LLMProcessor` left out quotes that are not in the Quran and returned `allValid: true` for them. It also added the Basmala to the first verse of a surah. Please update if you use it.
 

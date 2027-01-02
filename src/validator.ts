@@ -14,7 +14,9 @@ import type {
 import {
     normalizeArabic,
     containsArabic,
-    extractArabicSegments, cleanQuranInput } from './normalizer';
+    extractArabicSegments, cleanQuranInput,
+    otherLanguages,
+} from './normalizer';
 
 /**
  * Aggressive normalization for fabrication checking using stripHamza option.
@@ -29,7 +31,7 @@ function normalizeFabrication(text: string): string {
  * Normalization for verse lookup. Strips diacritics and normalizes alef
  * variants but does NOT strip hamza (which would destroy alef wasla ٱ).
  */
-function verseLookupKey(text: string): string {
+export function verseLookupKey(text: string): string {
     let s = text.normalize('NFKC');
     s = s.replace(/[\u200c\u200d\u200e\u200f\u061c]/g, '');
     s = s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '');
@@ -48,10 +50,54 @@ function verseLookupKey(text: string): string {
     return s;
 }
 
-/**
- * Structural normalization for isExact comparison. Handles Unicode encoding
- * variants (alef wasla U+0671 vs U+0627+U+0670) but keeps diacritics.
- */
+// One word, more than one spelling: the mushaf, modern books, keyboards and AI models do not write all words the same way.
+// Each rule joins spellings of the same word only. docs/index.html and api/main.py have the same rules,
+// and test-data/real-verses.json has the cases.
+const SPELLINGS: Array<[RegExp, string]> = (
+    [
+        ['[ؤئ](?=و)', 'ء'], // جاؤوا, رؤوف, مسؤول, يشاؤون
+        ['سموات', 'سماوات'],
+        ['الرحمان', 'الرحمن'],
+        ['(?<=[إا])سحق>', 'سحاق'],
+        ['(?<=[إا])سمعيل', 'سماعيل'],
+        ['(?<=[إا])بره(?:ي)?م>', 'براهيم'],
+        ['دا(?:وو|ءو|ؤ)د>', 'داود'],
+        ['<([وفلب]*)هرون>', '$1هارون'],
+        ['<([وفلب]*)سليمن>', '$1سليمان'],
+        ['<[أء][إئء](?=[ء-ي])', 'أئ'], // أإذا, ءإذا
+        ['<ءأ', 'أأ'],
+        ['ئ>', 'يء'], // شئ, يضئ
+        ['ييء>', 'يء'], // السيئ
+        ['مئ(?=ة>|تين>)', 'مائ'],
+        ['<ابن(?= مريم>)', 'بن'],
+        ['<([وفبكل]*(?:ال)?(?:رحم|نعم|امر[أا]|سن|لعن|شجر|بقي|قر|فطر|جن|معصي|ابن))ت(?= (?:الله|ربك?|نوح|لوط|فرعون|العزيز|عمران|الزقوم|ال[أا]ولين|عين|نعيم|الرسول)>)', '$1ة'],
+        ['<([وفبكل]*)الزنى>', '$1الزنا'],
+        ['(يا ?(?:ويلت|حسرت|[أا]سف))ى>', '$1ا'],
+        ['سوأ(?=[ةت])', 'سوء'],
+        ['<([ولف]*[ينأ]ح)ي>', '$1يي'],
+        ['<([وفبكل]*)اليل>', '$1الليل'],
+        ['(صل|زك|حي)وة>', '$1اة'],
+        ['<([وفبكل]*)الربوا>', '$1الربا'],
+    ] as Array<[string, string]>
+).map(([from, to]) => [new RegExp(from.replace(/^</, '(?<![ء-ي])').replace(/>/g, '(?![ء-ي])'), 'g'), to]);
+
+/** The lookup key after the spellings of one word are joined */
+export function spellingKey(text: string): string {
+    let s = text.normalize('NFKC').replace(/[\u0640\u064B-\u065F\u0670\u06D6-\u06ED\u200c-\u200f\u061c]/g, '').replace(/ٱ/g, 'ا');
+    for (const [from, to] of SPELLINGS) s = s.replace(from, to);
+    return verseLookupKey(s);
+}
+
+/** How many letters are different between two words. Stops at 2. */
+function lettersApart(a: string, b: string): number {
+    if (a === b) return 0;
+    if (Math.abs(a.length - b.length) > 1) return 2;
+    let i = 0;
+    while (i < a.length && a[i] === b[i]) i++;
+    const [x, y] = [a.slice(i), b.slice(i)];
+    return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1) ? 1 : 2;
+}
+
 /**
  * Does `key` appear in `verseKey` as whole words? Also tries the same text
  * with spaces removed (some words are joined in one spelling and split in
@@ -78,15 +124,19 @@ function wholeWordMatch(verseKey: string, key: string, keyNoSpace: string): bool
     return false;
 }
 
-/** "112:1-4" for consecutive verses in one surah, else "first-last" like "1:7-2:1". */
-/** Drop Basmala segments (1:1) that sit directly before the first ayah of another surah. */
+/**
+ * Drop the Basmala (1:1) at the start of a text, and before the first ayah of another surah.
+ * Surah 9 has no Basmala.
+ */
 function withoutLeadingBasmalas(segments: VerseSegment[]): VerseSegment[] {
     return segments.filter((seg, i) => {
         const next = segments[i + 1];
-        return !(seg.surah === 1 && seg.ayah === 1 && next !== undefined && next.ayah === 1 && next.surah !== 1);
+        if (seg.surah !== 1 || seg.ayah !== 1 || !next || next.surah === 1 || (next.surah === 9 && next.ayah === 1)) return true;
+        return i > 0 && next.ayah !== 1;
     });
 }
 
+/** "112:1-4" for consecutive verses in one surah, else "first-last" like "1:7-2:1". */
 function verseRange(allSegments: VerseSegment[]): string {
     const segments = withoutLeadingBasmalas(allSegments);
     const first = segments[0];
@@ -97,6 +147,10 @@ function verseRange(allSegments: VerseSegment[]): string {
     return `${first.reference}-${last.reference}`;
 }
 
+/**
+ * Structural normalization for isExact comparison. Handles Unicode encoding
+ * variants (alef wasla U+0671 vs U+0627+U+0670) but keeps diacritics.
+ */
 function exactKey(text: string): string {
     let s = text.normalize('NFKD');
     s = s.replace(/[\u200c\u200d\u200e\u200f\u061c]/g, '');
@@ -172,6 +226,160 @@ interface FoundReference {
     end: number;
     /** The number of a hadith, such as Bukhari 1:1, and not a surah and ayah */
     hadith: boolean;
+    /** The name of a surah is a part of it, or stands next to it */
+    named?: boolean;
+}
+
+// References with the name of the surah: "[البقرة: 153]", "(Surah Al-Baqarah, verse 153)", "QS. Al-Baqarah [2]: 153".
+// docs/index.html and api/main.py have the same names and rules. test-data/surah-names.json has the cases.
+const NAMES_ARABIC =
+    'الفاتحة,البقرة,آل عمران,النساء,المائدة,الأنعام,الأعراف,الأنفال,التوبة|براءة,يونس,هود,يوسف,الرعد,إبراهيم,الحجر,النحل,الإسراء|بني إسرائيل,الكهف,مريم,طه,' +
+    'الأنبياء,الحج,المؤمنون|المؤمنين,النور,الفرقان,الشعراء,النمل,القصص,العنكبوت,الروم,لقمان,السجدة,الأحزاب,سبأ,فاطر,يس,الصافات,ص,الزمر,غافر|المؤمن,فصلت,الشورى,' +
+    'الزخرف,الدخان,الجاثية,الأحقاف,محمد,الفتح,الحجرات,ق,الذاريات,الطور,النجم,القمر,الرحمن,الواقعة,الحديد,المجادلة,الحشر,الممتحنة,الصف,الجمعة,المنافقون|المنافقين,' +
+    'التغابن,الطلاق,التحريم,الملك,القلم,الحاقة,المعارج,نوح,الجن,المزمل,المدثر,القيامة,الإنسان|الدهر,المرسلات,النبأ,النازعات,عبس,التكوير,الانفطار,المطففين,الانشقاق,' +
+    'البروج,الطارق,الأعلى,الغاشية,الفجر,البلد,الشمس,الليل,الضحى,الشرح|الانشراح,التين,العلق,القدر,البينة,الزلزلة|الزلزال,العاديات,القارعة,التكاثر,العصر,الهمزة,' +
+    'الفيل,قريش,الماعون,الكوثر,الكافرون|الكافرين,النصر,المسد|اللهب,الإخلاص,الفلق,الناس';
+const NAMES_LATIN =
+    'fatiha,baqara,imran|eimran,nisa,maida,anam,araf,anfal,tawba|baraa,yunus,hud,yusuf|yusof,rad,ibrahim,hijr,nahl,isra|bani israil|bani israel,kahf|kahfi,maryam|mariam,taha|toha,' +
+    'anbiya|anbya,hajj,muminun|mukminun,nur,furqan,shuara,naml,qasas,ankabut,rum,luqman|lukman,sajda,ahzab,saba,fatir,yasin,saffat,sad,zumar,ghafir|mumin,fussilat,shura,' +
+    'zukhruf,dukhan,jathiya,ahqaf,muhammad,fath|fatah,hujurat,qaf,dhariyat|zariyat,tur,najm,qamar,rahman,waqia,hadid,mujadila|mujadala,hashr,mumtahana|mumtahina,saff,jumua|juma,munafiqun,' +
+    'taghabun,talaq,tahrim,mulk,qalam,haqqa,maarij,nuh,jinn,muzzammil,muddaththir|muddassir,qiyama,insan|dahr,mursalat,naba,naziat,abasa,takwir,infitar,mutaffifin,inshiqaq,' +
+    'buruj,tariq,ala,ghashiya,fajr,balad,shams,layl,duha,sharh|inshirah,tin,alaq,qadr|qadar,bayyina,zalzala|zilzal,adiyat,qaria,takathur|takasur,asr,humaza,' +
+    'fil,quraysh,maun,kawthar|kawsar,kafirun,nasr,masad|lahab,ikhlas,falaq,nas';
+const ARTICLE = /^(?:aali?|ali?|an|ar|ash?|asy|ath?|adh?|adz|az)[^a-z]+/;
+/** One key for the ways to write a name in Latin letters: Al-Baqarah, Baqara; Asy-Syura, Ash-Shura */
+function latinKey(name: string): string {
+    return name
+        .replace(ARTICLE, '')
+        .replace(/[^a-z]/g, '')
+        .replace(/t[sh]|sts/g, 't')
+        .replace(/d[zhl]/g, 'd')
+        .replace(/s[yh]/g, 's')
+        .replace(/kh/g, 'k')
+        .replace(/gh/g, 'g')
+        .replace(/oo|ou/g, 'u')
+        .replace(/ee/g, 'i')
+        .replace(/au/g, 'aw')
+        .replace(/ai/g, 'ay')
+        .replace(/(.)\1+/g, '$1')
+        .replace(/h$/, '');
+}
+// Letters of Urdu, Persian and the Uthmani script that stand for an Arabic letter
+const OTHER_FORMS: Record<string, string> = { '\u0671': '\u0627', '\u06C3': '\u0629', '\u06CC': '\u064A', '\u06A9': '\u0643', '\u06C1': '\u0647' };
+/** The first letter of each character without its marks, in small letters, and the place of each in the text */
+function bareLetters(text: string): { bare: string; at: number[] } {
+    let bare = '';
+    const at: number[] = [];
+    for (let i = 0; i < text.length; i++) {
+        if (text[i] === '\u0640' || /[\p{M}\p{Cf}]/u.test(text[i])) continue;
+        const ch = text[i].normalize('NFKD')[0].toLowerCase();
+        bare += OTHER_FORMS[text[i]] ?? (ch.length === 1 ? ch : text[i]);
+        at.push(i);
+    }
+    return { bare, at };
+}
+const SURAH_ARABIC = new Map(NAMES_ARABIC.split(',').flatMap((names, i) => names.split('|').map((n) => [bareLetters(n).bare, i + 1] as [string, number])));
+const SURAH_LATIN = new Map(NAMES_LATIN.split(',').flatMap((names, i) => names.split('|').map((n) => [latinKey(n), i + 1] as [string, number])));
+const SURAH_WORD = `(?:(?<![a-z])(?:surah|surat|sura|soorah|q\\.?\\s?s\\.?)|(?<![${ARABIC}])[وفبل]{0,2}سور[ةه])`;
+const SURAH_FIRST = new RegExp(`^${SURAH_WORD}`);
+const AYAH_WORD = `(?:(?<![a-z])(?:verses?|ayahs?|ayats?(?:\\s+ke)?|ayaat|aya|vv?\\.)|(?<![${ARABIC}])(?:ال)?(?:اي[ةه]|ايات|ايتان|ايتين)(?:\\s+رقم)?)`;
+const NUMBER = new RegExp(`(?<![${DIGITS}])([${DIGITS}]{1,3})(?![${DIGITS}])(?:\\s*[-\u2013]\\s*([${DIGITS}]{1,3})(?![${DIGITS}]))?`, 'g');
+// What stands between the name and the number: signs, the number of the surah, "verse"
+const TO_NUMBER = new RegExp(
+    `([\\s:,.(\\[*/\u060C\u2013-]*)(?:([${DIGITS}]{1,3})[\\s)\\],:.\u060C-]*)?(${AYAH_WORD})?[\\s:(\\[-]*$`
+);
+const NAME_ARABIC = new RegExp(`(?<![${ARABIC}])[وبف]?(${[...SURAH_ARABIC.keys()].sort((a, b) => b.length - a.length).join('|')})$`);
+const NAME_BEFORE_PAIR = new RegExp(`(?:[[({\uFD3E\uFD3F]\\s*(?:سور[ةه] )?|(?<![${ARABIC}])[وفبل]{0,2}سور[ةه] )(?:${[...SURAH_ARABIC.keys()].join('|')})[ :\u060C,/([-]{1,4}$`);
+const NAME_LATIN = /(?<![a-z])[a-z]+(?:[-'\u2018\u2019\u02BB-\u02BF` ]{1,2}[a-z]+){0,3}(?=['\u2018\u2019\u02BB-\u02BF`]?$)/;
+const AFTER_SURAH_WORD = new RegExp(`${SURAH_WORD}\\s*[("\u201C]?\\s*`, 'g');
+const NAME_ARABIC_FIRST = new RegExp(`^(${[...SURAH_ARABIC.keys()].sort((a, b) => b.length - a.length).join('|')})(?![${ARABIC}])`);
+const OF_SURAH = new RegExp(`^[\\s)\\],\u060C]*(?:(?:من|في|of|from|in|dari|dalam)\\s+)?(?=${SURAH_WORD})`);
+/** The name of a surah at the start of this text: its number, and how long the name is */
+function nameFirst(text: string): { surah: number; length: number } | undefined {
+    const arabic = text.match(NAME_ARABIC_FIRST);
+    if (arabic) return { surah: SURAH_ARABIC.get(arabic[1])!, length: arabic[0].length };
+    const words = text.match(/^[a-z]+(?:[-'\u2018\u2019\u02BB-\u02BF` ]{1,2}[a-z]+){0,3}/)?.[0] ?? '';
+    const ends = [...words.matchAll(/[a-z]+/g)].map((x) => x.index! + x[0].length).reverse();
+    const length = ends.find((i) => SURAH_LATIN.has(latinKey(words.slice(0, i))));
+    return length === undefined ? undefined : { surah: SURAH_LATIN.get(latinKey(words.slice(0, length)))!, length };
+}
+const HADITH_CHAPTER = new RegExp(`(?:(?<![a-z])(?:book(?: of)?|kitab|bab|chapter(?: on)?)|(?<![${ARABIC}])[وفب]?(?:كتاب|باب))\\s+$`);
+
+/** References with the name of a surah. The names are only read next to a number, and next to a word or sign that makes it a reference. */
+function findNamedReferences(text: string, known: FoundReference[]): FoundReference[] {
+    const out: FoundReference[] = [];
+    const { bare, at } = bareLetters(text);
+    // "(سورة الشرح 94:6)": the name is a part of the reference.
+    for (const r of known) {
+        const i = at.findIndex((x) => x >= r.index);
+        const before = bare.slice(Math.max(0, i - 50), i);
+        const head = before.replace(/[\s:,\u060C/([-]+$/, '');
+        const latin = head.match(NAME_LATIN)?.[0] ?? '';
+        r.named = NAME_ARABIC.test(head) || [...latin.matchAll(/[a-z]+/g)].some((w) => !SURAH_FIRST.test(latin.slice(w.index!)) && SURAH_LATIN.has(latinKey(latin.slice(w.index!))));
+        const name = before.match(NAME_BEFORE_PAIR);
+        if (name) r.index = at[i - name[0].length];
+    }
+    for (const m of bare.matchAll(NUMBER)) {
+        const index = m.index!;
+        const end = index + m[0].length;
+        if (known.some((r) => r.index <= at[end - 1] && r.end > at[index])) continue;
+        const lineBefore = bare.slice(bare.lastIndexOf('\n', index - 1) + 1, index);
+        const before = lineBefore.slice(-70);
+        const gap = before.match(TO_NUMBER)!;
+        let head = before.slice(0, gap.index!);
+        let surah: number | undefined;
+        let sure = gap[3] !== undefined;
+        let tail = 0;
+        const arabic = head.match(NAME_ARABIC);
+        if (arabic) {
+            surah = SURAH_ARABIC.get(arabic[1]);
+            sure ||= /[:/]/.test(gap[1]);
+            head = head.slice(0, arabic.index!);
+        } else {
+            const words = head.match(NAME_LATIN)?.[0] ?? '';
+            const starts = [0, ...[...words.matchAll(/[^a-z]+/g)].map((x) => x.index! + x[0].length)];
+            const from = starts.find((i) => !SURAH_FIRST.test(words.slice(i)) && SURAH_LATIN.has(latinKey(words.slice(i))));
+            if (from !== undefined) {
+                surah = SURAH_LATIN.get(latinKey(words.slice(from)));
+                sure ||= ARTICLE.test(words.slice(from));
+                head = head.slice(0, head.lastIndexOf(words) + from).replace(/['\u2018\u2019\u02BB-\u02BF`]$/, '');
+            } else if (gap[3] !== undefined && gap[2] !== undefined && new RegExp(`${SURAH_WORD}\\s*$`).test(head)) {
+                surah = Number(toAscii(gap[2])); // "Surah 2, verse 153"
+            } else if (gap[3] !== undefined && gap[2] === undefined) {
+                // "verse 153 of Surah Al-Baqarah", or "(verse 153)" after "In Surah Al-Baqarah" on the same line
+                const rest = bare.slice(end, end + 60);
+                const of = rest.match(OF_SURAH)?.[0].length;
+                const word = of === undefined ? undefined : rest.slice(of).match(new RegExp(`^${AFTER_SURAH_WORD.source}`))?.[0].length;
+                const name = word === undefined ? undefined : nameFirst(rest.slice(of! + word));
+                if (name) {
+                    surah = name.surah;
+                    tail = of! + word! + name.length;
+                } else {
+                    surah = [...lineBefore.matchAll(AFTER_SURAH_WORD)].map((x) => nameFirst(lineBefore.slice(x.index! + x[0].length))).filter(Boolean).pop()?.surah;
+                }
+            }
+        }
+        if (!surah || surah > 114 || HADITH_CHAPTER.test(head)) continue;
+        if (gap[2] !== undefined && Number(toAscii(gap[2])) !== surah) continue;
+        // "Al-Baqarah (2): 153" and "Al-Baqarah (2:153)": this is the number of the surah.
+        if (new RegExp(`^[\\s)\\],.\u060C-]*(?::|${AYAH_WORD})[\\s:]*[${DIGITS}]`).test(bare.slice(end, end + 30)) && Number(toAscii(m[1])) === surah) continue;
+        const word = head.match(new RegExp(`${SURAH_WORD}\\s*[("\u201C]?\\s*$`));
+        const sign = head.match(/[[({\uFD3E\uFD3F]\s*$/);
+        // Verses have these names too: "(والعصر (1)", "الرحمن ١". So an Arabic name needs more than a bracket in front of it.
+        if (arabic && !word && !sure) {
+            const closed = /^\s*[\])}\uFD3E\uFD3F\u060C,;\u061B-]/.test(bare.slice(end));
+            if (!sign || !closed || gap[2] !== undefined || !/^(?:\s*[،,]\s*|\s+)$/.test(gap[1]) || /[\uFD3E\uFD3F]/.test(sign[0])) continue;
+        }
+        // "(ص: 45)" is the number of a page.
+        if (!word && arabic?.[1] === 'ص' && !/\[\s*$/.test(head)) continue;
+        if (!word && !sign && !sure && !/(?:^|[-\u2013\u2014])\s*$/.test(head)) continue;
+        const start = index - before.length + (word ?? sign ?? { index: head.length }).index!;
+        const [a, b] = [m[1], m[2]].map((x) => (x ? Number(toAscii(x)) : 0));
+        const last = b || a;
+        const raw = last === a ? `${surah}:${a}` : `${surah}:${Math.min(a, last)}-${Math.max(a, last)}`;
+        out.push({ raw, index: at[start], end: at[end + tail - 1] + 1, hadith: followsHadithBook(text, at[start]), named: true });
+    }
+    return out;
 }
 
 /** surah:ayah references in the text, with their positions. */
@@ -181,7 +389,50 @@ function findReferences(text: string): FoundReference[] {
         const [s, a, b] = [m[1], m[2], m[3]].map((x) => (x ? String(Number(toAscii(x))) : x));
         out.push({ raw: b ? `${s}:${a}-${b}` : `${s}:${a}`, index: m.index!, end: m.index! + m[0].length, hadith: followsHadithBook(text, m.index!) });
     }
-    return out;
+    return [...out, ...findNamedReferences(text, out)].sort((x, y) => x.index - y.index);
+}
+
+/**
+ * Which reference belongs to which quote. Answers put it after the quote ("...", 2:255) or before it
+ * (2:255: "..."). A reference with only signs between it and the quote counts first. Then the rest, by order.
+ */
+function pairReferences(text: string, spans: Array<{ start: number; end: number }>, refs: FoundReference[]): Map<number, FoundReference> {
+    const cited = new Map<number, FoundReference>();
+    if (spans.length === 0 || refs.length === 0) return cited;
+    const used = new Set<FoundReference>();
+    const cite = (i: number, r: FoundReference | undefined) => {
+        if (!r || cited.has(i)) return;
+        cited.set(i, r);
+        used.add(r);
+    };
+    // The references between quote i - 1 and quote i
+    const gap = (i: number) => {
+        const lo = i === 0 ? 0 : spans[i - 1].end;
+        const hi = i < spans.length ? spans[i].start : text.length;
+        return refs.filter((r) => r.index >= lo && r.index < hi && !used.has(r));
+    };
+    const after = (i: number) => gap(i + 1)[0];
+    const before = (i: number) => gap(i).pop();
+    const betweenAfter = (i: number, r: FoundReference) => text.slice(spans[i].end, r.index);
+    const betweenBefore = (i: number, r: FoundReference) => text.slice(r.end, spans[i].start);
+    const close = (side: (i: number) => FoundReference | undefined, between: typeof betweenAfter) =>
+        spans.flatMap((_, i) => {
+            const r = side(i);
+            const t = r && between(i, r);
+            return r && t !== undefined && !/\p{L}/u.test(t) ? [{ i, r, lines: t.split('\n').length - 1 }] : [];
+        });
+    const [a, b] = [close(after, betweenAfter), close(before, betweenBefore)];
+    const lines = (list: typeof a) => list.reduce((n, x) => n + x.lines, 0);
+    const first = refs[0].index < spans[0].start;
+    const best = a.length !== b.length ? (a.length > b.length ? a : b) : lines(a) !== lines(b) ? (lines(a) < lines(b) ? a : b) : first ? b : a;
+    for (const { i, r } of best) cite(i, r);
+    spans.forEach((_, i) => cite(i, first ? before(i) : after(i)));
+    spans.forEach((_, i) => {
+        const r = first ? after(i) : before(i);
+        if (!r || cited.has(i)) return;
+        if (first ? !/[\p{L}\n]/u.test(betweenAfter(i, r)) : !betweenBefore(i, r).includes('\n')) cite(i, r);
+    });
+    return cited;
 }
 
 /** Blessings after a name. Their words are not in the Quran in this order, and they are not a quote. */
@@ -217,7 +468,7 @@ function isBlessing(text: string, start: number, end: number): boolean {
 }
 
 // Arabic sentences around a quote. In a reply that is written in Arabic, the words of the AI and the verse are in
-// one alphabet, so the quote is found by its marks, or by "Allah said:" before it.
+// one alphabet, so the quote is found by the signs around it, by "Allah said:" before it, or by its vowel marks.
 // docs/index.html, src/validator.ts and api/main.py have the same rules. test-data/arabic-replies.json has the cases.
 type Range = { start: number; end: number };
 const MARKED = [
@@ -232,43 +483,88 @@ const ORNATE_TURNED = new RegExp(`\uFD3E((?:[^\uFD3E\uFD3F]|\uFD3E[\\s${DIGITS}]
 // Signs that are only marks around a quote right after "Allah said:", and the text up to the closing one
 const AFTER_COLON: Record<string, RegExp> = { '(': /^(?:[^()]|\([^()]*\))*/, '*': /^[^*]*/, "'": /^[^']*/, '\u2018': /^[^\u2019]*/ };
 const MARK = '"\u201C-\u201E\u00AB\u00BB{}';
-const SPEAKER = '(?:الله|تعال[ىي]|سبحانه|ربنا|ايضا|رسول|النبي|الرسول|نبينا|تبارك|عز وجل|جل وعلا|جل جلاله)';
+const SPEAKER =
+    '(?:الله|تعال[ىي]|سبحانه|ربنا|ايضا|رسول|النبي|الرسول|نبينا|تبارك|عز وجل|جل وعلا|جل جلاله|جل شانه|جل في علاه|عز من قائل|المول[ىي]|الحق|الباري|الخالق|رب العالمين|رب العز[ةه])';
+const SAID = '[وف]?[بكل]?(?:قوله|قول|قال|يقول|انزل)';
 const AFTER_SPEAKER =
-    `(?:${SPEAKER}|وتعال[ىي]|شانه|في|كتابه|القران|الكريم|العزيز|محكم|تنزيله|التنزيل|سور[ةه]\\s+[${ARABIC}]+(?:\\s+عمران)?|(?:ال)?اي[ةه]` +
+    `(?:${SPEAKER}|وتعال[ىي]|في|كتابه|القران|الكريم|العزيز|محكم|تنزيله|التنزيل|سور[ةه]\\s+[${ARABIC}]+(?:\\s+عمران)?|(?:ال)?اي[ةه]` +
     '|الحديث|الشريف|القدسي|محمد|صل[ىي] الله عليه وسلم|عليه الصلا[ةه] والسلام|[\uFDFA\uFDFB])';
 // "Allah said:". The colon is needed when there are no quotation marks, because verses have these words too (5:119).
 const LEAD_IN = new RegExp(
-    `(?<![${ARABIC}])[وف]?(?:[بكل]?قوله|قال|يقول|قول)\\s+${SPEAKER}(?:[\\s،,()]+${AFTER_SPEAKER})*` +
-        `[\\s()\\[\\]]*(?:[${DIGITS}]{1,3}\\s*:\\s*[${DIGITS}]{1,3}(?:\\s*[-\u2013]\\s*[${DIGITS}]{1,3})?[\\s()\\[\\]]*)?(?:[:：]|(?=[${MARK}\uFD3E\uFD3F]))`,
+    `(?<![${ARABIC}])${SAID}\\s+${SPEAKER}(?:[\\s،,()]+${AFTER_SPEAKER})*` +
+        `[\\s()\\[\\]*_]*(?:(?:[${DIGITS}]{1,3}\\s*:\\s*)?[${DIGITS}]{1,3}(?:\\s*[-\u2013]\\s*[${DIGITS}]{1,3})?[\\s()\\[\\]*_]*)?(?:[:：]|(?=[${MARK}\uFD3E\uFD3F(]))`,
     'g'
 );
-// "[الشرح: 6]" after a quote: one or two words, and a number
-const SURAH_NAME = new RegExp(
-    `^[^\\p{L}\\p{N}\\n]{0,6}(?:سور[ةه]\\s+)?[${ARABIC}]+(?:\\s+[${ARABIC}]+)?[\\s،,:-]*(?:(?:ال)?(?:اي[ةه]|ايات)\\s*(?:رقم\\s*)?)?[\\s،,:(\\[]*(?=[${DIGITS}])`,
-    'u'
+// "Allah said about Ibrahim:". A quote comes after it, but these words are not hidden without a sign.
+const LEAD_IN_LONG = new RegExp(`(?<![${ARABIC}])${SAID}\\s+(?:الله|تعال[ىي]|سبحانه|عز وجل|جل وعلا|ربنا)(?:[\\s،,-]+[${ARABIC}]+){1,8}\\s*[:：]`, 'g');
+// Round brackets are marks when a reference comes after them.
+const ROUND = new RegExp(`\\(((?:[^()]|\\([\\s${DIGITS}]*\\))*)\\)`, 'g');
+const AYAH_NUMBER = new RegExp(`[(\\[{\uFD3E\uFD3F]\\s*[${DIGITS}]+\\s*[)\\]}\uFD3E\uFD3F]`, 'g');
+
+// "- " or "1. " at the start of a line
+const LIST_ITEM = new RegExp(`^\\s*(?:[-*\u2022\u2013]|[${DIGITS}]{1,3}\\s*[.)-])`);
+
+// Words that people put before and after a verse and that are not a part of it: "I seek refuge in Allah ...", the name of
+// the surah, "the verse:", "Allah the Exalted said" without a colon, and "Allah the Great has spoken the truth". Not "Allah said" alone,
+// because a verse with one changed word can start with it.
+const PRAISE = '(?:تعال[ىي]|سبحانه|تبارك|عز\\s+وجل|جل\\s+(?:وعلا|جلاله|شانه|في\\s+علاه))';
+const A_NAME = `(?:${[...SURAH_ARABIC.keys()].sort((a, b) => b.length - a.length).join('|')})`;
+const A_SURAH = `سور[ةه]\\s+${A_NAME}`;
+const A_VERSE = '(?:ال)?اي(?:[ةه]|ات)';
+const BEFORE_VERSE = new RegExp(
+    `^[^${ARABIC}]*(?:اعوذ\\s+بالله\\s+(?:السميع\\s+العليم\\s+)?من\\s+الشيطان\\s+الرجيم|(?:من\\s+)?القران\\s+الكريم|${A_SURAH}|(?:نص\\s+)?${A_VERSE}(?:\\s+(?:الكريم|القراني)[ةه])*\\s*[:\uFF1A]` +
+        `|${SAID}\\s+(?:(?:الله|ربنا|المول[ىي]|الحق)\\s+)?${PRAISE}(?:[\\s،,]+(?:و?${PRAISE}|في\\s+(?:محكم\\s+)?(?:كتابه|تنزيله|القران)(?:\\s+(?:الكريم|العزيز|الحكيم))?))*)(?![${ARABIC}])`
 );
+// After a verse also its source with no number of the surah: "(سورة الشرح)", "[الشرح]", "(الآية 6)", "(ص: 45)". A name without
+// "surah" needs a bracket or a dash, because it can also be a word too many.
+const AFTER_VERSE = new RegExp(
+    `(?<![${ARABIC}])(?:صدق\\s+الله(?:\\s+العلي)?(?:\\s+العظيم)?|(?:(?:من\\s+)?${A_SURAH}|[([{\\u2013\\u2014-]\\s*${A_NAME})(?:[\\s،,:]*${A_VERSE}(?:\\s+رقم)?)?` +
+        `|[([]\\s*(?:${A_VERSE}(?:\\s+رقم)?|(?:ال)?صفح[ةه]|ص|ج|(?:ال)?جز\u0621(?:\\s+[${ARABIC}]+){0,2}|(?:ال)?قران(?:\\s+(?:ال)?كريم)?))[^${ARABIC}]*$`
+);
+/** The place of the text between these words */
+function betweenFormulas(text: string): Range {
+    const { bare, at } = bareLetters(text);
+    let start = 0;
+    for (let m = bare.match(BEFORE_VERSE); m; m = bare.slice(start).match(BEFORE_VERSE)) start += m[0].length;
+    let end = bare.length;
+    for (let m = bare.slice(start).match(AFTER_VERSE); m; m = bare.slice(start, end).match(AFTER_VERSE)) end -= m[0].length;
+    return trimSpan(text, start < bare.length ? at[start] : text.length, end < bare.length ? at[end] : text.length);
+}
+/** Is this nothing but such words? */
+function isFormula(text: string): boolean {
+    const { start, end } = betweenFormulas(text);
+    return start >= end;
+}
+
+// Where a verse can start in a sentence
+const PART_START = new RegExp(`[:：،؛,;]|(?<![${ARABIC}])${SAID}\\s+${SPEAKER}(?:[\\s،,()]+${AFTER_SPEAKER})*(?![${ARABIC}])`, 'g');
 
 /**
  * The Arabic sentences that are not a part of a quote, and the ones of them that a reader must know about.
- * Without marks and without "Allah said:" nothing is left out: all the Arabic text is a quote.
- * A real verse, and text right before its own surah:ayah, are never left out.
+ * Without marks, "Allah said:" and vowel marks only titles and other languages are left out: all the other text is a quote.
+ * A real verse, a verse with a small mistake, and text right before its own surah:ayah are never left out.
  */
-function findProse(text: string, isReal: (part: string) => boolean): { hidden: Range[]; unchecked: string[] } {
-    const nothing = { hidden: [], unchecked: [] };
+function findProse(text: string, isReal: (part: string) => boolean, isClose: (part: string) => boolean): { hidden: Range[]; unchecked: string[] } {
     const refs = findReferences(text);
+    const isVerse = (part: string) => isReal(part) || isClose(part);
+    const others = otherLanguages(text, isVerse);
     // The text without vowel marks and with one alif, the kind of each character, and its place in the text.
     // Kinds: A Arabic letter, L other letter, R reference, n new line, . end of a sentence, 0 number
     let bare = '';
     let kinds = '';
     const at: number[] = [];
+    const vowels: number[] = [];
     for (let i = 0, r = 0; i < text.length; i++) {
         const ch = text[i];
-        if (ch === '\u0640' || /[\p{M}\p{Cf}]/u.test(ch)) continue;
+        if (at.length > 0 && /[\u064B-\u0652\u0670]/.test(ch)) vowels[at.length - 1]++;
+        // U+06E5 and U+06E6 are the small waw and the small ya after a word in the Uthmani text.
+        if (/[\u0640\u06E5\u06E6\p{M}\p{Cf}]/u.test(ch)) continue;
         while (r < refs.length && refs[r].end <= i) r++;
         bare += /[\u0622\u0623\u0625\u0671]/.test(ch) ? '\u0627' : ch;
         at.push(i);
+        vowels.push(0);
         if (r < refs.length && refs[r].index <= i) kinds += 'R';
-        else if (ARABIC_LETTER.test(ch)) kinds += 'A';
+        else if (ARABIC_LETTER.test(ch)) kinds += others.some((o) => i >= o.start && i < o.end) ? 'L' : 'A';
         else if (!ARABIC_BLOCK.test(ch) && OTHER_LETTER.test(ch)) kinds += 'L';
         else if (ch === '\n') kinds += 'n';
         else if (/[!?\u061F]/.test(ch) || (ch === '.' && !/[.\p{N}]/u.test(text[i - 1] ?? '') && text[i + 1] !== '.')) kinds += '.';
@@ -281,66 +577,119 @@ function findProse(text: string, isReal: (part: string) => boolean): { hidden: R
         while (end > start && kinds[end - 1] !== 'A') end--;
         return { start, end };
     };
+    const place = (a: Range) => ({ start: at[a.start], end: at[a.end - 1] + 1 });
+    /** What is left out, and the ones of 2 words or more in the order of the text */
+    const leftOut = (hidden: Range[], sentences: Range[]) => ({
+        hidden: [...others, ...hidden.map(place)],
+        unchecked: [...others.map((o) => ({ ...o, text: text.slice(o.start, o.end) })), ...sentences.map((a) => ({ ...place(a), text: source(a) }))]
+            .filter((a) => /\S\s+\S/.test(a.text) && !isFormula(a.text))
+            .sort((a, b) => a.start - b.start)
+            .map((a) => a.text),
+    });
     const source = (a: Range) => {
         let end = at[a.end - 1] + 1;
-        while (end < text.length && /\p{M}/u.test(text[end])) end++;
+        while (end < text.length && /[\u06E5\u06E6\p{M}]/u.test(text[end])) end++;
         return text.slice(at[a.start], end);
     };
 
-    // Quotes: text in marks, and text after "Allah said:"
+    // A part of a sentence that is a verse, or almost a verse: after a colon, a comma, or "Allah said" without a colon
+    const verseIn = (a: Range): Range | undefined =>
+        [...bare.slice(a.start, a.end).matchAll(PART_START)]
+            .map((m) => ({ ...trim(a.start + m.index! + m[0].length, a.end), least: /[،؛,;]/.test(m[0][0]) ? 3 : 2 }))
+            .find((b) => words(b) >= b.least && isVerse(source(b)));
+
+    // In an Arabic reply: a title that ends with a colon, and the lines around a list of verses
+    const rows = [...kinds.matchAll(/[^n]+/g)].map((m) => ({ start: m.index!, end: m.index! + m[0].length })).filter((a) => kinds.slice(a.start, a.end).includes('A'));
+    const isTitle = (a?: Range) => !!a && /[:\uFF1A][\s*_]*$/.test(bare.slice(a.start, a.end));
+    const isItem = (a: Range) => LIST_ITEM.test(bare.slice(a.start, a.end)) && !isTitle(a);
+    const hasList = rows.filter(isItem).length > 1;
+    const titles = rows
+        .filter((a, i) => rows.length > 1 && !/[LR]/.test(kinds.slice(a.start, a.end)) && (isTitle(a) || (hasList && !isItem(a) && !isTitle(rows[i - 1]))))
+        .map((a) => trim(a.start, a.end))
+        .filter((a) => count('L') * 10 < count('A') && !isVerse(source(a)) && !verseIn(a));
+
+    // Quotes: text in marks, text after "Allah said:", and text with vowel marks
     let quotes: Range[] = [];
     const leadIns: Range[] = [];
     const ledMarks = new Set<number>();
-    for (const m of bare.matchAll(LEAD_IN)) {
-        const after = m.index! + m[0].length;
-        const start = kinds.indexOf('A', after);
-        if (start === -1 || kinds.slice(after, start).includes('L')) continue;
-        leadIns.push({ start: m.index!, end: after });
-        if (new RegExp(`[${MARK}\uFD3E\uFD3F]`).test(bare.slice(after, start))) {
-            ledMarks.add(start);
-            continue;
-        }
+    // The text after "Allah said:", up to a closing sign, a full stop, an empty line or a reference
+    const addLed = (after: number, start: number) => {
         const closing = AFTER_COLON[bare.slice(after, start).trim().slice(-1)];
         const inside = closing ? bare.slice(start).match(closing)![0].length : bare.length;
         const closed = start + inside < bare.length;
         const length = kinds.slice(start).search(closed ? /[LR]/ : /[LR.]|n\s*n/);
         const mark = bare.slice(start).search(new RegExp(`[${MARK}]`));
         quotes.push(trim(start, Math.min(bare.length, start + inside, ...[length, mark].filter((n) => n !== -1).map((n) => start + n))));
+    };
+    for (const pattern of [LEAD_IN, LEAD_IN_LONG]) {
+        for (const m of bare.matchAll(pattern)) {
+            const after = m.index! + m[0].length;
+            const start = kinds.indexOf('A', after);
+            if (start === -1 || kinds.slice(after, start).includes('L')) continue;
+            if (pattern === LEAD_IN) leadIns.push({ start: m.index!, end: after });
+            if (new RegExp(`[${MARK}\uFD3E\uFD3F]`).test(bare.slice(after, start))) ledMarks.add(start);
+            else addLed(after, start);
+        }
     }
     const ornate: Range[] = [];
     const first = bare.match(/[\uFD3E\uFD3F]/)?.[0];
-    for (const pattern of [...MARKED, first === '\uFD3E' ? ORNATE_TURNED : ORNATE]) {
+    for (const pattern of [...MARKED, ROUND, first === '\uFD3E' ? ORNATE_TURNED : ORNATE]) {
         for (const m of bare.matchAll(pattern)) {
             const q = trim(m.index! + 1, m.index! + m[0].length - 1);
             if (q.start === q.end || kinds.slice(q.start, q.end).includes('L')) continue;
             // One word in marks is a term, and not a verse, when nothing says that it is a verse.
             if (words(q) < 2 && !ledMarks.has(q.start) && !/^[^ALR]*R/.test(kinds.slice(q.end))) continue;
+            if (pattern === ROUND && !/^[^ALRn]{0,6}R/.test(kinds.slice(m.index! + m[0].length))) continue;
             quotes.push(q);
-            if (/[\uFD3E\uFD3F]/.test(m[0][0])) ornate.push(q);
+            if (pattern === ROUND || /[\uFD3E\uFD3F]/.test(m[0][0])) ornate.push(q);
         }
     }
+    // A mark that never closes
+    for (const start of ledMarks) if (!quotes.some((q) => q.start <= start && q.end > start)) addLed(start, start);
+    // AI models write a verse with vowel marks, and their own sentences without. Four such words are a quote, up to the next sign.
+    const signs = bare.replace(AYAH_NUMBER, (x) => ' '.repeat(x.length));
+    const led = (i: number) => leadIns.some((a) => i >= a.start && i < a.end);
+    const open = (i: number) => i >= 0 && i < bare.length && (kinds[i] === 'A' || /[^\S\n]/.test(signs[i])) && !led(i);
+    let run: Range[] = [];
+    const endRun = () => {
+        if (run.length > 3) {
+            let { start } = run[0];
+            let { end } = run[run.length - 1];
+            while (open(start - 1)) start--;
+            while (open(end)) end++;
+            quotes.push(trim(start, end));
+        }
+        run = [];
+    };
+    for (const m of kinds.matchAll(/A+/g)) {
+        const w = { start: m.index!, end: m.index! + m[0].length };
+        if (led(w.start) || vowels.slice(w.start, w.end).reduce((a, b) => a + b, 0) < (w.end - w.start) * 0.4) continue;
+        if (run.length > 0) {
+            const { end } = run[run.length - 1];
+            const gap = kinds.slice(end, w.start);
+            if (/[nLR.]/.test(gap) || (gap.match(/A+/g) ?? []).length > 2 || new RegExp(`[${MARK}\uFD3E\uFD3F()\\[\\]*]`).test(signs.slice(end, w.start))) endRun();
+        }
+        run.push(w);
+    }
+    endRun();
     // Marks inside marks: the outer ones count. But marks around a whole reply, with a clear quote in it, are not marks around a verse.
     const inside = (b: Range, a: Range) => b.start >= a.start && b.end <= a.end && b.end - b.start < a.end - a.start;
     const clear = (a: Range) => ornate.includes(a) || (ledMarks.has(a.start) && !quotes.some((b) => b.start === a.start && b.end > a.end));
     const wraps = (a: Range) => quotes.some((b) => inside(b, a) && (clear(b) || leadIns.some((l) => l.start === a.start)));
     const wrappers = quotes.filter(wraps);
     quotes = quotes.filter((a) => !wrappers.includes(a) && !quotes.some((b) => inside(a, b) && !wrappers.includes(b)));
-    if (quotes.length === 0) return nothing;
+    if (quotes.length === 0) return leftOut(titles, titles);
     quotes.sort((a, b) => a.start - b.start);
 
-    // What each character belongs to: a quote, "Allah said:", the name of a surah, or nothing yet
+    // What each character belongs to: a quote, "Allah said:", or nothing yet
     const taken = new Array<string>(bare.length).fill('');
     const take = (a: Range, by: string) => taken.fill(by, a.start, a.end);
     for (const a of leadIns) take(a, 'lead-in');
-    for (const q of quotes) {
-        const name = bare.slice(q.end).match(SURAH_NAME);
-        if (name && !/[LR]/.test(kinds.slice(q.end, q.end + name[0].length))) take({ start: q.end, end: q.end + name[0].length }, 'name');
-    }
     for (const q of quotes) take(q, 'quote');
     // Text that is real from start to end stays one quote, also when it has marks or "Allah said:" in it.
     for (const m of kinds.matchAll(/[^LR]+/g)) {
         const a = trim(m.index!, m.index! + m[0].length);
-        if (words(a) > 1 && isReal(source(a))) take(a, 'quote');
+        if (words(a) > 1 && isReal(source(a))) take(a, 'whole');
     }
     const pieces: Range[] = [];
     for (let i = 0, start = -1; i <= bare.length; i++) {
@@ -366,34 +715,43 @@ function findProse(text: string, isReal: (part: string) => boolean): { hidden: R
     const inArabic =
         count('L') * 10 < count('A') && (leadIns.length > 0 || ornate.length > 0 || pieces.some((a) => words(a) > 2 && nextTo(a, /[Ln]/)));
     const hasOwnReference = (q: Range) => {
-        let i = q.end;
-        while (i < kinds.length && (taken[i] === 'name' || !/[ALR]/.test(kinds[i]))) i++;
-        return kinds[i] === 'R';
+        return /^[^ALR]*R/.test(kinds.slice(q.end));
     };
     // "- " or "1. " and then only this text
     const inList = (a: Range) => {
         const { start } = line(a, /n/);
-        return !/[AL]/.test(kinds.slice(start, a.start)) && new RegExp(`^\\s*(?:[-*\u2022\u2013]|[${DIGITS}]{1,3}\\s*[.)-])`).test(bare.slice(start, a.start));
+        return !/[AL]/.test(kinds.slice(start, a.start)) && LIST_ITEM.test(bare.slice(start, a.start));
     };
     const isQuote = (a: Range) => {
+        if (titles.some((t) => t.start === a.start && t.end === a.end)) return false;
         if (!inArabic && !nextTo(a, /[Ln]/)) return true;
         if (inList(a) && quotes.some(inList)) return true;
-        if (words(a) > 1 && isReal(source(a))) return true;
+        // A real verse. And text that is almost a verse: that is a verse with a mistake, not the words of the answer.
+        if (words(a) > 1 && isVerse(source(a))) return true;
         const gap = kinds.slice(a.end).match(/^[^ALR]*(R+)/);
         if (!gap) return false;
         // The reference belongs to this text, or to the quote in the same sentence after it: "In 94:6 Allah says: ...". The name of a hadith book is not a quote.
         const end = a.end + gap[0].length;
         if (refs.some((r) => r.hadith && r.index === at[end - gap[1].length])) return false;
+        // '"..." every Muslim (2:255)': the reference belongs to the quote before it, and is compared with that one.
+        const last = quotes.filter((q) => q.end <= a.start).pop();
+        if (last && !/[LRn.]/.test(kinds.slice(last.end, a.start))) return false;
         const next = quotes.find((q) => q.start >= end);
         return !next || hasOwnReference(next) || /[Rn.]/.test(kinds.slice(end, next.start).replace(/[ n]+$/, ''));
     };
-    const prose = pieces.filter((a) => !isQuote(a));
-    const place = (a: Range) => ({ start: at[a.start], end: at[a.end - 1] + 1 });
-    const names = [...kinds.matchAll(/A+/g)].map((m) => ({ start: m.index!, end: m.index! + m[0].length })).filter((a) => taken[a.start] === 'name');
-    return {
-        hidden: [...leadIns.filter((a) => taken[a.start] === 'lead-in'), ...names, ...prose].map(place),
-        unchecked: prose.filter((a) => words(a) > 2).map(source),
-    };
+    const prose = pieces
+        .filter((a) => !isQuote(a))
+        .map((a) => ({ start: a.start, end: verseIn(a)?.start ?? a.end }))
+        .map((a) => trim(a.start, a.end))
+        .filter((a) => a.end > a.start);
+    // The signs on both sides of a quote, so that it is not read together with the text next to it
+    const edges: Range[] = [];
+    for (const q of quotes) {
+        if (taken[q.start] === 'whole') continue;
+        for (let i = q.start; i > 0 && kinds[i - 1] !== 'A'; i--) edges.push({ start: i - 1, end: i });
+        for (let i = q.end; i < bare.length && kinds[i] !== 'A'; i++) edges.push({ start: i, end: i + 1 });
+    }
+    return leftOut([...leadIns.filter((a) => taken[a.start] === 'lead-in'), ...prose, ...edges], prose);
 }
 
 /**
@@ -447,14 +805,48 @@ function lineSpans(text: string, span: { start: number; end: number }): Array<{ 
     let lineStart = span.start;
     for (let i = span.start; i <= span.end; i++) {
         if (i < span.end && text[i] !== '\n') continue;
-        let a = lineStart;
-        let b = i;
-        while (a < b && !ARABIC_LETTER.test(text[a])) a++;
-        while (b > a && !ARABIC_LETTER.test(text[b - 1]) && !/\p{M}/u.test(text[b - 1])) b--;
-        if (b > a) out.push({ start: a, end: b });
+        const line = trimSpan(text, lineStart, i);
+        if (line.end > line.start) out.push(line);
         lineStart = i + 1;
     }
     return out;
+}
+
+/** From the first to the last Arabic letter */
+function trimSpan(text: string, start: number, end: number): Range {
+    while (start < end && !ARABIC_LETTER.test(text[start])) start++;
+    while (end > start && !ARABIC_LETTER.test(text[end - 1]) && !/\p{M}/u.test(text[end - 1])) end--;
+    return { start, end };
+}
+
+/**
+ * The quotes to check. A span that is not in the Quran as it stands can still be right: when it has other words before or
+ * after the verse, when it is cut with "...", or when it is a list of verses with one on each line.
+ */
+function splitSpans(text: string, spans: Range[], isReal: (part: string) => boolean): Range[] {
+    const real = (a: Range) => isReal(text.slice(a.start, a.end));
+    const inParts = (a: Range): Range[] | undefined => {
+        const between = betweenFormulas(text.slice(a.start, a.end));
+        const core = { start: a.start + between.start, end: a.start + between.end };
+        if (core.start >= core.end) return [];
+        if (core.end - core.start < a.end - a.start && real(core)) return [core];
+        const parts: Range[] = [];
+        let start = core.start;
+        for (const m of text.slice(core.start, core.end).matchAll(/\.{2,}|\u2026/g)) {
+            parts.push(trimSpan(text, start, core.start + m.index!));
+            start = core.start + m.index! + m[0].length;
+        }
+        parts.push(trimSpan(text, start, core.end));
+        return parts.length > 1 && parts.every((p) => /\S\s+\S/.test(text.slice(p.start, p.end)) && real(p)) ? parts : undefined;
+    };
+    const quotes = spans.flatMap((a) => {
+        if (real(a)) return [a];
+        const parts = inParts(a);
+        if (parts) return parts;
+        const lines = lineSpans(text, a);
+        return lines.length > 1 ? lines.flatMap((l) => (real(l) ? [l] : (inParts(l) ?? [l]))) : [a];
+    });
+    return quotes.length > 0 ? quotes : spans;
 }
 
 // Import bundled data
@@ -491,6 +883,11 @@ interface QuranVerseWithDisplay extends QuranVerse {
     displayText?: string;
 }
 
+interface SurahLetters {
+    letters: string;
+    verses: Array<{ verse: QuranVerseWithDisplay; start: number; key: string }>;
+}
+
 /**
  * QuranValidator - Validate and verify Quranic verses in text
  *
@@ -523,8 +920,10 @@ export class QuranValidator {
 
     // Pre-computed (verse, normalized_text) pairs for partial + multi-verse matching
     private verseKeys: Array<[QuranVerseWithDisplay, string]>;
-    /** The same keys without spaces */
-    private verseLetters: Array<[QuranVerseWithDisplay, string]>;
+    /** The same keys without spaces, by their first two letters */
+    private lettersByStart: Map<string, Array<[QuranVerseWithDisplay, string]>>;
+    /** Each surah as one line of letters, in each spelling, to find a passage that starts or ends inside a verse */
+    private surahLetters: SurahLetters[];
 
     // Concatenated normalized corpus for fabrication detection
     private normalizedCorpus: string;
@@ -548,10 +947,15 @@ export class QuranValidator {
             this.normalizedVerseMap.set(k, existing);
         };
 
+        const addKeys = (text: string, verse: QuranVerseWithDisplay) => {
+            addKey(verseLookupKey(text), verse);
+            addKey(spellingKey(text), verse);
+        };
+
         for (const verse of this.verses) {
             this.verseById.set(verse.id, verse);
-            addKey(verseLookupKey(verse.text), verse);
-            if (verse.textImlaei) addKey(verseLookupKey(verse.textImlaei), verse);
+            addKeys(verse.text, verse);
+            if (verse.textImlaei) addKeys(verse.textImlaei, verse);
             corpusTexts.push(normalizeFabrication(verse.text));
         }
         // Modern spelling corpus, so fabrication analysis does not flag real
@@ -576,14 +980,14 @@ export class QuranValidator {
                     const stripped = verse.text.slice(opening.length).trim();
                     if (stripped) {
                         verse.displayText = stripped;
-                        addKey(verseLookupKey(stripped), verse);
+                        addKeys(stripped, verse);
                     }
                 }
                 if (basmalaImlaei && verse.textImlaei?.startsWith(basmalaImlaei + ' ')) {
                     const stripped = verse.textImlaei.slice(basmalaImlaei.length).trim();
                     if (stripped) {
                         imlaeiBody.set(verse, stripped);
-                        addKey(verseLookupKey(stripped), verse);
+                        addKeys(stripped, verse);
                     }
                 }
             }
@@ -596,12 +1000,40 @@ export class QuranValidator {
             v,
             verseLookupKey(v.displayText || v.text),
         ] as [QuranVerseWithDisplay, string]);
-        for (const v of this.verses) {
-            if (!v.textImlaei) continue;
-            const k = verseLookupKey(imlaeiBody.get(v) ?? v.textImlaei);
-            if (k !== verseLookupKey(v.displayText || v.text)) this.verseKeys.push([v, k]);
+        const modern = (v: QuranVerseWithDisplay) => imlaeiBody.get(v) ?? v.textImlaei ?? (v.displayText || v.text);
+        const keysOf = new Map(this.verseKeys.map(([v, k]) => [v, [k]]));
+        for (const key of [verseLookupKey, spellingKey]) {
+            for (const v of this.verses) {
+                const k = key(modern(v));
+                const keys = keysOf.get(v)!;
+                if (keys.includes(k)) continue;
+                keys.push(k);
+                this.verseKeys.push([v, k]);
+            }
         }
-        this.verseLetters = this.verseKeys.map(([v, k]) => [v, k.replace(/\s+/g, '')] as [QuranVerseWithDisplay, string]).filter(([, k]) => k);
+        this.surahLetters = [
+            (v: QuranVerseWithDisplay) => verseLookupKey(v.displayText || v.text),
+            (v: QuranVerseWithDisplay) => verseLookupKey(modern(v)),
+            (v: QuranVerseWithDisplay) => spellingKey(modern(v)),
+        ].flatMap((key) => {
+            const bySurah: SurahLetters[] = [];
+            for (const v of this.verses) {
+                const s = (bySurah[v.surah] ??= { letters: '', verses: [] });
+                const k = key(v);
+                s.verses.push({ verse: v, start: s.letters.length, key: k });
+                s.letters += k.replace(/ /g, '');
+            }
+            return bySurah.filter(Boolean);
+        });
+        this.lettersByStart = new Map();
+        for (const [v, k] of this.verseKeys) {
+            const letters = k.replace(/\s+/g, '');
+            // "ن", "ص" and "ق" have one letter and are found as the letters that open a surah.
+            if (letters.length < 2) continue;
+            const list = this.lettersByStart.get(letters.slice(0, 2)) ?? [];
+            list.push([v, letters]);
+            this.lettersByStart.set(letters.slice(0, 2), list);
+        }
 
         // Build concatenated corpus for fabrication detection
         this.normalizedCorpus = corpusTexts.join(' ') + ' ' + imlaeiCorpus.join(' ');
@@ -654,8 +1086,11 @@ export class QuranValidator {
             };
         }
 
+        // The same text with the spellings of each word joined, when that makes a difference
+        const keys = [...new Set([lookupKey, spellingKey(trimmedText)])];
+
         // Step 2: Try normalized match (handles script variations)
-        const normalizedMatches = this.normalizedVerseMap.get(lookupKey);
+        const normalizedMatches = keys.map((k) => this.normalizedVerseMap.get(k)).find((m) => m && m.length > 0);
 
         if (normalizedMatches && normalizedMatches.length > 0) {
             const primary = normalizedMatches[0];
@@ -680,8 +1115,8 @@ export class QuranValidator {
         }
 
         // Step 3: Try partial-verse match (input is a substring of some verse)
-        const partial = this.findPartialMatches(lookupKey);
-        if (partial.refs.length > 0) {
+        const partial = keys.map((k) => this.findPartialMatches(k)).find((p) => p.refs.length > 0);
+        if (partial) {
             return {
                 isValid: true,
                 matchType: 'partial',
@@ -692,10 +1127,17 @@ export class QuranValidator {
             };
         }
 
-        // Step 4: Try multi-verse passthrough (input covers consecutive verses)
-        const mv = this.findMultiVerseMatch(lookupKey);
+        // Step 4: Try a passage: words that follow each other in one surah, over the end of a verse
+        const passage = keys.map((k) => this.findPassage(k)).find((p) => p !== null);
+        if (passage) {
+            return { isValid: true, consecutive: true, matchType: 'multi_verse', normalizedInput, reference: verseRange(passage), multiVerse: passage };
+        }
+
+        // Step 5: Try whole verses, also over the end of a surah. This also finds which words do not fit.
+        const lastKey = keys[keys.length - 1];
+        const mv = this.findMultiVerseMatch(lastKey);
         if (mv.segments.length >= 2) {
-            const totalInputWords = lookupKey.split(/\s+/).filter(Boolean).length;
+            const totalInputWords = lastKey.split(/\s+/).filter(Boolean).length;
             const matchedInputWords = totalInputWords - mv.unmatched.length;
             if (matchedInputWords >= Math.max(3, totalInputWords * 0.5)) {
                 const ordered = this.orderSegments(mv.segments);
@@ -717,12 +1159,106 @@ export class QuranValidator {
         return this.noMatch(normalizedInput);
     }
 
+    /**
+     * The verses of an unbroken run of words in one surah, or null. The run may start and end inside a verse.
+     * The Basmala may stand before it, but not before the start of surah 9.
+     */
+    private findPassage(key: string): VerseSegment[] | null {
+        const opening = this.verseKeys[0][1] + ' ';
+        if (key.startsWith(opening)) {
+            const rest = key.slice(opening.length);
+            const whole = this.normalizedVerseMap.get(rest)?.[0];
+            const ref = whole ? [whole] : this.findPartialMatches(rest, 1).refs.map((r) => this.getVerse(...(r.split(':').map(Number) as [number, number]))!);
+            const found = ref.length > 0 ? ref.map((v) => this.segment(v, !whole)) : this.findPassage(rest);
+            if (found && found[0].surah !== 1 && found[0].reference !== '9:1') return [this.segment(this.verses[0]), ...found];
+        }
+        if (key.split(' ').length < 3) return null;
+        const letters = key.replace(/ /g, '');
+        for (const s of this.surahLetters) {
+            for (let i = s.letters.indexOf(letters); i !== -1; i = s.letters.indexOf(letters, i + 1)) {
+                const end = i + letters.length;
+                const inside = s.verses.filter((v, n) => v.start < end && (s.verses[n + 1]?.start ?? s.letters.length) > i);
+                const first = inside[0];
+                const last = inside[inside.length - 1];
+                // Whole words only
+                const ends = (v: { start: number; key: string }) => {
+                    let at = v.start;
+                    return [at, ...v.key.split(' ').map((w) => (at += w.length))];
+                };
+                if (!ends(first).includes(i) || !ends(last).includes(end)) continue;
+                const lastEnd = last.start + last.key.replace(/ /g, '').length;
+                return inside.map((v) => this.segment(v.verse, (v === first && i > v.start) || (v === last && end < lastEnd)));
+            }
+        }
+        return null;
+    }
+
+    private wordIndex?: { words: string[]; places: Map<string, number[]> };
+
+    /** All the words of the Quran in order, and the places of each word */
+    private getWordIndex() {
+        if (!this.wordIndex) {
+            const words: string[] = [];
+            const places = new Map<string, number[]>();
+            for (const v of this.verses) {
+                if (v.ayah === 1) words.push('', '', '');
+                for (const w of spellingKey(v.textImlaei ?? v.text).split(' ')) {
+                    const list = places.get(w) ?? [];
+                    list.push(words.length);
+                    places.set(w, list);
+                    words.push(w);
+                }
+            }
+            this.wordIndex = { words, places };
+        }
+        return this.wordIndex;
+    }
+
+    /**
+     * Is this text almost a part of the Quran? Most of its words stand in the same order in one place,
+     * or it has two words, and one of them is a letter or two off.
+     */
+    private isCloseToVerse(text: string): boolean {
+        const { words, places } = this.getWordIndex();
+        const input = spellingKey(cleanQuranInput(text)).split(' ').filter(Boolean);
+        if (input.length < 2) return false;
+        const votes = new Map<number, number>();
+        input.forEach((w, i) => {
+            for (const p of places.get(w) ?? []) votes.set(p - i, (votes.get(p - i) ?? 0) + 1);
+        });
+        let most = 0;
+        let times = 0;
+        for (const [at, n] of votes) {
+            // One word may be left out or added.
+            const score = n + Math.max(votes.get(at + 1) ?? 0, votes.get(at - 1) ?? 0);
+            if (score > most) [most, times] = [score, 1];
+            else if (score === most) times++;
+        }
+        // Words that are together in many verses ("in the name of Allah") are in ordinary sentences too.
+        if (most >= 2 && most >= input.length * 0.6 && times <= 12) return true;
+        if (input.length > 2) return false;
+        return [...votes.keys()].some((at) => input.every((w, i) => lettersApart(w, words[at + i] ?? '') <= (w.length > 4 ? 1 : 0)));
+    }
+
+    /** One verse of a result, or a part of it */
+    private segment(v: QuranVerseWithDisplay, partial = false): VerseSegment {
+        return {
+            reference: `${v.surah}:${v.ayah}`,
+            surah: v.surah,
+            ayah: v.ayah,
+            matchedText: v.displayText || v.text,
+            translation: v.translation,
+            ...(partial && { partial }),
+        };
+    }
+
     private findPartialMatches(
         trimmedKey: string,
         limit: number = 3
     ): { refs: string[]; total: number } {
         if (!trimmedKey || trimmedKey.length < 2) return { refs: [], total: 0 };
         const noSpace = trimmedKey.replace(/ /g, '');
+        if (!this.surahLetters.some((s) => s.letters.includes(noSpace))) return { refs: [], total: 0 };
         const refs: string[] = [];
         const seen = new Set<QuranVerseWithDisplay>();
         for (const [v, verseKey] of this.verseKeys) {
@@ -735,12 +1271,6 @@ export class QuranValidator {
         return { refs, total: seen.size };
     }
 
-    /**
-     * True when the segments follow mushaf order: next ayah in the same surah,
-     * or the last ayah of a surah followed by the first ayah of the next one.
-     * A Basmala segment (1:1) directly before the first ayah of a surah is
-     * allowed, since it is recited and written at the start of surahs.
-     */
     /**
      * Return the segments in mushaf order, or null if they are not a real
      * consecutive passage. Verses with identical text (55:13 and its repeats,
@@ -800,7 +1330,7 @@ export class QuranValidator {
         return self ? [self, ...list.filter((v) => v !== self)] : list;
     }
 
-    /** Does `cur` come straight after `prev` in the mushaf (or is a Basmala before the next surah)? */
+    /** Does `cur` come straight after `prev` in the mushaf? */
     private follows(
         prev: { surah: number; ayah: number },
         cur: { surah: number; ayah: number }
@@ -808,10 +1338,7 @@ export class QuranValidator {
         if (cur.surah === prev.surah && cur.ayah === prev.ayah + 1) return true;
         const prevCount = this.surahs.find((s) => s.number === prev.surah)?.versesCount;
         const atSurahEnd = prev.ayah === prevCount;
-        if (atSurahEnd && cur.surah === prev.surah + 1 && cur.ayah === 1) return true;
-        // Basmala (1:1) between the end of one surah and the start of the next
-        if (atSurahEnd && cur.surah === 1 && cur.ayah === 1) return true;
-        return false;
+        return atSurahEnd && cur.surah === prev.surah + 1 && cur.ayah === 1;
     }
 
     private findMultiVerseMatch(
@@ -836,7 +1363,7 @@ export class QuranValidator {
             // equally long matches, prefer the verse that follows the previous
             // segment, so a real passage is never reported out of order.
             const prevSeg = segments[segments.length - 1];
-            for (const [v, vNoSpace] of this.verseLetters) {
+            for (const [v, vNoSpace] of this.lettersByStart.get(noSpace.slice(pos, pos + 2)) ?? []) {
                 if (pos + vNoSpace.length > totalChars) continue;
                 if (noSpace.startsWith(vNoSpace, pos)) {
                     const better = vNoSpace.length > bestMatchChars;
@@ -942,7 +1469,8 @@ export class QuranValidator {
         const expectedLookup = normalizeFabrication(expectedText);
         if (
             inputLookup === expectedLookup ||
-            (expectedImlaei && verseLookupKey(trimmedText) === verseLookupKey(expectedImlaei))
+            (expectedImlaei && verseLookupKey(trimmedText) === verseLookupKey(expectedImlaei)) ||
+            spellingKey(trimmedText) === spellingKey(expectedImlaei || expectedText)
         ) {
             return {
                 isValid: true,
@@ -977,8 +1505,10 @@ export class QuranValidator {
      * quoted passage do not split it.
      *
      * In an answer that is written in Arabic, a quote is the text in quotation
-     * marks or after words like "Allah said:". The other sentences are in
-     * `unchecked`. When there are no such signs, all the Arabic is one quote.
+     * marks, after words like "Allah said:" or with vowel marks, and a sentence
+     * that is a verse or close to one. The other sentences are in `unchecked`,
+     * and so are sentences in Urdu, Persian or Jawi. When there are no such
+     * quotes, all the Arabic is checked, except titles and the lines around a list.
      *
      * @example
      * ```ts
@@ -988,30 +1518,12 @@ export class QuranValidator {
      * ```
      */
     validateAnswer(text: string): AnswerCheck {
-        // A quote over several lines that is not one real passage is usually
-        // separate verses pasted one per line, so check each line on its own.
-        const { hidden, unchecked } = findProse(text, (part) => this.validate(part).isValid);
-        const spans = findQuoteSpans(text, hidden).flatMap((sp) => {
-            const chunk = text.slice(sp.start, sp.end);
-            if (!chunk.includes('\n') || this.validate(chunk).isValid) return [sp];
-            const lines = lineSpans(text, sp);
-            return lines.length > 1 ? lines : [sp];
-        });
+        const isReal = (part: string) => this.validate(part).isValid;
+        const { hidden, unchecked } = findProse(text, isReal, (part) => this.isCloseToVerse(part));
+        const spans = splitSpans(text, findQuoteSpans(text, hidden), isReal);
         const refs = findReferences(text);
 
-        // Answers either put the reference after each quote ("...", 2:255) or
-        // before it ("In 2:255, Allah says ..."). Decide from the first one.
-        const cited = new Map<number, FoundReference>();
-        if (spans.length > 0 && refs.length > 0) {
-            const before = refs[0].index < spans[0].start;
-            for (let i = 0; i < spans.length; i++) {
-                const lo = before ? (i === 0 ? 0 : spans[i - 1].end) : spans[i].end;
-                const hi = before ? spans[i].start : (i + 1 < spans.length ? spans[i + 1].start : text.length);
-                const inGap = refs.filter((r) => r.index >= lo && r.index < hi);
-                const r = before ? inGap[inGap.length - 1] : inGap[0];
-                if (r) cited.set(i, r);
-            }
-        }
+        const cited = pairReferences(text, spans, refs);
 
         const quotes: AnswerQuote[] = spans.map((span, i) => {
             const quoteText = text.slice(span.start, span.end);
@@ -1030,6 +1542,7 @@ export class QuranValidator {
                 return quote;
             }
             quote.citedReference = ref.raw;
+            if (!ref.named) quote.referenceIndex = ref.index;
             const range = this.citedRange(ref.raw);
             if (!range) {
                 quote.referenceCheck = 'not_found';
@@ -1086,14 +1599,16 @@ export class QuranValidator {
 
     /** Does the quote appear, as whole words, in these verses (either spelling)? */
     private quoteIsIn(quote: string, range: QuranVerse[]): boolean {
-        const k = verseLookupKey(cleanQuranInput(quote));
-        if (!k) return false;
-        const noSpace = k.replace(/ /g, '');
+        const clean = cleanQuranInput(quote);
+        if (!verseLookupKey(clean)) return false;
+        const opening = this.verseKeys[0][1] + ' ';
+        const keys = [verseLookupKey(clean), spellingKey(clean)].flatMap((k) => (k.startsWith(opening) ? [k, k.slice(opening.length)] : [k]));
         const spellings = [
-            range.map((v) => verseLookupKey(v.text)).join(' '),
-            range.every((v) => v.textImlaei) ? range.map((v) => verseLookupKey(v.textImlaei!)).join(' ') : '',
-        ];
-        return spellings.some((s) => s && wholeWordMatch(s, k, noSpace));
+            range.map((v) => verseLookupKey(v.text)),
+            range.map((v) => verseLookupKey(v.textImlaei ?? v.text)),
+            range.map((v) => spellingKey(v.textImlaei ?? v.text)),
+        ].map((s) => s.join(' '));
+        return [...new Set(keys)].some((k) => spellings.some((s) => wholeWordMatch(s, k, k.replace(/ /g, ''))));
     }
 
     /**
@@ -1316,8 +1831,8 @@ export class QuranValidator {
                 }
                 i += best;
             } else {
-                // No match at all, word doesn't exist even alone
-                results.push({ word: words[i], isFabricated: true });
+                // No match at all. The word can still be there in another spelling (السموات, شئ).
+                results.push({ word: words[i], isFabricated: !this.getWordIndex().places.has(spellingKey(words[i])) });
                 i++;
             }
         }

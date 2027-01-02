@@ -227,3 +227,41 @@ describe('verses from the whole Quran', () => {
         expect(wrong).toEqual([]);
     });
 });
+
+describe('text in a tag that is not a verse', () => {
+    it.each([
+        ['between two quotes', '<quran ref="94:6-8">«إن مع العسر يسرا»\nفإذا فرغت فاسترح\n«وإلى ربك فارغب»</quran>'],
+        ['after a quote', '<quran ref="112:1-2">"قل هو الله أحد" الله الصمت</quran>'],
+        ['a sentence of the answer', '<quran ref="94:6">"إن مع العسر يسرا" وهذا يعني أن الفرج قريب</quran>'],
+    ])('is never left out: %s', (_, text) => {
+        const r = p.process(text);
+        expect(r.allValid).toBe(false);
+        expect(r.quotes.some((q) => !q.isValid)).toBe(true);
+        for (const q of r.quotes) expect(text.slice(q.startIndex, q.endIndex)).toBe(q.original);
+    });
+});
+
+describe('the reference that is put right', () => {
+    it('is the one of this quote, also after a heading with a reference', () => {
+        const text = '## Patience and ease (94:5-6)\n\n"إن مع العسر يسرا" (94:6)\n\n"قل هو الله أحد" (112:2)';
+        expect(p.process(text).correctedText).toMatch(/\(94:5-6\)[^(]*\(94:6\)[^(]*\(112:1\)$/);
+    });
+    it('is not changed when the name of a surah stands next to it', () => {
+        for (const ref of ['(Surah Al-Baqarah 2:153)', '(Al-Baqarah, 2:153)', '(سورة البقرة 2:153)', '[البقرة: 153]', '(Surah Al-Baqarah, verse 153)']) {
+            const r = p.process(`"قل هو الله أحد" ${ref}`);
+            expect([ref, r.allValid, r.correctedText.endsWith(ref), r.warnings.length]).toEqual([ref, false, true, 1]);
+        }
+        for (const ref of ['(2:153)', '(Quran 2:153)', '(Surah 2:153)', '[2:153]']) expect(p.process(`"قل هو الله أحد" ${ref}`).correctedText).toContain('112:1');
+    });
+});
+
+describe('scanUntagged: false', () => {
+    const only = new LLMProcessor({ scanUntagged: false });
+    it.each(['وقال سبحانه: ﴿X﴾', 'قَالَ تَعَالَى: ﴿X﴾ [البقرة: 153]', 'وقوله تعالى: ﴿X﴾', 'وفي سورة البقرة: "X"', 'وقال عز وجل: "X"', '﴿X﴾', 'In Surah Al-Baqarah: "X"'])(
+        'still checks a verse that the reply calls a verse: %s',
+        (text) => expect(only.process(text.replace('X', 'إن الله مع الصابرون')).allValid).toBe(false)
+    );
+    it('does not check other Arabic', () => {
+        expect(only.process('The Prophet said: "إنما الأعمال بالنيات"').quotes).toEqual([]);
+    });
+});

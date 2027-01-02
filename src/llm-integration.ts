@@ -69,8 +69,8 @@ export interface LLMProcessorOptions {
     autoCorrect?: boolean;
     /**
      * Also check Arabic text that has no tag, no reference and no words like "Allah says"
-     * before it (default: true). Set it to false when your model answers in Arabic, or its
-     * own sentences are checked as verses.
+     * before it (default: true). When your model answers in Arabic and uses the tags, you can
+     * set it to false. Then its own sentences are never checked as verses.
      */
     scanUntagged?: boolean;
     /** Tag format to look for (default: 'xml') */
@@ -79,7 +79,7 @@ export interface LLMProcessorOptions {
 
 /** Words right before a quote that say it is from the Quran */
 const QURAN_CONTEXT =
-    /(?:Allah\s+says?|God\s+says?|the\s+Quran\s+says?|in\s+the\s+Quran|Quranic\s+verse|verse\s+states?|ayah|ayat|surah|قال\s+الله(?:\s+تعالى)?|قال\s+تعالى|يقول\s+الله(?:\s+تعالى)?|في\s+القرآن(?:\s+الكريم)?|الآية|سورة)[\s:\-"\u201C\u201D\u00AB\uFD3E\uFD3F(]*$/i;
+    /[\uFD3E\uFD3F]\s*$|(?:Allah\s+says?|God\s+says?|the\s+Quran\s+says?|in\s+the\s+Quran|Quranic\s+verse|verse\s+states?|ayah|ayat|surah(?:\s+[\w'-]+){0,2}|قال\s+الله|قوله|تعالى|سبحانه|عز\s+وجل|جل\s+(?:وعلا|جلاله|شأنه)|يقول\s+الله|في\s+القرآن(?:\s+الكريم)?|الآية|سورة(?:\s+[\u0621-\u064A]+){0,2})[\s:\-"\u201C\u201D\u00AB\uFD3E\uFD3F(]*$/i;
 
 /**
  * System prompts for LLMs to properly format Quran quotes
@@ -145,6 +145,7 @@ const TAG_PATTERNS = {
 };
 
 const REFERENCE = /\d+\s*:\s*\d+(?:\s*-\s*\d+)?/g;
+const REFERENCE_FIRST = new RegExp(`^${REFERENCE.source}`);
 const words = (text: string) => text.split(/\s+/).filter((w) => containsArabic(w));
 const short = (text: string) => (text.length > 50 ? `${text.slice(0, 50)}...` : text);
 /** Hide a part of the text and keep the length, so that positions stay the same */
@@ -257,22 +258,18 @@ export class LLMProcessor {
         // Step 2: all other Arabic quotes.
         const answer = this.validator.validateAnswer(rest);
         const found = answer.quotes.map((q) => withSmallLetters(q, rest));
-        const refs = [...rest.matchAll(REFERENCE)];
-        const before = found.length > 0 && refs.length > 0 && refs[0].index! < found[0].startIndex;
-        found.forEach((q, i) => {
-            const context = QURAN_CONTEXT.test(text.slice(Math.max(0, q.startIndex - 60), q.startIndex));
+        found.forEach((q) => {
+            const context = QURAN_CONTEXT.test(text.slice(Math.max(0, q.startIndex - 90), q.startIndex).replace(/[\p{M}\u0640]/gu, ''));
             const method = q.citedReference ? 'tagged' : context ? 'contextual' : 'fuzzy';
             // One word with no reference is a term ("sabr means patience"), not a quote.
             if (method === 'fuzzy' && (!this.options.scanUntagged || words(q.text).length < 2)) return;
-            // The reference is between this quote and its neighbour, on the side validateAnswer used.
-            const lo = before ? (found[i - 1]?.endIndex ?? 0) : q.endIndex;
-            const hi = before ? q.startIndex : (found[i + 1]?.startIndex ?? rest.length);
-            const near = refs.filter((r) => r.index! >= lo && r.index! < hi && r[0].replace(/\s/g, '') === q.citedReference);
-            const r = before ? near[near.length - 1] : near[0];
-            add(q, 0, method, r && { start: r.index!, end: r.index! + r[0].length, text: '' });
+            // "Al-Baqarah 2:153" stays as it is: with only a new number, the name and the number would not agree.
+            const start = q.referenceIndex;
+            const length = start === undefined ? undefined : rest.slice(start).match(REFERENCE_FIRST)?.[0].length;
+            add(q, 0, method, length ? { start: start!, end: start! + length, text: '' } : undefined);
         });
         if (this.options.scanUntagged) {
-            for (const part of answer.unchecked) warnings.push(`Arabic text outside the quotation marks was not checked as a verse: "${short(part)}"`);
+            for (const part of answer.unchecked) warnings.push(`Arabic text that is not a quote was not checked as a verse: "${short(part)}"`);
         }
 
         quotes.sort((a, b) => a.startIndex - b.startIndex);
@@ -314,7 +311,15 @@ export class LLMProcessor {
     /** Check the Arabic in one tag as one quote, against one reference. */
     private check(text: string, ref?: string): AnswerQuote[] {
         const cite = ref ? ` (${ref})` : '';
-        const found = this.validator.validateAnswer(text.replace(/[\r\n]/g, ' ') + cite).quotes;
+        const line = text.replace(/[\r\n]/g, ' ');
+        const { quotes: found, unchecked } = this.validator.validateAnswer(line + cite);
+        // All the text in a tag is called a verse, so the sentences that validateAnswer leaves out are checked too.
+        for (const part of unchecked) {
+            const startIndex = line.indexOf(part);
+            const [q] = this.validator.validateAnswer(part + cite).quotes;
+            if (q && startIndex !== -1) found.push({ ...q, text: part, startIndex, endIndex: startIndex + part.length });
+        }
+        found.sort((a, b) => a.startIndex - b.startIndex);
         if (found.length < 2) return found;
         // Arabic, a translation, and more Arabic: each part must be in the cited verse.
         return found.map((q) => ({ ...this.validator.validateAnswer(q.text + cite).quotes[0], startIndex: q.startIndex, endIndex: q.endIndex }));

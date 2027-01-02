@@ -142,3 +142,36 @@ def test_odd_text_is_not_slow():
     start = time.perf_counter()
     find_references(text)
     assert time.perf_counter() - start < 1
+
+
+def _cases(name: str):
+    return json.loads((pathlib.Path(__file__).parent.parent / "test-data" / name).read_text(encoding="utf-8"))
+
+
+def test_verses_in_other_spellings_and_over_more_verses():
+    for c in _cases("real-verses.json"):
+        r = validate_text(c["text"])
+        assert r.is_valid == c["valid"], c["name"]
+        if c["valid"] and c.get("reference"):
+            assert r.reference == c["reference"], c["name"]
+
+
+def test_references_with_the_name_of_a_surah():
+    names = _cases("surah-names.json")
+    for c in names["one"]:
+        quotes = validate_answer(c["text"]).quotes
+        assert [(q.validation.is_valid, q.cited_reference, q.reference_check) for q in quotes] == [(True, c["cited"], c["check"])], c["text"]
+    for c in names["more"]:
+        assert [q.cited_reference for q in validate_answer(c["text"]).quotes] == c["cites"], c["text"]
+    for c in names["verse"]:
+        r = validate_answer(c["text"])
+        assert all(q.validation.is_valid and q.reference_check in ("matches", "none") for q in r.quotes) and r.unchecked == [], c["text"]
+
+
+def test_a_reply_with_one_changed_verse():
+    cases = _cases("changed-verses.json")
+    for c in cases["changed"]:
+        r = validate_answer(c["text"])
+        assert not r.all_valid and any(not q.validation.is_valid for q in r.quotes), c["name"]
+    for c in cases["right"]:
+        assert all(q.validation.is_valid for q in validate_answer(c["text"]).quotes), c["name"]

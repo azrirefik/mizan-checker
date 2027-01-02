@@ -1,5 +1,5 @@
 /**
- * quran-validator
+ * mizan-checker
  *
  * Validate and verify Quranic verses in LLM-generated text with high accuracy.
  *
@@ -7,7 +7,7 @@
  *
  * @example Basic Validation
  * ```ts
- * import { QuranValidator } from 'quran-validator';
+ * import { QuranValidator } from 'mizan-checker';
  *
  * const validator = new QuranValidator();
  *
@@ -19,7 +19,7 @@
  *
  * @example LLM Integration (Recommended)
  * ```ts
- * import { LLMProcessor, SYSTEM_PROMPTS } from 'quran-validator';
+ * import { LLMProcessor, SYSTEM_PROMPTS } from 'mizan-checker';
  *
  * // 1. Add system prompt to your LLM
  * const systemPrompt = SYSTEM_PROMPTS.xml;
@@ -28,9 +28,8 @@
  * const processor = new LLMProcessor();
  * const result = processor.process(llmResponse);
  *
- * // 3. Use corrected text
- * console.log(result.correctedText);
- * console.log(result.allValid); // true if all quotes are authentic
+ * // 3. Show the corrected text only when every quote is right
+ * if (result.allValid) show(result.correctedText);
  * ```
  */
 

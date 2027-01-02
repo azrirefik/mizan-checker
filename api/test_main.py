@@ -120,8 +120,64 @@ def test_a_blessing_after_a_name_is_not_a_quote():
         assert (len(r.quotes), r.all_valid) == (1, True), text
 
 
+def test_a_reply_that_is_written_in_arabic():
+    cases = json.loads((pathlib.Path(__file__).parent.parent / "test-data" / "arabic-replies.json").read_text(encoding="utf-8"))
+    for c in cases:
+        r = validate_answer(c["text"])
+        got = [{"text": q.text, "valid": q.validation.is_valid, "cited": q.cited_reference, "check": q.reference_check} for q in r.quotes]
+        assert got == c["quotes"], c["name"]
+        assert r.unchecked == c["unchecked"], c["name"]
+
+
+def test_the_basmala_is_not_a_part_of_95_1_and_97_1():
+    for ref in ("95:1", "97:1", "112:1"):
+        own = BYREF[ref]["text"].split(" ", 4)[4]
+        r = validate_text(own)
+        assert r.is_valid and r.reference == ref and r.match_type in ("exact", "normalized"), ref
+        assert validate_answer(f'"{own}" ({ref})').quotes[0].cited_text == own, ref
+
+
 def test_odd_text_is_not_slow():
     text = ("البخاري " + "book of '''''" * 6 + "; 1:1\n") * 60
     start = time.perf_counter()
     find_references(text)
     assert time.perf_counter() - start < 1
+
+
+def _cases(name: str):
+    return json.loads((pathlib.Path(__file__).parent.parent / "test-data" / name).read_text(encoding="utf-8"))
+
+
+def test_verses_in_other_spellings_and_over_more_verses():
+    for c in _cases("real-verses.json"):
+        r = validate_text(c["text"])
+        assert r.is_valid == c["valid"], c["name"]
+        if c["valid"] and c.get("reference"):
+            assert r.reference == c["reference"], c["name"]
+
+
+def test_references_with_the_name_of_a_surah():
+    names = _cases("surah-names.json")
+    for c in names["one"]:
+        quotes = validate_answer(c["text"]).quotes
+        assert [(q.validation.is_valid, q.cited_reference, q.reference_check) for q in quotes] == [(True, c["cited"], c["check"])], c["text"]
+    for c in names["more"]:
+        assert [q.cited_reference for q in validate_answer(c["text"]).quotes] == c["cites"], c["text"]
+    for c in names["verse"]:
+        r = validate_answer(c["text"])
+        assert all(q.validation.is_valid and q.reference_check in ("matches", "none") for q in r.quotes) and r.unchecked == [], c["text"]
+
+
+def test_a_reply_with_one_changed_verse():
+    cases = _cases("changed-verses.json")
+    for c in cases["changed"]:
+        r = validate_answer(c["text"])
+        assert not r.all_valid and any(not q.validation.is_valid for q in r.quotes), c["name"]
+    for c in cases["right"]:
+        assert all(q.validation.is_valid for q in validate_answer(c["text"]).quotes), c["name"]
+
+
+def test_a_surah_with_a_changed_word_says_which_word_it_is():
+    for c in _cases("changed-words.json"):
+        r = validate_text(c["text"])
+        assert (r.is_valid, r.match_type, r.unmatched_words or [], r.missing_words or []) == (False, "multi_verse", c["unmatched"], c["missing"]), c["name"]

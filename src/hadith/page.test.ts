@@ -167,12 +167,13 @@ describe('the picture of a shared link', () => {
 });
 
 describe('the Quran page', () => {
-    // The engine as it was before the Hadith module, plus two rules: "Bukhari 1:1" is not a verse number, and a blessing after a name is not a quote.
+    // The engine as it was before the Hadith module, plus these rules: "Bukhari 1:1" is not a verse number, a blessing after a name is not a quote,
+    // the sentences of an Arabic reply are not verses (test-data/arabic-replies.json), and 95:1 and 97:1 do not have the Basmala in them.
     it('has the engine that was checked, byte for byte', () => {
         const cut = (a: string, b: string) => index.slice(index.indexOf(a), index.indexOf(b, index.indexOf(a)));
         const engine =
             cut('let verseMap = null', 'function renderSingle(') + cut('// ---- AI answers', 'function renderAnswer(') + cut('function analyzeFabrication(', 'function clearAll()');
-        expect(createHash('sha256').update(engine).digest('hex')).toBe('a9d7641e9189466027fece40bfce2e217c897dd2ca73a1b37038351ac439fd26');
+        expect(createHash('sha256').update(engine).digest('hex')).toBe('4828d19969f1e0418ca849216560248bd5131ea6f3f5d0a1d52a7757306f779d');
     });
     it('has the switch and one line to the Hadith module', () => {
         expect(index).toContain('<a href="hadith.html">Hadith</a>');
@@ -259,6 +260,16 @@ describe('the words around it', () => {
             expect(t).toMatch(new RegExp(`For ${a.correct.samePart} of the ${n(a.correct.same)},? and ${a.incorrect.samePart} of the ${a.incorrect.same}, only a part`));
         }
         expect(measured.altered.same).toBe(0);
+        const book = measured.namedBook;
+        const { notInOurCopy, otherWords, notAHadith } = book.readByUs;
+        expect(notInOurCopy + otherWords + notAHadith).toBe(book.checkTheBook);
+        for (const part of [
+            `we used ${n(book.answers)} AI answers`,
+            `read a book for ${n(book.read)} of the quotes. In ${n(book.sameBooks)} of them (${Math.round((100 * book.sameBooks) / book.read)}%)`,
+            `It missed ${book.missed} more`,
+            `came up ${book.checkTheBook} times. We looked up each one. In ${notInOurCopy}, we did not find`,
+            `In ${otherWords}, the book has the hadith in other words. In ${notAHadith}, the quote was a note`,
+        ]) expect(plain(html)).toContain(part);
     });
     // A published number must be what the engine does now. When this fails, update
     // measured.json, methodology.html and README.md.

@@ -1,0 +1,265 @@
+[
+ {
+  "name": "Ayat al-Kursi with السموات",
+  "text": "الله لا إله إلا هو الحي القيوم لا تأخذه سنة ولا نوم له ما في السموات وما في الأرض",
+  "valid": true,
+  "reference": "2:255"
+ },
+ {
+  "name": "Ayat al-Kursi with يؤوده",
+  "text": "وسع كرسيه السموات والأرض ولا يؤوده حفظهما وهو العلي العظيم",
+  "valid": true,
+  "reference": "2:255"
+ },
+ {
+  "name": "السموات with vowel marks",
+  "text": "اللَّهُ نُورُ السَّمَوَاتِ وَالْأَرْضِ",
+  "valid": true,
+  "reference": "24:35"
+ },
+ {
+  "name": "رؤوف",
+  "text": "بالمؤمنين رؤوف رحيم",
+  "valid": true,
+  "reference": "9:128"
+ },
+ {
+  "name": "مسؤولا",
+  "text": "إن العهد كان مسؤولا",
+  "valid": true,
+  "reference": "17:34"
+ },
+ {
+  "name": "جاؤوا",
+  "text": "إن الذين جاؤوا بالإفك عصبة منكم",
+  "valid": true,
+  "reference": "24:11"
+ },
+ {
+  "name": "برؤوسكم",
+  "text": "وامسحوا برؤوسكم وأرجلكم إلى الكعبين",
+  "valid": true,
+  "reference": "5:6"
+ },
+ {
+  "name": "يشاؤون",
+  "text": "لهم ما يشاؤون فيها ولدينا مزيد",
+  "valid": true,
+  "reference": "50:35"
+ },
+ {
+  "name": "مستهزؤون",
+  "text": "إنما نحن مستهزؤون",
+  "valid": true,
+  "reference": "2:14"
+ },
+ {
+  "name": "شئ",
+  "text": "إن الله على كل شئ قدير",
+  "valid": true,
+  "reference": "2:20"
+ },
+ {
+  "name": "يضئ",
+  "text": "يكاد زيتها يضئ ولو لم تمسسه نار",
+  "valid": true,
+  "reference": "24:35"
+ },
+ {
+  "name": "السيء",
+  "text": "ولا يحيق المكر السيء إلا بأهله",
+  "valid": true,
+  "reference": "35:43"
+ },
+ {
+  "name": "الرحمان",
+  "text": "الرحمان على العرش استوى",
+  "valid": true,
+  "reference": "20:5"
+ },
+ {
+  "name": "إسحق and إسمعيل",
+  "text": "وما أنزل إلى إبراهيم وإسمعيل وإسحق ويعقوب والأسباط",
+  "valid": true,
+  "reference": "2:136"
+ },
+ {
+  "name": "داوود",
+  "text": "ولقد آتينا داوود وسليمان علما",
+  "valid": true,
+  "reference": "27:15"
+ },
+ {
+  "name": "هرون",
+  "text": "رب موسى وهرون",
+  "valid": true,
+  "reference": "7:122"
+ },
+ {
+  "name": "أإذا",
+  "text": "أإذا متنا وكنا ترابا وعظاما أإنا لمبعوثون",
+  "valid": true,
+  "reference": "37:16"
+ },
+ {
+  "name": "ءأنذرتهم in modern text",
+  "text": "إن الذين كفروا سواء عليهم ءأنذرتهم أم لم تنذرهم لا يؤمنون",
+  "valid": true,
+  "reference": "2:6"
+ },
+ {
+  "name": "الزنى",
+  "text": "ولا تقربوا الزنى إنه كان فاحشة وساء سبيلا",
+  "valid": true,
+  "reference": "17:32"
+ },
+ {
+  "name": "يا حسرتى",
+  "text": "يا حسرتى على ما فرطت في جنب الله",
+  "valid": true,
+  "reference": "39:56"
+ },
+ {
+  "name": "يا ويلتى",
+  "text": "قال يا ويلتى أعجزت أن أكون مثل هذا الغراب فأواري سوأة أخي",
+  "valid": true,
+  "reference": "5:31"
+ },
+ {
+  "name": "عيسى بن مريم",
+  "text": "إنما المسيح عيسى بن مريم رسول الله",
+  "valid": true,
+  "reference": "4:171"
+ },
+ {
+  "name": "مئة",
+  "text": "في كل سنبلة مئة حبة",
+  "valid": true,
+  "reference": "2:261"
+ },
+ {
+  "name": "امرأة فرعون",
+  "text": "وضرب الله مثلا للذين آمنوا امرأة فرعون",
+  "valid": true,
+  "reference": "66:11"
+ },
+ {
+  "name": "يحي",
+  "text": "هو يحي ويميت وإليه ترجعون",
+  "valid": true,
+  "reference": "10:56"
+ },
+ {
+  "name": "Ayat Seribu Dinar",
+  "text": "ومن يتق الله يجعل له مخرجا ويرزقه من حيث لا يحتسب ومن يتوكل على الله فهو حسبه إن الله بالغ أمره قد جعل الله لكل شيء قدرا",
+  "valid": true,
+  "reference": "65:2-3"
+ },
+ {
+  "name": "the first part of it",
+  "text": "ومن يتق الله يجعل له مخرجا ويرزقه من حيث لا يحتسب",
+  "valid": true,
+  "reference": "65:2-3"
+ },
+ {
+  "name": "the same with stars and vowel marks",
+  "text": "وَمَن يَتَّقِ اللَّهَ يَجْعَل لَّهُ مَخْرَجًا * وَيَرْزُقْهُ مِنْ حَيْثُ لَا يَحْتَسِبُ",
+  "valid": true,
+  "reference": "65:2-3"
+ },
+ {
+  "name": "a passage that stops in the middle",
+  "text": "والعصر إن الإنسان لفي خسر إلا الذين آمنوا وعملوا الصالحات",
+  "valid": true,
+  "reference": "103:1-3"
+ },
+ {
+  "name": "a passage that starts and stops in the middle",
+  "text": "وبشر الصابرين الذين إذا أصابتهم مصيبة قالوا إنا لله وإنا إليه راجعون أولئك عليهم صلوات من ربهم",
+  "valid": true,
+  "reference": "2:155-157"
+ },
+ {
+  "name": "the Basmala and then a part of a surah",
+  "text": "بسم الله الرحمن الرحيم إن مع العسر يسرا",
+  "valid": true,
+  "reference": "94:6"
+ },
+ {
+  "name": "the Basmala and then a part of a verse",
+  "text": "بسم الله الرحمن الرحيم وقل اعملوا فسيرى الله عملكم ورسوله والمؤمنون",
+  "valid": true,
+  "reference": "9:105"
+ },
+ {
+  "name": "the Basmala and then a passage",
+  "text": "بسم الله الرحمن الرحيم ومن يتق الله يجعل له مخرجا ويرزقه من حيث لا يحتسب",
+  "valid": true,
+  "reference": "65:2-3"
+ },
+ {
+  "name": "the Basmala before surah 9",
+  "text": "بسم الله الرحمن الرحيم براءة من الله ورسوله إلى الذين عاهدتم من المشركين",
+  "valid": false
+ },
+ {
+  "name": "the Basmala after the last verse",
+  "text": "من الجنة والناس بسم الله الرحمن الرحيم",
+  "valid": false
+ },
+ {
+  "name": "Ayat Seribu Dinar with one word changed",
+  "text": "ومن يتق الله يجعل له مخرجا ويرزقه من حيث لا يعلم",
+  "valid": false
+ },
+ {
+  "name": "a passage with a word left out",
+  "text": "ومن يتق الله يجعل له مخرجا ويرزقه من لا يحتسب",
+  "valid": false
+ },
+ {
+  "name": "a passage that stops in the middle of a word",
+  "text": "ومن يتق الله يجعل له مخرجا ويرزقه من حيث لا يحت",
+  "valid": false
+ },
+ {
+  "name": "two parts that do not touch",
+  "text": "ومن يتق الله يجعل له مخرجا ومن يتوكل على الله فهو حسبه",
+  "valid": false
+ },
+ {
+  "name": "two parts in the wrong order",
+  "text": "ويرزقه من حيث لا يحتسب ومن يتق الله يجعل له مخرجا",
+  "valid": false
+ },
+ {
+  "name": "two words over the end of a verse",
+  "text": "العالمين الرحمن",
+  "valid": false
+ },
+ {
+  "name": "السموات with one word changed",
+  "text": "الله نور السموات والبحار",
+  "valid": false
+ },
+ {
+  "name": "the other word for السموات",
+  "text": "له ما في السماء وما في الأرض",
+  "valid": false
+ },
+ {
+  "name": "يدرون is not يدرءون",
+  "text": "ويدرون بالحسنة السيئة",
+  "valid": false
+ },
+ {
+  "name": "بؤس is not بئس",
+  "text": "بؤس للظالمين بدلا",
+  "valid": false
+ },
+ {
+  "name": "إلى is not إلا",
+  "text": "وما محمد إلى رسول",
+  "valid": false
+ }
+]

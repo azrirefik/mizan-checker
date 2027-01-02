@@ -137,7 +137,7 @@ describe('what the page shows', () => {
     it('verse marks with no verse', () => {
         expect(see('﴿إنما الأعمال بالنيات﴾').results[0]).toMatchObject({ markedAsVerse: PAGE_TEXT.markedAsVerse, verse: 'إنما الأعمال بالنيات' });
         const both = see('﴿قل هو الله أحد الله الصمد﴾').results[0];
-        expect([both.wording, both.markedAsVerse, !!both.verse]).toEqual(['same', undefined, true]);
+        expect([both.wording, both.markedAsVerse, !!both.verse]).toEqual(['verse', undefined, true]);
     });
 
     it('messages', () => {

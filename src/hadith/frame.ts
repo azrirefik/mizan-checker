@@ -1,4 +1,5 @@
-import type { Word } from './words';
+import { SURAH_NAMES } from '../validator';
+import { words, type Word } from './words';
 
 // People put words around a hadith: "Abu Hurayra said that the Prophet said",
 // and "reported by al-Bukhari". These are not the hadith. This file finds them.
@@ -16,6 +17,9 @@ const SPEAKER = phrases([
     'سيدنا محمد رسول الله', 'نبينا محمد رسول الله', 'رسول الله محمد', 'سيدنا رسول الله', 'نبينا محمد', 'سيدنا محمد', 'النبي محمد',
     'النبي الكريم', 'الرسول الكريم', 'رسول الله', 'نبي الله', 'النبي', 'الرسول', 'المصطفي', 'عليه الصلاه والسلام', 'عليه السلام',
 ]);
+const PEACE = phrases(['عليه الصلاه والسلام', 'عليه السلام', 'عليها السلام', 'عليهم السلام', 'عليه افضل الصلاه والسلام', 'عليه افضل الصلاه واتم التسليم']);
+/** Is this only "peace be upon him"? In brackets, it is no quote. */
+export const isPeace = (list: Word[]): boolean => list.length > 0 && phrase(list, 0, PEACE) === list.length;
 /** "to him", only after "said" */
 const TO = set('له لها لهم لهما لهن لي لنا');
 /** Only after "said" */
@@ -34,6 +38,9 @@ const NAMES = set(`ابي ابو ابا ابن بن بنت ام امير الم�
     جابر سعيد الخدري مسعود عمرو العاص موسي الاشعري ذر الغفاري الدرداء الدردا معاذ جبل سلمه سلمان الفارسي حذيفه اليمان البراء البرا عازب
     النعمان بشير ثوبان عقبه عامر زيد ثابت ارقم سهل سعد وقاص الساعدي المغيره شعبه بريده بلال ابيه جده اسامه عمران حصين تميم الداري
     العرباض ساريه ايوب الانصاري امامه الباهلي قتاده حفصه ميمونه عنه عنها عنهما`);
+
+/** Words that stand before a name: "the noble companion", "the mother of the believers" */
+const TITLES = set('الصحابي الصحابيه الجليل الجليله السيده السيد سيدنا سيدتنا الامام الخليفه امير ام المومنين راوي رواه عن');
 
 /** In the set, with or without a leading "and" or "so" */
 const base = (w: string, s: Set<string>) => s.has(w) || (/^[وف]/.test(w) && s.has(w.slice(1)));
@@ -113,6 +120,53 @@ export function introduction(list: Word[], isName: IsName): { words: string[]; g
 }
 
 const SPEAKER_WORDS = new Set([...SPEAKER, ...GOD].flat());
+/** A longer list of names can be a saying: "the noble, son of the noble, ... Yusuf, son of Yaqub" (Bukhari 4688). */
+const MAX_ONLY_NAME = 8;
+/** Is this only the name of a narrator, such as "Umar ibn al-Khattab"? Thousands of hadiths have it, and it is not a saying. */
+export const onlyName = (list: Word[], isName: IsName): boolean =>
+    list.length <= MAX_ONLY_NAME &&
+    list.some((x) => x.w !== 'الله' && x.w !== 'عبد' && (NAMES.has(x.w) || isName(x.w))) && list.every((x, i) => base(x.w, NAMES) || isName(x.w) || TITLES.has(x.w) || (i > 0 && NISBA.test(x.w)));
+
+/** Does the text end with the Prophet or Allah as the speaker: "... from the words of the Prophet"? Then a saying comes next. */
+export function endsWithSpeaker(list: Word[]): boolean {
+    let n = list.length;
+    while (n > 0 && (base(list[n - 1].w, SAID) || THAT.has(list[n - 1].w) || list[n - 1].w === 'انه')) n--;
+    const said = n < list.length && base(list[list.length - 1].w, SAID);
+    return [...SPEAKER, ...GOD].some((p) => {
+        const before = list[n - p.length - 1]?.w ?? '';
+        return p.every((w, k) => list[n - p.length + k]?.w === w) && (said || base(before, SAID) || /^[وفبكل]?(قول|حديث)$/.test(before));
+    });
+}
+
+/** "The hadith:", "Text of the hadith:", "The first hadith:". Not "Meaning of the hadith:" */
+export const isHadithLabel = (list: Word[]): boolean => list.length > 0 && list.length < 4 && !phrase(list, 0, COMMENT) && list.some((x) => /^(ال)?(حديث|متن)$/.test(x.w)) && !list.some((x) => base(x.w, SAID) || base(x.w, REPORTED));
+
+const LABEL = phrases(['حديث نبوي شريف', 'الحديث النبوي الشريف', 'حديث شريف', 'الحديث الشريف', 'حديث نبوي', 'الحديث النبوي', 'حديث قدسي', 'الحديث القدسي', 'حديث اليوم', 'حديث صحيح']);
+const OF_THE_PROPHET = phrases(['من هدي', 'من اقوال', 'من احاديث', 'من كلام', 'من وصايا', 'من جوامع كلم', 'من مشكاه']);
+/** Words of a label at the start of a line, with no colon after them: "Noble hadith 🌹 ...", "From the sayings of the Prophet" */
+export const leadingLabel = (list: Word[]): number => {
+    const of = phrase(list, 0, OF_THE_PROPHET);
+    const who = of && phrase(list, of, SPEAKER);
+    return who ? of + who : phrase(list, 0, LABEL);
+};
+/** "... which is in Sahih al-Bukhari" is one sentence. */
+const BEFORE_BOOK = set('في وفي من ومن كتاب هو انه هذا وهذا وهو');
+const ENDS = phrases(['حديث صحيح', 'حديث حسن', 'حديث حسن صحيح', 'صحيح البخاري', 'صحيح مسلم', 'صدق رسول الله', 'صدق الرسول الكريم', 'صدق الرسول', 'صدق الله العظيم', 'صدق الله العلي العظيم']);
+/** Do words from i to the end only name the source or the grade, or close the hadith: "The Messenger of Allah has spoken the truth"? */
+export const isEnd = (list: Word[], i: number): boolean => !BEFORE_BOOK.has(list[i - 1]?.w) && ENDS.some((p) => i + p.length === list.length && p.every((w, k) => list[i + k].w === w));
+
+/** Greetings and closing words of an answer */
+const GREETING = phrases([
+    'بسم الله الرحمن الرحيم', 'السلام عليكم', 'السلام عليكم ورحمه الله', 'السلام عليكم ورحمه الله وبركاته', 'وعليكم السلام', 'وعليكم السلام ورحمه الله', 'وعليكم السلام ورحمه الله وبركاته',
+    'صلي الله علي نبينا محمد', 'وصلي الله علي نبينا محمد', 'صلي الله علي نبينا محمد وعلي اله وصحبه وسلم', 'وصلي الله علي نبينا محمد وعلي اله وصحبه وسلم', 'وصلي الله وسلم علي نبينا محمد وعلي اله وصحبه اجمعين',
+    'صدق رسول الله', 'صدق الله العظيم', 'صدق الله العلي العظيم', 'صباح الخير', 'صباح النور', 'مساء الخير', 'مساء النور', 'جمعه مباركه', 'جمعه طيبه', 'رمضان كريم', 'رمضان مبارك',
+    'عيد مبارك', 'عيدكم مبارك', 'عيد سعيد', 'امين', 'اللهم امين', 'امين يا رب', 'امين يا رب العالمين', 'جزاك الله خيرا', 'جزاكم الله خيرا', 'وجزاك الله خيرا', 'بارك الله فيك', 'بارك الله فيكم', 'وبارك الله فيك',
+]);
+const HEADING = phrases(['حديث عن', 'حديث في', 'احاديث عن', 'احاديث في', 'اليك', 'اليكم', 'فيما يلي']);
+/** "A hadith about character", "Here are some hadiths" */
+export const isHeading = (list: Word[]): boolean => phrase(list, 0, HEADING) > 0 && list.length < 10;
+export const isGreeting = (list: Word[]): boolean => GREETING.some((p) => p.length === list.length && p.every((w, k) => list[k].w === w));
+
 /** Could this word belong to an introduction? Then it says little about which hadith a text is. */
 export const isFrameWord = (w: string): boolean => base(w, SAID) || base(w, LINK) || base(w, PROSE) || NAMES.has(w) || SPEAKER_WORDS.has(w) || TO.has(w);
 
@@ -154,6 +208,30 @@ const BOOK_NAME = phrases([
     'صحيح البخاري', 'صحيح مسلم', 'سنن ابي', 'سنن ابن', 'سنن الترمذي', 'سنن النسائي', 'سنن النسايي', 'جامع الترمذي', 'مسند احمد', 'مسند الامام',
     'البخاري', 'مسلم', 'الترمذي', 'النسائي', 'النسايي', 'متفق عليه', 'حديث صحيح', 'حديث حسن', 'حديث ضعيف', 'حديث متفق',
 ]);
+const SURAH = SURAH_NAMES.map((n) => words(n).map((x) => x.w)).sort((a, b) => b.length - a.length);
+const VERSE = /^(ال)?اي(ه|ات)$/;
+/** Where the name of a surah ends that starts at word i: "surah al-Baqara", "al-Baqara, verse". 0 when there is none. */
+function surahEnd(list: Word[], i: number): number {
+    if (list[i]?.w === 'من') i++;
+    if (list[i]?.w === 'سوره') i++;
+    const n = phrase(list, i, SURAH);
+    return n && i + n + (VERSE.test(list[i + n]?.w ?? '') ? 1 : 0);
+}
+/** Is this only "surah al-Baqara"? */
+export const isSurah = (list: Word[]): boolean => list.length > 1 && surahEnd(list, 0) === list.length && list.some((x) => x.w === 'سوره');
+/**
+ * Where the source of a verse ends that starts at word i: "surah al-Baqara", "[al-Baqara: 153]", "(al-Baqara)" at the end.
+ * 0 when there is none. "(ص)" after the name of the Prophet is a blessing, and "(محمد)" a name, so these need a number.
+ */
+export function surahNote(text: string, list: Word[], i: number): number {
+    const to = surahEnd(list, i);
+    if (!to || !/[([{]\s*$/.test(text.slice(0, list[i].start))) return 0;
+    const after = /^[^)\]}\n]*/.exec(text.slice(list[to - 1].end))![0];
+    const only = !words(after).length;
+    return only && (/[\d٠-٩]/.test(after) || list.slice(i, to).some((x) => x.w === 'سوره') || (to === list.length && list[i].w.startsWith('ال'))) ? to : 0;
+}
+/** Is there nothing more from word i on than "God the Almighty has spoken the truth", or one or two words? */
+const closes = (list: Word[], i: number): boolean => list.length - i < (list[i]?.w === 'صدق' && isEnd(list, i) ? 6 : 3);
 // Bracket, dash (hyphen, en dash, em dash), full stop or new line
 const BREAK = /[([{\-\u2013\u2014.\n]/;
 
@@ -163,6 +241,10 @@ export function sourceNote(text: string, list: Word[]): number {
         const next = list[i + 1]?.w ?? '';
         if (base(list[i].w, REPORTED) && BOOKS.has(next)) return i;
         if (list[i].w === 'متفق' && next === 'عليه') return i;
+        // The source of a verse, at the end of the text: "... [al-Baqara: 153]". With more text after it, it ends only its own verse.
+        if (list[i].w === 'صدق' && closes(list, i)) return i;
+        const note = surahNote(text, list, i);
+        if (note && closes(list, note)) return i;
         // A bare book name counts only behind a bracket, dash, full stop or new line.
         if (phrase(list, i, BOOK_NAME) && BREAK.test(text.slice(list[i - 1].end, list[i].start))) return i;
     }
@@ -197,6 +279,7 @@ export function onlyNarrators(list: Word[], isName: IsName): 'chain' | 'intro' |
     if (!list.length) return undefined;
     // فأخبرني is mostly "so tell me", which is part of a hadith.
     const told = (w: string) => w[0] !== 'ف' && base(w, TOLD);
+    if (onlyName(list, isName)) return 'chain';
     if (starts(list, isName).includes(list.length)) return list.some((x) => told(x.w) || base(x.w, FROM_WHOM)) ? 'chain' : 'intro';
     if (!list.some((x) => told(x.w))) {
         // "From Nafi, from Ibn Umar". But "from the road" is part of a hadith, so here every word must be a known name.

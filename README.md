@@ -102,16 +102,31 @@ r.allValid; // false
 
 ### With LLM output
 
-```ts
-import { LLMProcessor, SYSTEM_PROMPTS } from 'mizan-checker';
+Run each reply through `LLMProcessor` before you show it. It gives each Arabic quote the same check as `validateAnswer`, and can also put the Uthmani text in the reply.
 
-const processor = new LLMProcessor({ autoCorrect: true });
+```ts
+import { LLMProcessor } from 'mizan-checker';
+
+const processor = new LLMProcessor();
 const result = processor.process(llmResponse);
 
-if (!result.allValid) {
-  console.log('Corrected:', result.correctedText);
+if (result.allValid) {
+  show(result.correctedText); // right verses, in Uthmani spelling
+} else {
+  const wrong = ['mismatch', 'not_found'];
+  const bad = result.quotes.filter((q) => !q.isValid || wrong.includes(q.referenceCheck));
+  // hide these quotes, or ask the model again
 }
 ```
+
+- `correctedText` never repairs a verse that is not real. The bad quote stays in the text, so look at `allValid` first.
+- A wrong reference is replaced only when the words are in one place in the Quran. If not, it is in `warnings`.
+- Every Arabic quote is read as a verse, so a hadith in the reply also makes `allValid` false. Its `hadithReference` has the hadith number, if the reply gives one in the form 1:1.
+- Translations are not checked. A reply with no Arabic quote has an empty `quotes` and `allValid` true.
+- `SYSTEM_PROMPTS.xml` asks the model to put each verse in a `<quran ref="2:255">` tag. This makes it clear what is a verse.
+- **Replies in Arabic:** use the system prompt and `new LLMProcessor({ scanUntagged: false })`. Then only verses in a tag, with a reference, or after words like "قال الله" are checked, and not the sentences of the model. `validateAnswer` has no such option. It is made for replies in other languages with Arabic quotes.
+
+Before 1.6.0, `LLMProcessor` left out quotes that are not in the Quran and returned `allValid: true` for them. It also added the Basmala to the first verse of a surah. Please update if you use it.
 
 ## What I learned
 

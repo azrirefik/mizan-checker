@@ -8,16 +8,19 @@
  */
 
 import { QuranValidator } from './validator';
-import { normalizeArabic } from './normalizer';
-import type { FabricationAnalysis } from './types';
+import { cleanQuranInput, containsArabic, normalizeArabic } from './normalizer';
+import type { AnswerQuote, FabricationAnalysis, QuranVerse } from './types';
 
 /**
  * Result of processing LLM output for Quran validation
  */
 export interface ProcessedOutput {
-    /** The corrected output text (with Quran quotes fixed) */
+    /** The text with right verses in Uthmani spelling and wrong references fixed. A quote that is not valid stays in it. */
     correctedText: string;
-    /** Whether all Quran quotes were valid */
+    /**
+     * True when every quote in `quotes` is real and has no wrong reference. Also true when
+     * there is no quote to check. A quote that only got its spelling corrected is valid.
+     */
     allValid: boolean;
     /** Details about each detected quote */
     quotes: QuoteAnalysis[];
@@ -33,11 +36,17 @@ export interface QuoteAnalysis {
     original: string;
     /** Corrected text (if different) */
     corrected: string;
-    /** Whether this was valid */
+    /** Whether the words are in the Quran. Look at `referenceCheck` for the reference. */
     isValid: boolean;
-    /** Reference if identified (e.g., "2:255") */
+    /** Where the words are (e.g., "2:255"). For a quote that is not valid, the reference the text gives. */
     reference?: string;
-    /** How this quote was detected */
+    /** The surah:ayah the text gives for this quote */
+    citedReference?: string;
+    /** Whether the quote is in the verse the text gives. See AnswerQuote. */
+    referenceCheck: AnswerQuote['referenceCheck'];
+    /** The number after a hadith source. The quote is given as a hadith, not as a verse. */
+    hadithReference?: string;
+    /** How this quote was detected: in a tag or with a reference, after words like "Allah says", or by its letters only */
     detectionMethod: 'tagged' | 'contextual' | 'fuzzy';
     /** Position in original text */
     startIndex: number;
@@ -56,26 +65,21 @@ export interface QuoteAnalysis {
  * Options for the LLM processor
  */
 export interface LLMProcessorOptions {
-    /** Auto-correct misquoted verses (default: true) */
+    /** Put the Uthmani spelling and the right reference in `correctedText` (default: true) */
     autoCorrect?: boolean;
-    /** Include untagged Arabic text in scan (default: true) */
+    /**
+     * Also check Arabic text that has no tag, no reference and no words like "Allah says"
+     * before it (default: true). Set it to false when your model answers in Arabic, or its
+     * own sentences are checked as verses.
+     */
     scanUntagged?: boolean;
     /** Tag format to look for (default: 'xml') */
     tagFormat?: 'xml' | 'markdown' | 'bracket';
 }
 
-/**
- * Contextual patterns that suggest Quran quotes
- */
-const QURAN_CONTEXT_PATTERNS = [
-    // English patterns
-    /(?:Allah\s+says?|God\s+says?|the\s+Quran\s+says?|in\s+the\s+Quran|Quranic\s+verse|verse\s+states?|ayah|ayat|surah)\s*[:\-]?\s*/gi,
-    // Arabic patterns
-    /(?:قال\s+الله|قال\s+تعالى|يقول\s+الله|في\s+القرآن|الآية|سورة)\s*[:\-]?\s*/g,
-    // Reference patterns like (2:255) or (2:255-257) or [Al-Baqarah:255]
-    /\(?\d{1,3}:\d{1,3}(?:-\d{1,3})?\)?/g,
-    /\[[\w\-]+:\d+(?:-\d+)?\]/g,
-];
+/** Words right before a quote that say it is from the Quran */
+const QURAN_CONTEXT =
+    /(?:Allah\s+says?|God\s+says?|the\s+Quran\s+says?|in\s+the\s+Quran|Quranic\s+verse|verse\s+states?|ayah|ayat|surah|قال\s+الله(?:\s+تعالى)?|قال\s+تعالى|يقول\s+الله(?:\s+تعالى)?|في\s+القرآن(?:\s+الكريم)?|الآية|سورة)[\s:\-"\u201C\u201D\u00AB\uFD3E\uFD3F(]*$/i;
 
 /**
  * System prompts for LLMs to properly format Quran quotes
@@ -133,43 +137,48 @@ Example range: [[Q:112:1-4|قُلْ هُوَ ٱللَّهُ أَحَدٌ ٱلل�
     minimal: `Always cite Quran verses with their reference number in parentheses immediately after, like: "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ (1:1)" or for ranges "... (112:1-4)"`,
 };
 
-/**
- * Regex patterns for extracting tagged quotes
- * Supports both single verses (1:1) and verse ranges (1:1-7, 107:1-3)
- */
+/** Group 1 has the reference, group 2 has the quote */
 const TAG_PATTERNS = {
-    xml: /<quran\s+ref=["'](\d+:\d+(?:-\d+)?)["']>([\s\S]*?)<\/quran>/gi,
-    markdown: /```quran\s+ref=["'](\d+:\d+(?:-\d+)?)["']\n([\s\S]*?)\n```/gi,
-    bracket: /\[\[Q:(\d+:\d+(?:-\d+)?)\|([\s\S]*?)\]\]/gi,
-    // Also match inline references like "text (1:1)" or "text (1:1-3)"
-    inlineRef:
-        /([\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF][\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF\s]*)\s*\((\d+:\d+(?:-\d+)?)\)/g,
+    xml: /<quran\b([^>]*)>([\s\S]*?)<\/quran>/gi,
+    markdown: /```quran\b([^\n]*)\n([\s\S]*?)\n```/gi,
+    bracket: /\[\[Q:([^|\]]*)\|([\s\S]*?)\]\]/gi,
 };
 
-/**
- * Parse a verse reference, supporting both single verses and ranges
- * @param ref - Reference string like "1:1" or "2:255-257"
- * @returns Parsed reference with surah, startAyah, and optional endAyah
- */
-function parseReference(ref: string): {
-    surah: number;
-    startAyah: number;
-    endAyah?: number;
-    isRange: boolean;
-} | null {
-    const match = ref.match(/^(\d+):(\d+)(?:-(\d+))?$/);
-    if (!match) return null;
+const REFERENCE = /\d+\s*:\s*\d+(?:\s*-\s*\d+)?/g;
+const MARKS = '"\\u201C\\u201D\\u00AB\\u00BB\\uFD3E\\uFD3F';
+/** Arabic text in quotation marks or ornate brackets, on one line */
+const MARKED = new RegExp(`[${MARKS}]([^${MARKS}\\n\\p{Script=Latin}]*)[${MARKS}]`, 'gu');
+/** Where the sentence around a marked quote stops: another alphabet, a number, a new line or another mark */
+const STOP = new RegExp(`(?!\\p{Script=Arabic})\\p{L}|\\p{N}|[\\n${MARKS}]`, 'u');
+/** "Allah said:" in Arabic. The colon is needed, because verses have these words too (5:119). */
+const LEAD_IN = new RegExp(
+    `(?<![\\p{L}\\p{M}])[وف]?(?:قال|يقول|قوله|قول)(?:\\s+(?:الله|تعالى|عز وجل|سبحانه|وتعالى|في كتابه|الكريم|العزيز))+\\s*:`.replace(
+        /[\u0621-\u064A](?![^[]*\])/g,
+        '$&\\p{M}*'
+    ),
+    'gu'
+);
 
-    const surah = parseInt(match[1], 10);
-    const startAyah = parseInt(match[2], 10);
-    const endAyah = match[3] ? parseInt(match[3], 10) : undefined;
+const words = (text: string) => text.split(/\s+/).filter((w) => containsArabic(w));
+const short = (text: string) => (text.length > 50 ? `${text.slice(0, 50)}...` : text);
+/** Hide a part of the text and keep the length, so that positions stay the same */
+const hide = (text: string, start: number, end: number) =>
+    text.slice(0, start) + 'x'.repeat(end - start) + text.slice(end);
 
-    return {
-        surah,
-        startAyah,
-        endAyah,
-        isRange: endAyah !== undefined,
-    };
+const BASMALA = normalizeArabic('بسم الله الرحمن الرحيم');
+/** The Uthmani spelling of the third word normalizes to a longer form, so make both the same */
+const startsWithBasmala = (text: string) => normalizeArabic(cleanQuranInput(text)).replace('الرحمان', 'الرحمن').startsWith(BASMALA);
+
+/** Take the small letters (U+06E5, U+06E6) at the end of a verse into the quote. validateAnswer stops before them. */
+const withSmallLetters = (quote: AnswerQuote, source: string): AnswerQuote => {
+    const tail = source.slice(quote.endIndex).match(/^[\u06E5\u06E6][\u06E5\u06E6\p{M}]*/u)?.[0] ?? '';
+    return { ...quote, text: quote.text + tail, endIndex: quote.endIndex + tail.length };
+};
+
+interface Edit {
+    start: number;
+    end: number;
+    text: string;
 }
 
 /**
@@ -187,12 +196,13 @@ function parseReference(ref: string): {
  * // Process the LLM response
  * const result = processor.process(llmResponse);
  *
- * if (!result.allValid) {
- *   console.log('Corrections needed:', result.quotes.filter(q => q.wasCorrected));
+ * if (result.allValid) {
+ *   show(result.correctedText);
+ * } else {
+ *   // A quote is not in the Quran, or has a wrong reference. Do not show it as a verse.
+ *   const wrong = ['mismatch', 'not_found'];
+ *   console.log(result.quotes.filter(q => !q.isValid || wrong.includes(q.referenceCheck)));
  * }
- *
- * // Use the corrected text
- * console.log(result.correctedText);
  * ```
  */
 export class LLMProcessor {
@@ -216,7 +226,11 @@ export class LLMProcessor {
     }
 
     /**
-     * Process LLM output to validate and optionally correct Quran quotes
+     * Process LLM output to validate and optionally correct Quran quotes.
+     *
+     * Each quote gets the same check as `QuranValidator.validateAnswer`. A quote that
+     * fails is in `quotes`, and it makes `allValid` false. Arabic text that was not
+     * checked is in `warnings`.
      *
      * @param text - The LLM-generated text
      * @returns Processed output with validation results
@@ -224,90 +238,73 @@ export class LLMProcessor {
     process(text: string): ProcessedOutput {
         const quotes: QuoteAnalysis[] = [];
         const warnings: string[] = [];
-        let correctedText = text;
-
-        // Step 1: Extract and validate tagged quotes
-        const taggedQuotes = this.extractTaggedQuotes(text);
-        for (const tagged of taggedQuotes) {
-            const analysis = this.analyzeQuote(
-                tagged.text,
-                tagged.reference,
-                tagged.startIndex,
-                tagged.endIndex,
-                'tagged'
-            );
+        const edits: Edit[] = [];
+        const add = (quote: AnswerQuote, start: number, method: QuoteAnalysis['detectionMethod'], ref?: Edit) => {
+            const { analysis, changes } = this.analyze(quote, start, method, ref);
             quotes.push(analysis);
-
-            if (this.options.autoCorrect && analysis.wasCorrected) {
-                correctedText = this.replaceInText(
-                    correctedText,
-                    tagged.fullMatch,
-                    this.formatCorrectedTag(analysis)
-                );
+            edits.push(...changes);
+            const wrongRef = analysis.referenceCheck === 'mismatch' || analysis.referenceCheck === 'not_found';
+            if (analysis.isValid && method === 'fuzzy') {
+                warnings.push(`Untagged Quran quote detected: "${short(quote.text)}" (${analysis.reference})`);
+            } else if (analysis.isValid && wrongRef && !changes.some((c) => c.text === analysis.reference)) {
+                warnings.push(`"${short(quote.text)}" is in the Quran, but not at ${analysis.citedReference}. One place is ${analysis.reference}.`);
             }
+        };
+
+        // Step 1: quotes in tags. Then hide the tags, so that the rest is checked alone.
+        let rest = text;
+        for (const m of text.matchAll(TAG_PATTERNS[this.options.tagFormat])) {
+            const end = m.index! + m[0].length;
+            const textStart = m.index! + m[0].lastIndexOf(m[2], m[0].length - 1);
+            const refMatch = [...m[1].matchAll(REFERENCE)][0];
+            const ref = refMatch?.[0].replace(/\s/g, '');
+            const found = this.check(m[2], ref).map((q) => withSmallLetters(q, m[2]));
+            if (found.length === 0) {
+                add({ text: m[2].trim(), startIndex: 0, endIndex: m[2].length, validation: { isValid: false, matchType: 'none' }, citedReference: ref, referenceCheck: 'none' }, textStart, 'tagged');
+            }
+            const refStart = refMatch ? text.indexOf(m[1], m.index!) + refMatch.index! : 0;
+            const place = refMatch && found.length === 1 ? { start: refStart, end: refStart + refMatch[0].length, text: '' } : undefined;
+            for (const q of found) add(q, textStart, 'tagged', place);
+            rest = hide(rest, m.index!, end);
         }
 
-        // Step 2: Scan for contextual quotes (preceded by "Allah says", etc.)
-        const contextualQuotes = this.extractContextualQuotes(text, taggedQuotes);
-        for (const contextual of contextualQuotes) {
-            const analysis = this.analyzeQuote(
-                contextual.text,
-                undefined,
-                contextual.startIndex,
-                contextual.endIndex,
-                'contextual'
-            );
-
-            if (analysis.isValid) {
-                quotes.push(analysis);
-
-                if (this.options.autoCorrect && analysis.wasCorrected) {
-                    correctedText = this.replaceInText(
-                        correctedText,
-                        contextual.text,
-                        analysis.corrected
-                    );
-                }
-            }
-        }
-
-        // Step 3: Scan for untagged Arabic that might be Quran
+        // Step 2: all other Arabic quotes.
+        for (const m of rest.matchAll(LEAD_IN)) rest = hide(rest, m.index!, m.index! + m[0].length);
+        const prose = this.findProse(rest);
+        for (const [start, end] of prose) rest = hide(rest, start, end);
+        const found = this.validator.validateAnswer(rest).quotes.map((q) => withSmallLetters(q, rest));
+        const refs = [...rest.matchAll(REFERENCE)];
+        const before = found.length > 0 && refs.length > 0 && refs[0].index! < found[0].startIndex;
+        found.forEach((q, i) => {
+            const context = QURAN_CONTEXT.test(text.slice(Math.max(0, q.startIndex - 60), q.startIndex));
+            const method = q.citedReference ? 'tagged' : context ? 'contextual' : 'fuzzy';
+            // One word with no reference is a term ("sabr means patience"), not a quote.
+            if (method === 'fuzzy' && (!this.options.scanUntagged || words(q.text).length < 2)) return;
+            // The reference is between this quote and its neighbour, on the side validateAnswer used.
+            const lo = before ? (found[i - 1]?.endIndex ?? 0) : q.endIndex;
+            const hi = before ? q.startIndex : (found[i + 1]?.startIndex ?? rest.length);
+            const near = refs.filter((r) => r.index! >= lo && r.index! < hi && r[0].replace(/\s/g, '') === q.citedReference);
+            const r = before ? near[near.length - 1] : near[0];
+            add(q, 0, method, r && { start: r.index!, end: r.index! + r[0].length, text: '' });
+        });
         if (this.options.scanUntagged) {
-            const untaggedQuotes = this.scanUntaggedArabic(text, quotes);
-            for (const untagged of untaggedQuotes) {
-                const analysis = this.analyzeQuote(
-                    untagged.text,
-                    undefined,
-                    untagged.startIndex,
-                    untagged.endIndex,
-                    'fuzzy'
-                );
-
-                // Only include if it's a valid exact or normalized match
-                if (analysis.isValid) {
-                    quotes.push(analysis);
-                    warnings.push(
-                        `Untagged Quran quote detected: "${untagged.text.slice(0, 50)}..." ` +
-                        `(${analysis.reference})`
-                    );
-
-                    if (this.options.autoCorrect && analysis.wasCorrected) {
-                        correctedText = this.replaceInText(
-                            correctedText,
-                            untagged.text,
-                            analysis.corrected
-                        );
-                    }
-                }
+            for (const [start, end] of prose) {
+                const part = text.slice(start, end).trim();
+                if (words(part).length >= 3) warnings.push(`Arabic text outside the quotation marks was not checked as a verse: "${short(part)}"`);
             }
         }
 
-        // Determine overall validity
-        const allValid = quotes.every((q) => q.isValid && !q.wasCorrected);
+        quotes.sort((a, b) => a.startIndex - b.startIndex);
+        let correctedText = text;
+        if (this.options.autoCorrect) {
+            for (const e of edits.sort((a, b) => b.start - a.start)) {
+                correctedText = correctedText.slice(0, e.start) + e.text + correctedText.slice(e.end);
+            }
+        }
 
         return {
             correctedText,
-            allValid,
+            allValid: quotes.every((q) => q.isValid && !q.hadithReference && (q.referenceCheck === 'matches' || q.referenceCheck === 'none')),
             quotes,
             warnings,
         };
@@ -320,423 +317,112 @@ export class LLMProcessor {
         text: string,
         expectedRef?: string
     ): { isValid: boolean; correctText?: string; actualRef?: string } {
-        const validation = this.validator.validate(text);
-
-        if (!validation.isValid) {
-            return { isValid: false };
-        }
-
-        // If expected reference provided, check it matches
-        if (expectedRef && validation.reference !== expectedRef) {
-            return {
-                isValid: false,
-                correctText: validation.matchedVerse?.text,
-                actualRef: validation.reference,
-            };
-        }
-
-        // Check if text needs correction
-        const needsCorrection =
-            validation.matchType !== 'exact' && validation.matchedVerse;
-
+        const found = this.check(text, expectedRef);
+        if (found.length !== 1 || !found[0].validation.isValid) return { isValid: false };
+        const { analysis } = this.analyze(withSmallLetters(found[0], text), 0, 'tagged');
+        const isValid = analysis.referenceCheck === 'matches' || analysis.referenceCheck === 'none';
         return {
-            isValid: true,
-            correctText: needsCorrection ? validation.matchedVerse?.text : undefined,
-            actualRef: validation.reference,
+            isValid,
+            correctText: analysis.corrected !== analysis.original ? analysis.corrected : undefined,
+            actualRef: analysis.reference,
         };
     }
 
     // Private methods
 
-    private extractTaggedQuotes(
-        text: string
-    ): { text: string; reference: string; startIndex: number; endIndex: number; fullMatch: string }[] {
-        const results: {
-            text: string;
-            reference: string;
-            startIndex: number;
-            endIndex: number;
-            fullMatch: string;
-        }[] = [];
-
-        const pattern = TAG_PATTERNS[this.options.tagFormat];
-        let match;
-
-        // Reset regex state
-        pattern.lastIndex = 0;
-
-        while ((match = pattern.exec(text)) !== null) {
-            results.push({
-                reference: match[1],
-                text: match[2].trim(),
-                startIndex: match.index,
-                endIndex: match.index + match[0].length,
-                fullMatch: match[0],
-            });
-        }
-
-        // Also check for inline references
-        TAG_PATTERNS.inlineRef.lastIndex = 0;
-        while ((match = TAG_PATTERNS.inlineRef.exec(text)) !== null) {
-            // Skip if this overlaps with an already found tagged quote
-            const overlaps = results.some(
-                (r) => match!.index >= r.startIndex && match!.index < r.endIndex
-            );
-            if (!overlaps) {
-                const inlineText = match[1].trim();
-                if (!inlineText) {
-                    continue;
-                }
-                results.push({
-                    text: inlineText,
-                    reference: match[2],
-                    startIndex: match.index,
-                    endIndex: match.index + match[0].length,
-                    fullMatch: match[0],
-                });
-            }
-        }
-
-        return results;
-    }
-
-    private extractContextualQuotes(
-        text: string,
-        alreadyFound: { startIndex: number; endIndex: number }[]
-    ): { text: string; startIndex: number; endIndex: number }[] {
-        const results: { text: string; startIndex: number; endIndex: number }[] = [];
-
-        for (const pattern of QURAN_CONTEXT_PATTERNS) {
-            pattern.lastIndex = 0;
-            let match;
-
-            while ((match = pattern.exec(text)) !== null) {
-                // Look for Arabic text following this pattern
-                const afterMatch = text.slice(match.index + match[0].length);
-                const arabicMatch = afterMatch.match(
-                    /^[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF\s]+/
-                );
-
-                if (arabicMatch && arabicMatch[0].trim().length >= 10) {
-                    const startIndex = match.index + match[0].length;
-                    const endIndex = startIndex + arabicMatch[0].length;
-
-                    // Skip if overlaps with already found quotes
-                    const overlaps = alreadyFound.some(
-                        (r) =>
-                            (startIndex >= r.startIndex && startIndex < r.endIndex) ||
-                            (endIndex > r.startIndex && endIndex <= r.endIndex)
-                    );
-
-                    if (!overlaps) {
-                        results.push({
-                            text: arabicMatch[0].trim(),
-                            startIndex,
-                            endIndex,
-                        });
-                    }
-                }
-            }
-        }
-
-        return results;
-    }
-
-    private scanUntaggedArabic(
-        text: string,
-        alreadyFound: { startIndex: number; endIndex: number }[]
-    ): { text: string; startIndex: number; endIndex: number }[] {
-        const results: { text: string; startIndex: number; endIndex: number }[] = [];
-
-        // Find all Arabic text segments
-        const arabicPattern =
-            /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF][\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF\s]*/g;
-
-        let match;
-        while ((match = arabicPattern.exec(text)) !== null) {
-            const segment = match[0].trim();
-
-            // Skip short segments
-            if (segment.length < 15) continue;
-
-            // Skip if overlaps with already found quotes
-            const overlaps = alreadyFound.some(
-                (r) =>
-                    (match!.index >= r.startIndex && match!.index < r.endIndex) ||
-                    (match!.index + match![0].length > r.startIndex &&
-                        match!.index + match![0].length <= r.endIndex)
-            );
-
-            if (!overlaps) {
-                results.push({
-                    text: segment,
-                    startIndex: match.index,
-                    endIndex: match.index + match[0].length,
-                });
-            }
-        }
-
-        return results;
-    }
-
-    private analyzeQuote(
-        text: string,
-        expectedRef: string | undefined,
-        startIndex: number,
-        endIndex: number,
-        detectionMethod: 'tagged' | 'contextual' | 'fuzzy'
-    ): QuoteAnalysis {
-        const normalizedInput = normalizeArabic(text);
-
-        // Check if this is a verse range reference
-        if (expectedRef) {
-            const parsed = parseReference(expectedRef);
-            if (parsed?.isRange && parsed.endAyah) {
-                return this.analyzeRangeQuote(
-                    text,
-                    expectedRef,
-                    parsed,
-                    startIndex,
-                    endIndex,
-                    detectionMethod
-                );
-            }
-
-            // Single verse with expected reference - validate against that specific verse
-            if (parsed) {
-                const expectedVerse = this.validator.getVerse(parsed.surah, parsed.startAyah);
-
-                if (expectedVerse) {
-                    const normalizedExpected = normalizeArabic(expectedVerse.text);
-                    const isExact = text.trim() === expectedVerse.text;
-                    const isNormalizedMatch = normalizedInput === normalizedExpected;
-
-                    if (isExact) {
-                        return {
-                            original: text,
-                            corrected: text,
-                            isValid: true,
-                            reference: expectedRef,
-                            detectionMethod,
-                            startIndex,
-                            endIndex,
-                            wasCorrected: false,
-                            normalizedInput,
-                        };
-                    }
-
-                    if (isNormalizedMatch) {
-                        return {
-                            original: text,
-                            corrected: expectedVerse.text,
-                            isValid: true,
-                            reference: expectedRef,
-                            detectionMethod,
-                            startIndex,
-                            endIndex,
-                            wasCorrected: true,
-                            normalizedInput,
-                        };
-                    }
-
-                    // Text doesn't match cited verse - check if it's real Quran from a different verse
-                    const globalValidation = this.validator.validate(text);
-                    if (globalValidation.isValid && globalValidation.reference) {
-                        return {
-                            original: text,
-                            corrected: globalValidation.matchedVerse?.text || text,
-                            isValid: true,
-                            reference: globalValidation.reference,
-                            detectionMethod,
-                            startIndex,
-                            endIndex,
-                            wasCorrected: true,
-                            normalizedInput,
-                        };
-                    }
-
-                    // Text doesn't match cited verse AND doesn't exist elsewhere - invalid
-                    return {
-                        original: text,
-                        corrected: text,
-                        isValid: false,
-                        reference: expectedRef,
-                        detectionMethod,
-                        startIndex,
-                        endIndex,
-                        wasCorrected: false,
-                        normalizedInput,
-                        expectedNormalized: normalizedExpected,
-                        fabricationAnalysis: this.validator.analyzeFabrication(text),
-                    };
-                }
-
-                // Expected reference points to non-existent verse - search globally
-                const globalValidation = this.validator.validate(text);
-                if (globalValidation.isValid && globalValidation.reference) {
-                    return {
-                        original: text,
-                        corrected: globalValidation.matchedVerse?.text || text,
-                        isValid: true,
-                        reference: globalValidation.reference,
-                        detectionMethod,
-                        startIndex,
-                        endIndex,
-                        wasCorrected: true,
-                        normalizedInput,
-                    };
-                }
-
-                return {
-                    original: text,
-                    corrected: text,
-                    isValid: false,
-                    reference: expectedRef,
-                    detectionMethod,
-                    startIndex,
-                    endIndex,
-                    wasCorrected: false,
-                    normalizedInput,
-                    fabricationAnalysis: this.validator.analyzeFabrication(text),
-                };
-            }
-        }
-
-        // No expected reference - search the entire Quran for a match
-        const validation = this.validator.validate(text);
-
-        const isValid = validation.isValid;
-        let wasCorrected = false;
-        let corrected = text;
-
-        if (
-            validation.isValid &&
-            validation.matchType !== 'exact' &&
-            validation.matchedVerse
-        ) {
-            corrected = validation.matchedVerse.text;
-            wasCorrected = true;
-        }
-
-        const result: QuoteAnalysis = {
-            original: text,
-            corrected,
-            isValid,
-            reference: validation.reference,
-            detectionMethod,
-            startIndex,
-            endIndex,
-            wasCorrected,
-            normalizedInput,
-        };
-
-        // Add fabrication analysis for invalid quotes
-        if (!isValid) {
-            result.fabricationAnalysis = this.validator.analyzeFabrication(text);
-        }
-
-        return result;
+    /** Check the Arabic in one tag as one quote, against one reference. */
+    private check(text: string, ref?: string): AnswerQuote[] {
+        const cite = ref ? ` (${ref})` : '';
+        const found = this.validator.validateAnswer(text.replace(/[\r\n]/g, ' ') + cite).quotes;
+        if (found.length < 2) return found;
+        // Arabic, a translation, and more Arabic: each part must be in the cited verse.
+        return found.map((q) => ({ ...this.validator.validateAnswer(q.text + cite).quotes[0], startIndex: q.startIndex, endIndex: q.endIndex }));
     }
 
     /**
-     * Analyze a quote that references a verse range (e.g., 107:1-3)
+     * Arabic sentences around a quote that is in quotation marks. They are the
+     * words of the model, so they are not a part of the verse.
      */
-    private analyzeRangeQuote(
-        text: string,
-        expectedRef: string,
-        parsed: { surah: number; startAyah: number; endAyah?: number },
-        startIndex: number,
-        endIndex: number,
-        detectionMethod: 'tagged' | 'contextual' | 'fuzzy'
-    ): QuoteAnalysis {
-        const { surah, startAyah, endAyah } = parsed;
-        const normalizedInput = normalizeArabic(text);
+    private findProse(text: string): Array<[number, number]> {
+        const out: Array<[number, number]> = [];
+        const addPart = (start: number, end: number) => {
+            if (containsArabic(text.slice(start, end))) out.push([start, end]);
+        };
+        for (const m of text.matchAll(MARKED)) {
+            if (words(m[1]).length < 2) continue;
+            let start = m.index!;
+            while (start > 0 && !STOP.test(text[start - 1])) start--;
+            addPart(start, m.index!);
+            const after = m.index! + m[0].length;
+            let end = after;
+            while (end < text.length && !STOP.test(text[end])) end++;
+            addPart(after, end);
+        }
+        return out;
+    }
 
-        // Get the verse range from validator
-        const range = this.validator.getVerseRange(surah, startAyah, endAyah!);
+    private analyze(
+        quote: AnswerQuote,
+        offset: number,
+        detectionMethod: QuoteAnalysis['detectionMethod'],
+        refPlace?: Edit
+    ): { analysis: QuoteAnalysis; changes: Edit[] } {
+        const { validation: v, citedReference, citedText } = quote;
+        // The Basmala comes before the first verse of other surahs, but it is not that verse.
+        const onlyBasmala = v.isValid && v.matchType !== 'partial' && v.reference === '1:1';
+        const referenceCheck = onlyBasmala && quote.referenceCheck === 'matches' && !citedReference!.startsWith('1:') ? 'mismatch' : quote.referenceCheck;
+        const startIndex = quote.startIndex + offset;
+        const endIndex = quote.endIndex + offset;
+        const corrected = this.uthmaniText(quote) ?? quote.text;
+        const changes: Edit[] = [];
+        if (corrected !== quote.text) changes.push({ start: startIndex, end: endIndex, text: corrected });
 
-        if (!range) {
-            return {
-                original: text,
-                corrected: text,
-                isValid: false,
-                reference: expectedRef,
-                detectionMethod,
-                startIndex,
-                endIndex,
-                wasCorrected: false,
-                normalizedInput,
-                fabricationAnalysis: this.validator.analyzeFabrication(text),
-            };
+        // A wrong reference is only replaced when the words are in one place.
+        const places = Math.max(v.suggestions?.length ?? 0, v.partialCount ?? 0, v.muqattaatSurahs?.length ?? 0);
+        const wrongRef = referenceCheck === 'mismatch' || referenceCheck === 'not_found';
+        if (v.isValid && wrongRef && places < 2 && v.reference && refPlace) {
+            changes.push({ ...refPlace, text: v.reference });
         }
 
-        const normalizedRange = normalizeArabic(range.text);
-        const isExact = text.trim() === range.text;
-        const isNormalizedMatch = normalizedInput === normalizedRange;
-
-        if (isExact) {
-            return {
-                original: text,
-                corrected: text,
-                isValid: true,
-                reference: expectedRef,
-                detectionMethod,
-                startIndex,
-                endIndex,
-                wasCorrected: false,
-                normalizedInput,
-            };
-        }
-
-        if (isNormalizedMatch) {
-            return {
-                original: text,
-                corrected: range.text,
-                isValid: true,
-                reference: expectedRef,
-                detectionMethod,
-                startIndex,
-                endIndex,
-                wasCorrected: true,
-                normalizedInput,
-            };
-        }
-
-        // No match - include expected for diff
-        return {
-            original: text,
-            corrected: text,
-            isValid: false,
-            reference: expectedRef,
+        const analysis: QuoteAnalysis = {
+            original: quote.text,
+            corrected,
+            isValid: v.isValid,
+            reference: v.isValid && referenceCheck !== 'matches' ? v.reference : citedReference,
+            citedReference,
+            referenceCheck,
+            hadithReference: quote.hadithReference,
             detectionMethod,
             startIndex,
             endIndex,
-            wasCorrected: false,
-            normalizedInput,
-            expectedNormalized: normalizedRange,
-            fabricationAnalysis: this.validator.analyzeFabrication(text),
+            wasCorrected: changes.length > 0,
+            normalizedInput: v.normalizedInput,
         };
-    }
-
-    private formatCorrectedTag(analysis: QuoteAnalysis): string {
-        switch (this.options.tagFormat) {
-            case 'xml':
-                return `<quran ref="${analysis.reference}">${analysis.corrected}</quran>`;
-            case 'markdown':
-                return `\`\`\`quran ref="${analysis.reference}"\n${analysis.corrected}\n\`\`\``;
-            case 'bracket':
-                return `[[Q:${analysis.reference}|${analysis.corrected}]]`;
-            default:
-                return `${analysis.corrected} (${analysis.reference})`;
+        if (!v.isValid) {
+            analysis.expectedNormalized = citedText && normalizeArabic(citedText);
+            analysis.fabricationAnalysis = this.validator.analyzeFabrication(quote.text);
         }
+        return { analysis, changes };
     }
 
-    private replaceInText(
-        text: string,
-        original: string,
-        replacement: string
-    ): string {
-        return text.replace(original, replacement);
+    /** The Uthmani text for a quote that is one whole verse in another spelling. The Basmala stays when the quote has it, and is never added. */
+    private uthmaniText({ text, validation: v, referenceCheck, citedText }: AnswerQuote): string | undefined {
+        if (!v.isValid || !v.matchedVerse || (v.matchType !== 'exact' && v.matchType !== 'normalized')) return undefined;
+        const verse = v.matchedVerse as QuranVerse & { displayText?: string };
+        // The data has the Basmala before the first verse of a surah. In 95:1 and 97:1 it has one more mark,
+        // so the validator does not take it off. The Basmala is four words.
+        const body = (t: string) => (`${verse.surah}:${verse.ayah}` !== '1:1' && startsWithBasmala(t) ? t.split(' ').slice(4).join(' ') : t);
+        const own = body(verse.displayText || verse.text);
+        const cited = citedText && body(citedText);
+        const basmala = startsWithBasmala(text) && !startsWithBasmala(own) ? `${this.validator.getVerse(1, 1)!.text} ` : '';
+        // Verses that repeat can have small differences in their marks, so use the cited one.
+        const best = referenceCheck === 'matches' && cited && normalizeArabic(cited) === normalizeArabic(own) ? cited : own;
+        // The signs for a section (U+06DE) and a prostration (U+06E9) are outside the quote, so they would be doubled.
+        const uthmani = basmala + best.replace(/^[\u06DE\s]+|[\u06E9\s]+$/g, '');
+        // The same marks in another order look the same, so that is not a correction.
+        // That one more mark in the Basmala (a shadda on the first letter) is fine too.
+        const same = (t: string) => t.normalize('NFC').replace(/^\u0628\u0650\u0651/, '\u0628\u0650');
+        return same(uthmani) === same(text) ? undefined : uthmani;
     }
 }
 
@@ -763,17 +449,18 @@ export function quickValidate(text: string): {
     const processor = new LLMProcessor({ autoCorrect: false });
     const result = processor.process(text);
 
+    const problem = (q: QuoteAnalysis) => {
+        if (!q.isValid) return 'is not in the Quran';
+        if (q.referenceCheck === 'mismatch' || q.referenceCheck === 'not_found') return `is not at ${q.citedReference} (should be ${q.reference})`;
+        return q.wasCorrected ? `is imprecise (should be ${q.reference})` : undefined;
+    };
+
     return {
-        hasQuranContent: result.quotes.length > 0,
+        // Arabic text that is not in the Quran, and that nothing calls a verse, is not Quran content.
+        hasQuranContent: result.quotes.some((q) => q.isValid || q.detectionMethod !== 'fuzzy'),
         allValid: result.allValid,
         issues: [
-            ...result.quotes
-                .filter((q) => !q.isValid || q.wasCorrected)
-                .map(
-                    (q) =>
-                        `Quote "${q.original.slice(0, 30)}..." is ${q.isValid ? 'imprecise' : 'invalid'
-                        }` + (q.reference ? ` (should be ${q.reference})` : '')
-                ),
+            ...result.quotes.flatMap((q) => (problem(q) ? [`Quote "${short(q.original)}" ${problem(q)}`] : [])),
             ...result.warnings,
         ],
     };

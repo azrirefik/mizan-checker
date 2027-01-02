@@ -100,6 +100,8 @@ r.allValid; // false
 
 `referenceCheck` is `matches`, `mismatch` (the cited verse exists but does not contain the quote; `citedText` has what it really says), `not_found` (no such verse) or `none` (no verse reference given). A number after a hadith source, like "Sahih al-Bukhari 1:1", is not a verse. It goes in `hadithReference`, and `allValid` is `false` because no verse number was checked for that quote.
 
+In a reply that is written in Arabic, a quote is the text in quotation marks or brackets (`" "`, `« »`, `﴿ ﴾`, `{ }`), or after words like "قال الله تعالى:". The other Arabic sentences are in `r.unchecked`, and `allValid` says nothing about them, so show them or read them. When a reply has no such signs, all its Arabic is checked as one quote.
+
 ### With LLM output
 
 Run each reply through `LLMProcessor` before you show it. It gives each Arabic quote the same check as `validateAnswer`, and can also put the Uthmani text in the reply.
@@ -124,7 +126,7 @@ if (result.allValid) {
 - Every Arabic quote is read as a verse, so a hadith in the reply also makes `allValid` false. Its `hadithReference` has the hadith number, if the reply gives one in the form 1:1.
 - Translations are not checked. A reply with no Arabic quote has an empty `quotes` and `allValid` true.
 - `SYSTEM_PROMPTS.xml` asks the model to put each verse in a `<quran ref="2:255">` tag. This makes it clear what is a verse.
-- **Replies in Arabic:** use the system prompt and `new LLMProcessor({ scanUntagged: false })`. Then only verses in a tag, with a reference, or after words like "قال الله" are checked, and not the sentences of the model. `validateAnswer` has no such option. It is made for replies in other languages with Arabic quotes.
+- **Replies in Arabic:** the same rule as in `validateAnswer` applies. The sentences that were not checked are in `warnings`. With the tags of the system prompt, use `new LLMProcessor({ scanUntagged: false })`, or a sentence with no quote next to it is checked as a verse.
 
 Before 1.6.0, `LLMProcessor` left out quotes that are not in the Quran and returned `allValid: true` for them. It also added the Basmala to the first verse of a surah. Please update if you use it.
 

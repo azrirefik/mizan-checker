@@ -205,6 +205,8 @@ export interface AnswerQuote {
 export interface AnswerCheck {
     /** Each quote found, in order */
     quotes: AnswerQuote[];
+    /** Arabic sentences outside the quotation marks. They were not checked, and `allValid` says nothing about them. */
+    unchecked: string[];
     /** True when there is at least one quote, every quote is real, and no reference is wrong or left unchecked */
     allValid: boolean;
 }

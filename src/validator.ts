@@ -107,7 +107,7 @@ function exactKey(text: string): string {
     return s;
 }
 
-const ARABIC_LETTER = /[\u0621-\u064A\u066E-\u06D3\u06D5\u06FA-\u06FC\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFC]/;
+const ARABIC_LETTER = /[\u0621-\u064A\u066E-\u06D3\u06D5\u06FA-\u06FC\u0750-\u077F\u08A0-\u08FF\uFB50-\uFD3D\uFD40-\uFDFF\uFE70-\uFEFC]/;
 const ARABIC_BLOCK = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
 const OTHER_LETTER = /\p{L}/u;
 const DIGITS = '0-9\u0660-\u0669\u06F0-\u06F9';
@@ -216,14 +216,195 @@ function isBlessing(text: string, start: number, end: number): boolean {
     return /^[\uFDFA\uFDFB]/.test(part) || (AFTER_NAME.test(text.slice(Math.max(0, start - 20), start)) && !BEFORE_NUMBER.test(text.slice(end, end + 20)));
 }
 
+// Arabic sentences around a quote. In a reply that is written in Arabic, the words of the AI and the verse are in
+// one alphabet, so the quote is found by its marks, or by "Allah said:" before it.
+// docs/index.html, src/validator.ts and api/main.py have the same rules. test-data/arabic-replies.json has the cases.
+type Range = { start: number; end: number };
+const MARKED = [
+    /["\u201C-\u201E]([^"\u201C-\u201E\n]*)["\u201C\u201D]/g,
+    /\u201C([^\u201C\u201D]*)\u201D/g,
+    /\u00AB([^\u00AB\u00BB]*)\u00BB/g,
+    /\{([^{}]*)\}/g,
+];
+// Ornate brackets with ayah numbers in them, and the same brackets typed the other way around
+const ORNATE = new RegExp(`\uFD3F((?:[^\uFD3E\uFD3F]|\uFD3F[\\s${DIGITS}]*\uFD3E)*)\uFD3E`, 'g');
+const ORNATE_TURNED = new RegExp(`\uFD3E((?:[^\uFD3E\uFD3F]|\uFD3E[\\s${DIGITS}]*\uFD3F)*)\uFD3F`, 'g');
+// Signs that are only marks around a quote right after "Allah said:", and the text up to the closing one
+const AFTER_COLON: Record<string, RegExp> = { '(': /^(?:[^()]|\([^()]*\))*/, '*': /^[^*]*/, "'": /^[^']*/, '\u2018': /^[^\u2019]*/ };
+const MARK = '"\u201C-\u201E\u00AB\u00BB{}';
+const SPEAKER = '(?:الله|تعال[ىي]|سبحانه|ربنا|ايضا|رسول|النبي|الرسول|نبينا|تبارك|عز وجل|جل وعلا|جل جلاله)';
+const AFTER_SPEAKER =
+    `(?:${SPEAKER}|وتعال[ىي]|شانه|في|كتابه|القران|الكريم|العزيز|محكم|تنزيله|التنزيل|سور[ةه]\\s+[${ARABIC}]+(?:\\s+عمران)?|(?:ال)?اي[ةه]` +
+    '|الحديث|الشريف|القدسي|محمد|صل[ىي] الله عليه وسلم|عليه الصلا[ةه] والسلام|[\uFDFA\uFDFB])';
+// "Allah said:". The colon is needed when there are no quotation marks, because verses have these words too (5:119).
+const LEAD_IN = new RegExp(
+    `(?<![${ARABIC}])[وف]?(?:[بكل]?قوله|قال|يقول|قول)\\s+${SPEAKER}(?:[\\s،,()]+${AFTER_SPEAKER})*` +
+        `[\\s()\\[\\]]*(?:[${DIGITS}]{1,3}\\s*:\\s*[${DIGITS}]{1,3}(?:\\s*[-\u2013]\\s*[${DIGITS}]{1,3})?[\\s()\\[\\]]*)?(?:[:：]|(?=[${MARK}\uFD3E\uFD3F]))`,
+    'g'
+);
+// "[الشرح: 6]" after a quote: one or two words, and a number
+const SURAH_NAME = new RegExp(
+    `^[^\\p{L}\\p{N}\\n]{0,6}(?:سور[ةه]\\s+)?[${ARABIC}]+(?:\\s+[${ARABIC}]+)?[\\s،,:-]*(?:(?:ال)?(?:اي[ةه]|ايات)\\s*(?:رقم\\s*)?)?[\\s،,:(\\[]*(?=[${DIGITS}])`,
+    'u'
+);
+
+/**
+ * The Arabic sentences that are not a part of a quote, and the ones of them that a reader must know about.
+ * Without marks and without "Allah said:" nothing is left out: all the Arabic text is a quote.
+ * A real verse, and text right before its own surah:ayah, are never left out.
+ */
+function findProse(text: string, isReal: (part: string) => boolean): { hidden: Range[]; unchecked: string[] } {
+    const nothing = { hidden: [], unchecked: [] };
+    const refs = findReferences(text);
+    // The text without vowel marks and with one alif, the kind of each character, and its place in the text.
+    // Kinds: A Arabic letter, L other letter, R reference, n new line, . end of a sentence, 0 number
+    let bare = '';
+    let kinds = '';
+    const at: number[] = [];
+    for (let i = 0, r = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (ch === '\u0640' || /[\p{M}\p{Cf}]/u.test(ch)) continue;
+        while (r < refs.length && refs[r].end <= i) r++;
+        bare += /[\u0622\u0623\u0625\u0671]/.test(ch) ? '\u0627' : ch;
+        at.push(i);
+        if (r < refs.length && refs[r].index <= i) kinds += 'R';
+        else if (ARABIC_LETTER.test(ch)) kinds += 'A';
+        else if (!ARABIC_BLOCK.test(ch) && OTHER_LETTER.test(ch)) kinds += 'L';
+        else if (ch === '\n') kinds += 'n';
+        else if (/[!?\u061F]/.test(ch) || (ch === '.' && !/[.\p{N}]/u.test(text[i - 1] ?? '') && text[i + 1] !== '.')) kinds += '.';
+        else kinds += /\p{N}/u.test(ch) ? '0' : ' ';
+    }
+    const count = (kind: string) => kinds.split(kind).length - 1;
+    const words = (a: Range) => bare.slice(a.start, a.end).split(/\s+/).filter((w) => ARABIC_LETTER.test(w)).length;
+    const trim = (start: number, end: number): Range => {
+        while (start < end && kinds[start] !== 'A') start++;
+        while (end > start && kinds[end - 1] !== 'A') end--;
+        return { start, end };
+    };
+    const source = (a: Range) => {
+        let end = at[a.end - 1] + 1;
+        while (end < text.length && /\p{M}/u.test(text[end])) end++;
+        return text.slice(at[a.start], end);
+    };
+
+    // Quotes: text in marks, and text after "Allah said:"
+    let quotes: Range[] = [];
+    const leadIns: Range[] = [];
+    const ledMarks = new Set<number>();
+    for (const m of bare.matchAll(LEAD_IN)) {
+        const after = m.index! + m[0].length;
+        const start = kinds.indexOf('A', after);
+        if (start === -1 || kinds.slice(after, start).includes('L')) continue;
+        leadIns.push({ start: m.index!, end: after });
+        if (new RegExp(`[${MARK}\uFD3E\uFD3F]`).test(bare.slice(after, start))) {
+            ledMarks.add(start);
+            continue;
+        }
+        const closing = AFTER_COLON[bare.slice(after, start).trim().slice(-1)];
+        const inside = closing ? bare.slice(start).match(closing)![0].length : bare.length;
+        const closed = start + inside < bare.length;
+        const length = kinds.slice(start).search(closed ? /[LR]/ : /[LR.]|n\s*n/);
+        const mark = bare.slice(start).search(new RegExp(`[${MARK}]`));
+        quotes.push(trim(start, Math.min(bare.length, start + inside, ...[length, mark].filter((n) => n !== -1).map((n) => start + n))));
+    }
+    const ornate: Range[] = [];
+    const first = bare.match(/[\uFD3E\uFD3F]/)?.[0];
+    for (const pattern of [...MARKED, first === '\uFD3E' ? ORNATE_TURNED : ORNATE]) {
+        for (const m of bare.matchAll(pattern)) {
+            const q = trim(m.index! + 1, m.index! + m[0].length - 1);
+            if (q.start === q.end || kinds.slice(q.start, q.end).includes('L')) continue;
+            // One word in marks is a term, and not a verse, when nothing says that it is a verse.
+            if (words(q) < 2 && !ledMarks.has(q.start) && !/^[^ALR]*R/.test(kinds.slice(q.end))) continue;
+            quotes.push(q);
+            if (/[\uFD3E\uFD3F]/.test(m[0][0])) ornate.push(q);
+        }
+    }
+    // Marks inside marks: the outer ones count. But marks around a whole reply, with a clear quote in it, are not marks around a verse.
+    const inside = (b: Range, a: Range) => b.start >= a.start && b.end <= a.end && b.end - b.start < a.end - a.start;
+    const clear = (a: Range) => ornate.includes(a) || (ledMarks.has(a.start) && !quotes.some((b) => b.start === a.start && b.end > a.end));
+    const wraps = (a: Range) => quotes.some((b) => inside(b, a) && (clear(b) || leadIns.some((l) => l.start === a.start)));
+    const wrappers = quotes.filter(wraps);
+    quotes = quotes.filter((a) => !wrappers.includes(a) && !quotes.some((b) => inside(a, b) && !wrappers.includes(b)));
+    if (quotes.length === 0) return nothing;
+    quotes.sort((a, b) => a.start - b.start);
+
+    // What each character belongs to: a quote, "Allah said:", the name of a surah, or nothing yet
+    const taken = new Array<string>(bare.length).fill('');
+    const take = (a: Range, by: string) => taken.fill(by, a.start, a.end);
+    for (const a of leadIns) take(a, 'lead-in');
+    for (const q of quotes) {
+        const name = bare.slice(q.end).match(SURAH_NAME);
+        if (name && !/[LR]/.test(kinds.slice(q.end, q.end + name[0].length))) take({ start: q.end, end: q.end + name[0].length }, 'name');
+    }
+    for (const q of quotes) take(q, 'quote');
+    // Text that is real from start to end stays one quote, also when it has marks or "Allah said:" in it.
+    for (const m of kinds.matchAll(/[^LR]+/g)) {
+        const a = trim(m.index!, m.index! + m[0].length);
+        if (words(a) > 1 && isReal(source(a))) take(a, 'quote');
+    }
+    const pieces: Range[] = [];
+    for (let i = 0, start = -1; i <= bare.length; i++) {
+        const open = i < bare.length && !taken[i] && !/[LRn]/.test(kinds[i]);
+        if (open && start === -1) start = i;
+        if (open || start === -1) continue;
+        const a = trim(start, i);
+        if (a.end > a.start) pieces.push(a);
+        start = -1;
+    }
+
+    // In a reply in another language, only the sentence on the line of the quote is left out.
+    const line = (a: Range, stop: RegExp): Range => {
+        let { start, end } = a;
+        while (start > 0 && !stop.test(kinds[start - 1])) start--;
+        while (end < kinds.length && !stop.test(kinds[end])) end++;
+        return { start, end };
+    };
+    const nextTo = (a: Range, stop: RegExp) => {
+        const l = line(a, stop);
+        return quotes.some((q) => q.start >= l.start && q.end <= l.end);
+    };
+    const inArabic =
+        count('L') * 10 < count('A') && (leadIns.length > 0 || ornate.length > 0 || pieces.some((a) => words(a) > 2 && nextTo(a, /[Ln]/)));
+    const hasOwnReference = (q: Range) => {
+        let i = q.end;
+        while (i < kinds.length && (taken[i] === 'name' || !/[ALR]/.test(kinds[i]))) i++;
+        return kinds[i] === 'R';
+    };
+    // "- " or "1. " and then only this text
+    const inList = (a: Range) => {
+        const { start } = line(a, /n/);
+        return !/[AL]/.test(kinds.slice(start, a.start)) && new RegExp(`^\\s*(?:[-*\u2022\u2013]|[${DIGITS}]{1,3}\\s*[.)-])`).test(bare.slice(start, a.start));
+    };
+    const isQuote = (a: Range) => {
+        if (!inArabic && !nextTo(a, /[Ln]/)) return true;
+        if (inList(a) && quotes.some(inList)) return true;
+        if (words(a) > 1 && isReal(source(a))) return true;
+        const gap = kinds.slice(a.end).match(/^[^ALR]*(R+)/);
+        if (!gap) return false;
+        // The reference belongs to this text, or to the quote in the same sentence after it: "In 94:6 Allah says: ...". The name of a hadith book is not a quote.
+        const end = a.end + gap[0].length;
+        if (refs.some((r) => r.hadith && r.index === at[end - gap[1].length])) return false;
+        const next = quotes.find((q) => q.start >= end);
+        return !next || hasOwnReference(next) || /[Rn.]/.test(kinds.slice(end, next.start).replace(/[ n]+$/, ''));
+    };
+    const prose = pieces.filter((a) => !isQuote(a));
+    const place = (a: Range) => ({ start: at[a.start], end: at[a.end - 1] + 1 });
+    const names = [...kinds.matchAll(/A+/g)].map((m) => ({ start: m.index!, end: m.index! + m[0].length })).filter((a) => taken[a.start] === 'name');
+    return {
+        hidden: [...leadIns.filter((a) => taken[a.start] === 'lead-in'), ...names, ...prose].map(place),
+        unchecked: prose.filter((a) => words(a) > 2).map(source),
+    };
+}
+
 /**
  * Spans of Arabic text that read as separate quotes. A span ends where a
- * letter from another script or a surah:ayah reference appears. Spans of a
+ * letter from another script, a surah:ayah reference or a hidden part appears. Spans of a
  * single word are dropped when the answer has longer quotes, since a lone
  * Arabic word in English prose is a term, not a quotation.
  */
-function findQuoteSpans(text: string): Array<{ start: number; end: number }> {
+function findQuoteSpans(text: string, hidden: Range[]): Array<{ start: number; end: number }> {
     const breaks = new Array<boolean>(text.length).fill(false);
+    for (const h of hidden) breaks.fill(true, h.start, h.end);
     for (const r of findReferences(text)) for (let i = r.index; i < r.end; i++) breaks[i] = true;
     const spans: Array<{ start: number; end: number }> = [];
     let start = -1;
@@ -342,6 +523,8 @@ export class QuranValidator {
 
     // Pre-computed (verse, normalized_text) pairs for partial + multi-verse matching
     private verseKeys: Array<[QuranVerseWithDisplay, string]>;
+    /** The same keys without spaces */
+    private verseLetters: Array<[QuranVerseWithDisplay, string]>;
 
     // Concatenated normalized corpus for fabrication detection
     private normalizedCorpus: string;
@@ -387,8 +570,10 @@ export class QuranValidator {
             const basmalaImlaei = basmalaVerse.textImlaei;
             for (const verse of this.verses) {
                 if (verse.ayah !== 1 || verse.surah === 1) continue;
-                if (verse.text.startsWith(basmala)) {
-                    const stripped = verse.text.slice(basmala.length).trim();
+                // 95:1 and 97:1 write the first letter of the Basmala with one more mark (a shadda).
+                const opening = [basmala, basmala.replace('\u0628\u0650', '\u0628\u0651\u0650')].find((b) => verse.text.startsWith(b));
+                if (opening) {
+                    const stripped = verse.text.slice(opening.length).trim();
                     if (stripped) {
                         verse.displayText = stripped;
                         addKey(verseLookupKey(stripped), verse);
@@ -416,6 +601,7 @@ export class QuranValidator {
             const k = verseLookupKey(imlaeiBody.get(v) ?? v.textImlaei);
             if (k !== verseLookupKey(v.displayText || v.text)) this.verseKeys.push([v, k]);
         }
+        this.verseLetters = this.verseKeys.map(([v, k]) => [v, k.replace(/\s+/g, '')] as [QuranVerseWithDisplay, string]).filter(([, k]) => k);
 
         // Build concatenated corpus for fabrication detection
         this.normalizedCorpus = corpusTexts.join(' ') + ' ' + imlaeiCorpus.join(' ');
@@ -641,8 +827,6 @@ export class QuranValidator {
         const segments: VerseSegment[] = [];
         const unmatched: string[] = [];
         let pos = 0;
-        const verseWordLists: Array<[QuranVerseWithDisplay, string[]]> =
-            this.verseKeys.map(([v, vk]) => [v, vk.split(/\s+/).filter(Boolean)]);
         while (pos < totalChars) {
             const wordIdx = cumulative.findIndex((c, i) => i > 0 && c > pos);
             let bestV: QuranVerseWithDisplay | null = null;
@@ -652,11 +836,9 @@ export class QuranValidator {
             // equally long matches, prefer the verse that follows the previous
             // segment, so a real passage is never reported out of order.
             const prevSeg = segments[segments.length - 1];
-            for (const [v, vw] of verseWordLists) {
-                if (vw.length === 0) continue;
-                const vNoSpace = vw.join('');
+            for (const [v, vNoSpace] of this.verseLetters) {
                 if (pos + vNoSpace.length > totalChars) continue;
-                if (noSpace.slice(pos, pos + vNoSpace.length) === vNoSpace) {
+                if (noSpace.startsWith(vNoSpace, pos)) {
                     const better = vNoSpace.length > bestMatchChars;
                     const tieButFollows =
                         vNoSpace.length === bestMatchChars && prevSeg !== undefined &&
@@ -794,6 +976,10 @@ export class QuranValidator {
      * quotes gets one verdict per quote. Ayah numbers and brackets inside a
      * quoted passage do not split it.
      *
+     * In an answer that is written in Arabic, a quote is the text in quotation
+     * marks or after words like "Allah said:". The other sentences are in
+     * `unchecked`. When there are no such signs, all the Arabic is one quote.
+     *
      * @example
      * ```ts
      * const r = validator.validateAnswer('Allah says: "إن مع العسر يسرا" (94:6)');
@@ -804,7 +990,8 @@ export class QuranValidator {
     validateAnswer(text: string): AnswerCheck {
         // A quote over several lines that is not one real passage is usually
         // separate verses pasted one per line, so check each line on its own.
-        const spans = findQuoteSpans(text).flatMap((sp) => {
+        const { hidden, unchecked } = findProse(text, (part) => this.validate(part).isValid);
+        const spans = findQuoteSpans(text, hidden).flatMap((sp) => {
             const chunk = text.slice(sp.start, sp.end);
             if (!chunk.includes('\n') || this.validate(chunk).isValid) return [sp];
             const lines = lineSpans(text, sp);
@@ -857,6 +1044,7 @@ export class QuranValidator {
 
         return {
             quotes,
+            unchecked,
             allValid:
                 quotes.length > 0 &&
                 quotes.every(

@@ -101,8 +101,10 @@ def load_data():
         for v in verses:
             if v["ayah"] != 1 or v["surah"] == 1:
                 continue
-            if v["text"].startswith(basmala):
-                stripped = v["text"][len(basmala):].strip()
+            # 95:1 and 97:1 write the first letter of the Basmala with one more mark (a shadda).
+            opening = next((b for b in (basmala, basmala.replace("\u0628\u0650", "\u0628\u0651\u0650")) if v["text"].startswith(b)), None)
+            if opening:
+                stripped = v["text"][len(opening):].strip()
                 if stripped:
                     v["displayText"] = stripped
                     add_key(norm_key(stripped), v)
@@ -129,6 +131,8 @@ def _populate_verse_keys():
 
 load_data()
 _populate_verse_keys()
+# The same keys without spaces
+verse_letters: list[tuple[dict, str]] = [(_v, "".join(_k.split())) for _v, _k in verse_keys if _k.split()]
 
 # Ayah count per surah, and verses grouped by identical normalized text
 # (55:13 and its repeats, surahs that open with the same letters).
@@ -221,6 +225,8 @@ class AnswerQuote(BaseModel):
 
 class AnswerCheck(BaseModel):
     quotes: list[AnswerQuote]
+    # Arabic sentences outside the quotation marks. They were not checked, and all_valid says nothing about them.
+    unchecked: list[str] = []
     all_valid: bool
 
 
@@ -381,21 +387,15 @@ def find_multi_verse_match(trimmed_key: str) -> tuple[list[VerseSegment], list[s
     segments: list[VerseSegment] = []
     unmatched: list[str] = []
     pos = 0
-    verse_word_lists: list[tuple[dict, list[str]]] = [
-        (v, vk.split()) for v, vk in verse_keys
-    ]
     while pos < total_chars:
         word_idx = next(i for i, c in enumerate(cumulative[1:]) if c > pos)
         best_v = None
         best_match_chars = 0
-        for v, vw in verse_word_lists:
-            if not vw:
-                continue
-            v_no_space = "".join(vw)
+        for v, v_no_space in verse_letters:
             # Check if full verse matches input starting at pos
             if pos + len(v_no_space) > total_chars:
                 continue
-            if no_space[pos:pos + len(v_no_space)] == v_no_space:
+            if no_space.startswith(v_no_space, pos):
                 if len(v_no_space) > best_match_chars:
                     best_match_chars = len(v_no_space)
                     best_v = v
@@ -510,7 +510,7 @@ _REFERENCE = re.compile(
     rf"(?:\s*[-–]\s*([{_DIGITS}]{{1,3}}))?(?![{_DIGITS}])"
 )
 _ARABIC_LETTER = re.compile(
-    r"[\u0621-\u064A\u066E-\u06D3\u06D5\u06FA-\u06FC\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFC]"
+    r"[\u0621-\u064A\u066E-\u06D3\u06D5\u06FA-\u06FC\u0750-\u077F\u08A0-\u08FF\uFB50-\uFD3D\uFD40-\uFDFF\uFE70-\uFEFC]"
 )
 _ARABIC_BLOCK = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]")
 
@@ -628,8 +628,221 @@ def is_blessing(text: str, start: int, end: int) -> bool:
     return n > 8 or not _BEFORE_NUMBER.match(after, n)
 
 
-def find_quote_spans(text: str) -> list[tuple[int, int]]:
+# Arabic sentences around a quote. In a reply that is written in Arabic, the words of the AI and the verse are in
+# one alphabet, so the quote is found by its marks, or by "Allah said:" before it.
+# docs/index.html, src/validator.ts and api/main.py have the same rules. test-data/arabic-replies.json has the cases.
+_MARKED = [
+    re.compile(p)
+    for p in (
+        '["\u201C-\u201E]([^"\u201C-\u201E\\n]*)["\u201C\u201D]',
+        "\u201C([^\u201C\u201D]*)\u201D",
+        "\u00AB([^\u00AB\u00BB]*)\u00BB",
+        r"\{([^{}]*)\}",
+    )
+]
+# Ornate brackets with ayah numbers in them, and the same brackets typed the other way around
+_ORNATE = re.compile(rf"\uFD3F((?:[^\uFD3E\uFD3F]|\uFD3F[\s{_DIGITS}]*\uFD3E)*)\uFD3E")
+_ORNATE_TURNED = re.compile(rf"\uFD3E((?:[^\uFD3E\uFD3F]|\uFD3E[\s{_DIGITS}]*\uFD3F)*)\uFD3F")
+# Signs that are only marks around a quote right after "Allah said:", and the text up to the closing one
+_AFTER_COLON = {"(": re.compile(r"(?:[^()]|\([^()]*\))*"), "*": re.compile("[^*]*"), "'": re.compile("[^']*"), "\u2018": re.compile("[^\u2019]*")}
+_MARK = '"\u201C-\u201E\u00AB\u00BB{}'
+_SPEAKER = "(?:الله|تعال[ىي]|سبحانه|ربنا|ايضا|رسول|النبي|الرسول|نبينا|تبارك|عز وجل|جل وعلا|جل جلاله)"
+_AFTER_SPEAKER = (
+    rf"(?:{_SPEAKER}|وتعال[ىي]|شانه|في|كتابه|القران|الكريم|العزيز|محكم|تنزيله|التنزيل|سور[ةه]\s+[{_ARABIC}]+(?:\s+عمران)?|(?:ال)?اي[ةه]"
+    "|الحديث|الشريف|القدسي|محمد|صل[ىي] الله عليه وسلم|عليه الصلا[ةه] والسلام|[\uFDFA\uFDFB])"
+)
+# "Allah said:". The colon is needed when there are no quotation marks, because verses have these words too (5:119).
+_LEAD_IN = re.compile(
+    rf"(?<![{_ARABIC}])[وف]?(?:[بكل]?قوله|قال|يقول|قول)\s+{_SPEAKER}(?:[\s،,()]+{_AFTER_SPEAKER})*"
+    rf"[\s()\[\]]*(?:[{_DIGITS}]{{1,3}}\s*:\s*[{_DIGITS}]{{1,3}}(?:\s*[-\u2013]\s*[{_DIGITS}]{{1,3}})?[\s()\[\]]*)?(?:[:：]|(?=[{_MARK}\uFD3E\uFD3F]))"
+)
+# "[الشرح: 6]" after a quote: one or two words, and a number
+_SURAH_NAME = re.compile(
+    rf"(?:(?!\n)[\W_]){{0,6}}(?:سور[ةه]\s+)?[{_ARABIC}]+(?:\s+[{_ARABIC}]+)?[\s،,:-]*(?:(?:ال)?(?:اي[ةه]|ايات)\s*(?:رقم\s*)?)?[\s،,:(\[]*(?=[{_DIGITS}])"
+)
+
+
+def find_prose(text: str) -> tuple[list[tuple[int, int]], list[str]]:
+    """The Arabic sentences that are not a part of a quote, and the ones of them that a reader must know about.
+
+    Without marks and without "Allah said:" nothing is left out: all the Arabic text is a quote.
+    A real verse, and text right before its own surah:ayah, are never left out.
+    """
+    refs = find_references(text)
+    # The text without vowel marks and with one alif, the kind of each character, and its place in the text.
+    # Kinds: A Arabic letter, L other letter, R reference, n new line, . end of a sentence, 0 number
+    chars: list[str] = []
+    marks: list[str] = []
+    at: list[int] = []
+    r = 0
+    for i, ch in enumerate(text):
+        cat = unicodedata.category(ch)
+        if ch == "\u0640" or cat[0] == "M" or cat == "Cf":
+            continue
+        while r < len(refs) and refs[r][2] <= i:
+            r += 1
+        chars.append("\u0627" if ch in "\u0622\u0623\u0625\u0671" else ch)
+        at.append(i)
+        if r < len(refs) and refs[r][1] <= i:
+            marks.append("R")
+        elif _ARABIC_LETTER.match(ch):
+            marks.append("A")
+        elif cat[0] == "L" and not _ARABIC_BLOCK.match(ch):
+            marks.append("L")
+        elif ch == "\n":
+            marks.append("n")
+        elif ch in "!?\u061F" or (
+            ch == "." and not (i and (text[i - 1] == "." or unicodedata.category(text[i - 1])[0] == "N")) and text[i + 1:i + 2] != "."
+        ):
+            marks.append(".")
+        else:
+            marks.append("0" if cat[0] == "N" else " ")
+    bare, kinds = "".join(chars), "".join(marks)
+    size = len(bare)
+
+    def words(a: tuple[int, int]) -> int:
+        return sum(1 for w in bare[a[0]:a[1]].split() if _ARABIC_LETTER.search(w))
+
+    def trim(start: int, end: int) -> tuple[int, int]:
+        while start < end and kinds[start] != "A":
+            start += 1
+        while end > start and kinds[end - 1] != "A":
+            end -= 1
+        return start, end
+
+    def source(a: tuple[int, int]) -> str:
+        end = at[a[1] - 1] + 1
+        while end < len(text) and unicodedata.category(text[end])[0] == "M":
+            end += 1
+        return text[at[a[0]]:end]
+
+    # Quotes: text in marks, and text after "Allah said:"
+    quotes: list[tuple[int, int]] = []
+    lead_ins: list[tuple[int, int]] = []
+    led_marks: set[int] = set()
+    for m in _LEAD_IN.finditer(bare):
+        start = kinds.find("A", m.end())
+        if start == -1 or "L" in kinds[m.end():start]:
+            continue
+        lead_ins.append(m.span())
+        if re.search(f"[{_MARK}\uFD3E\uFD3F]", bare[m.end():start]):
+            led_marks.add(start)
+            continue
+        closing = _AFTER_COLON.get(bare[m.end():start].strip()[-1:])
+        end = closing.match(bare, start).end() if closing else size
+        stops = [re.compile("[LR]" if end < size else r"[LR.]|n\s*n").search(kinds, start), re.compile(f"[{_MARK}]").search(bare, start)]
+        quotes.append(trim(start, min(end, *(x.start() if x else size for x in stops))))
+    ornate: list[tuple[int, int]] = []
+    first = re.search("[\uFD3E\uFD3F]", bare)
+    for pattern in (*_MARKED, _ORNATE_TURNED if first and first.group() == "\uFD3E" else _ORNATE):
+        for m in pattern.finditer(bare):
+            q = trim(*m.span(1))
+            if q[0] == q[1] or "L" in kinds[q[0]:q[1]]:
+                continue
+            # One word in marks is a term, and not a verse, when nothing says that it is a verse.
+            if words(q) < 2 and q[0] not in led_marks and not re.match("[^ALR]*R", kinds[q[1]:]):
+                continue
+            quotes.append(q)
+            if m.group()[0] in "\uFD3E\uFD3F":
+                ornate.append(q)
+
+    # Marks inside marks: the outer ones count. But marks around a whole reply, with a clear quote in it, are not marks around a verse.
+    def inside(b: tuple[int, int], a: tuple[int, int]) -> bool:
+        return b[0] >= a[0] and b[1] <= a[1] and b[1] - b[0] < a[1] - a[0]
+
+    def clear(a: tuple[int, int]) -> bool:
+        return a in ornate or (a[0] in led_marks and not any(b[0] == a[0] and b[1] > a[1] for b in quotes))
+
+    wrappers = [a for a in quotes if any(inside(b, a) and (clear(b) or any(x[0] == a[0] for x in lead_ins)) for b in quotes)]
+    quotes = [a for a in quotes if a not in wrappers and not any(inside(a, b) and b not in wrappers for b in quotes)]
+    if not quotes:
+        return [], []
+    quotes.sort()
+
+    # What each character belongs to: a quote, "Allah said:", the name of a surah, or nothing yet
+    taken = [""] * size
+
+    def take(start: int, end: int, by: str) -> None:
+        taken[start:end] = [by] * (end - start)
+
+    for a in lead_ins:
+        take(*a, "lead-in")
+    for q in quotes:
+        name = _SURAH_NAME.match(bare, q[1])
+        if name and not re.search("[LR]", kinds[q[1]:name.end()]):
+            take(q[1], name.end(), "name")
+    for q in quotes:
+        take(*q, "quote")
+    # Text that is real from start to end stays one quote, also when it has marks or "Allah said:" in it.
+    for m in re.finditer("[^LR]+", kinds):
+        a = trim(*m.span())
+        if words(a) > 1 and validate_text(source(a)).is_valid:
+            take(*a, "quote")
+    pieces: list[tuple[int, int]] = []
+    start = -1
+    for i in range(size + 1):
+        is_open = i < size and not taken[i] and kinds[i] not in "LRn"
+        if is_open and start == -1:
+            start = i
+        if is_open or start == -1:
+            continue
+        a = trim(start, i)
+        if a[1] > a[0]:
+            pieces.append(a)
+        start = -1
+
+    # In a reply in another language, only the sentence on the line of the quote is left out.
+    def next_to_quote(a: tuple[int, int]) -> bool:
+        start, end = a
+        while start > 0 and kinds[start - 1] not in "Ln":
+            start -= 1
+        while end < size and kinds[end] not in "Ln":
+            end += 1
+        return any(q[0] >= start and q[1] <= end for q in quotes)
+
+    in_arabic = kinds.count("L") * 10 < kinds.count("A") and bool(
+        lead_ins or ornate or any(words(a) > 2 and next_to_quote(a) for a in pieces)
+    )
+
+    def has_own_reference(q: tuple[int, int]) -> bool:
+        i = q[1]
+        while i < size and (taken[i] == "name" or kinds[i] not in "ALR"):
+            i += 1
+        return kinds[i:i + 1] == "R"
+
+    # "- " or "1. " and then only this text
+    def in_list(a: tuple[int, int]) -> bool:
+        start = kinds.rfind("n", 0, a[0]) + 1
+        return not re.search("[AL]", kinds[start:a[0]]) and bool(
+            re.match(rf"\s*(?:[-*\u2022\u2013]|[{_DIGITS}]{{1,3}}\s*[.)-])", bare[start:a[0]])
+        )
+
+    def is_quote(a: tuple[int, int]) -> bool:
+        if not in_arabic and not next_to_quote(a):
+            return True
+        if in_list(a) and any(in_list(q) for q in quotes):
+            return True
+        if words(a) > 1 and validate_text(source(a)).is_valid:
+            return True
+        gap = re.compile("[^ALR]*(R+)").match(kinds, a[1])
+        if not gap:
+            return False
+        # The reference belongs to this text, or to the quote in the same sentence after it: "In 94:6 Allah says: ...". The name of a hadith book is not a quote.
+        if any(ref[3] and ref[1] == at[gap.start(1)] for ref in refs):
+            return False
+        following = next((q for q in quotes if q[0] >= gap.end()), None)
+        return following is None or has_own_reference(following) or bool(re.search("[Rn.]", kinds[gap.end():following[0]].rstrip(" n")))
+
+    prose = [a for a in pieces if not is_quote(a)]
+    names = [m.span() for m in re.finditer("A+", kinds) if taken[m.start()] == "name"]
+    hidden = [a for a in lead_ins if taken[a[0]] == "lead-in"] + names + prose
+    return [(at[a[0]], at[a[1] - 1] + 1) for a in hidden], [source(a) for a in prose if words(a) > 2]
+
+
+def find_quote_spans(text: str, hidden: list[tuple[int, int]]) -> list[tuple[int, int]]:
     breaks = [False] * len(text)
+    for a, b in hidden:
+        breaks[a:b] = [True] * (b - a)
     for _, a, b, _ in find_references(text):
         for i in range(a, b):
             breaks[i] = True
@@ -732,8 +945,9 @@ def line_spans(text: str, span: tuple[int, int]) -> list[tuple[int, int]]:
 def validate_answer(text: str) -> AnswerCheck:
     # A quote over several lines that is not one real passage is usually
     # separate verses pasted one per line, so check each line on its own.
+    hidden, unchecked = find_prose(text)
     spans = []
-    for sp in find_quote_spans(text):
+    for sp in find_quote_spans(text, hidden):
         chunk = text[sp[0]:sp[1]]
         lines = line_spans(text, sp) if "\n" in chunk and not validate_text(chunk).is_valid else []
         spans.extend(lines if len(lines) > 1 else [sp])
@@ -768,7 +982,7 @@ def validate_answer(text: str) -> AnswerCheck:
     all_valid = bool(quotes) and all(
         q.validation.is_valid and not q.hadith_reference and q.reference_check in ("matches", "none") for q in quotes
     )
-    return AnswerCheck(quotes=quotes, all_valid=all_valid)
+    return AnswerCheck(quotes=quotes, unchecked=unchecked, all_valid=all_valid)
 
 
 # ── Routes ──

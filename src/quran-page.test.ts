@@ -2,8 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import versesData from '../data/quran-verses.min.json';
 import hadithRefs from '../test-data/hadith-references.json';
+import arabicReplies from '../test-data/arabic-replies.json';
 
 const page = readFileSync('docs/index.html', 'utf8');
+const input = { value: '' };
 
 /** Runs the page's own loadHistory with a small stand-in for the drawer list. */
 function drawHistory(items: Array<{ text: string; time: number }>) {
@@ -129,5 +131,56 @@ describe('a hadith number on the Quran page', () => {
         const rule = (s: string) => s.slice(s.indexOf('// Hadith sources'), s.indexOf('// End of hadith sources')).replace(/^\s+/gm, '');
         expect(rule(page).length).toBeGreaterThan(500);
         expect(rule(page)).toBe(rule(readFileSync('src/validator.ts', 'utf8')));
+    });
+});
+
+describe('a reply that is written in Arabic, on the Quran page', async () => {
+    // The page's own engine with the real data. Only the browser around it is a stand-in.
+    const source = page.slice(page.indexOf('let verseMap = null'), page.indexOf('const examples = ['));
+    const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const results = { innerHTML: '', textContent: '' };
+    const node = () => ({ set textContent(s: string) { (this as { innerHTML?: string }).innerHTML = escape(s); }, innerHTML: '', addEventListener() {} });
+    const surahs = JSON.parse(readFileSync('data/quran-surahs.min.json', 'utf8'));
+    const run = new Function(
+        'document', 'fetch', 'window', 'localStorage',
+        `${source}; return { loadData, checkAnswer, unchecked: (t) => findProse(t).unchecked, display: (s, a) => { const v = versesData.find((x) => x.surah === s && x.ayah === a); return v.displayText || v.text; }, show: (t) => { $('#input').value = t; validate(); } };`
+    )(
+        { createElement: node, querySelector: (q: string) => (q === '#input' ? input : node()), getElementById: (id: string) => (id === 'results' ? results : id === 'input' ? input : node()) },
+        (file: string) => Promise.resolve({ json: () => (file.includes('surahs') ? surahs : structuredClone(versesData)) }),
+        { location: 'https://azri.work/mizan-checker/', history: { replaceState() {} } },
+        { getItem: () => null, setItem() {} }
+    ) as { loadData(): Promise<void>; checkAnswer(t: string): any[]; unchecked(t: string): string[]; display(s: number, a: number): string; show(t: string): void };
+    const html = async (text: string) => {
+        input.value = text;
+        run.show(text);
+        await new Promise((r) => setTimeout(r));
+        return results.innerHTML;
+    };
+    await run.loadData();
+
+    it.each(arabicReplies)('$name', ({ text, quotes, unchecked }) => {
+        const got = run.checkAnswer(text);
+        const clean = (s: string) => s.replace(/[^\u0621-\u064A\s]/g, ' ').replace(/\s+/g, ' ').trim();
+        expect(got.map((q) => ({ text: clean(q.quote), valid: q.check.valid, cited: q.cited ?? null, check: q.referenceCheck }))).toEqual(quotes.map((q) => ({ ...q, text: clean(q.text) })));
+        expect(run.unchecked(text)).toEqual(unchecked);
+    });
+    it('shows the sentences that were not checked', async () => {
+        const page = await html('قال الله تعالى: "إن مع العسر يسرا" (94:6) وهذا يعني أن الفرج قريب.');
+        expect(page).toContain('The quote checks out');
+        expect(page).toContain('وهذا يعني أن الفرج قريب');
+        expect(page).toContain('Not checked');
+        expect(page).not.toContain('Not in the Quran');
+    });
+    it('a changed verse in an Arabic reply is not green', async () => {
+        const page = await html('قال الله تعالى: "إن مع الصبر يسرا" (94:6) وهذا يعني أن الفرج قريب.');
+        expect(page).toContain('1 of 1 quote has a problem');
+        expect(page).toContain('Not in the Quran');
+    });
+    it('a reply with everything checked has no such part', async () => {
+        expect(await html('Allah berfirman: "إن مع العسر يسرا" (94:6). Setiap kesulitan ada kemudahan.')).not.toContain('Not checked');
+    });
+    it.each([[95, 1], [97, 1], [112, 1]])('%i:%i has no Basmala', (s, a) => {
+        const text = versesData.find((v) => v.surah === s && v.ayah === a)!.text;
+        expect(run.display(s, a)).toBe(text.split(' ').slice(4).join(' '));
     });
 });

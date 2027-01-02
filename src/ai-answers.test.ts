@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { QuranValidator } from './index';
 import versesData from '../data/quran-verses.min.json';
 import hadithRefs from '../test-data/hadith-references.json';
+import arabicReplies from '../test-data/arabic-replies.json';
 
 // People paste what an AI told them. AI models write the Quran in modern
 // (imla'i) spelling, mix several quotes with English, and attach a surah:ayah
@@ -303,5 +304,27 @@ describe('a blessing after a name', () => {
         const r = validator.validateAnswer(text);
         expect(r.quotes).toHaveLength(1);
         expect(r.allValid).toBe(true);
+    });
+});
+
+describe('a reply that is written in Arabic', () => {
+    it.each(arabicReplies)('$name', ({ text, quotes, unchecked }) => {
+        const r = validator.validateAnswer(text);
+        expect(r.quotes.map((q) => ({ text: q.text, valid: q.validation.isValid, cited: q.citedReference ?? null, check: q.referenceCheck }))).toEqual(quotes);
+        expect(r.unchecked).toEqual(unchecked);
+        for (const q of r.quotes) expect(text.slice(q.startIndex, q.endIndex)).toBe(q.text);
+    });
+});
+
+describe('the Basmala is not a part of 95:1 and 97:1', () => {
+    it.each(['95:1', '97:1', '112:1'])('%s', (ref) => {
+        const [s, a] = ref.split(':').map(Number);
+        const v = validator.getVerse(s, a)!;
+        const body = v.text.split(' ').slice(4).join(' ');
+        for (const text of [body, imlaeiBody(v as never)]) {
+            expect(validator.validate(text)).toMatchObject({ isValid: true, reference: ref });
+            expect(['exact', 'normalized']).toContain(validator.validate(text).matchType);
+        }
+        expect(validator.validateAnswer(`"${body}" (${ref})`).quotes[0]).toMatchObject({ referenceCheck: 'matches', citedText: body });
     });
 });

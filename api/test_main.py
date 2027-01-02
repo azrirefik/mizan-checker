@@ -120,6 +120,23 @@ def test_a_blessing_after_a_name_is_not_a_quote():
         assert (len(r.quotes), r.all_valid) == (1, True), text
 
 
+def test_a_reply_that_is_written_in_arabic():
+    cases = json.loads((pathlib.Path(__file__).parent.parent / "test-data" / "arabic-replies.json").read_text(encoding="utf-8"))
+    for c in cases:
+        r = validate_answer(c["text"])
+        got = [{"text": q.text, "valid": q.validation.is_valid, "cited": q.cited_reference, "check": q.reference_check} for q in r.quotes]
+        assert got == c["quotes"], c["name"]
+        assert r.unchecked == c["unchecked"], c["name"]
+
+
+def test_the_basmala_is_not_a_part_of_95_1_and_97_1():
+    for ref in ("95:1", "97:1", "112:1"):
+        own = BYREF[ref]["text"].split(" ", 4)[4]
+        r = validate_text(own)
+        assert r.is_valid and r.reference == ref and r.match_type in ("exact", "normalized"), ref
+        assert validate_answer(f'"{own}" ({ref})').quotes[0].cited_text == own, ref
+
+
 def test_odd_text_is_not_slow():
     text = ("البخاري " + "book of '''''" * 6 + "; 1:1\n") * 60
     start = time.perf_counter()

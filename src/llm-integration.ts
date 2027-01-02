@@ -145,20 +145,6 @@ const TAG_PATTERNS = {
 };
 
 const REFERENCE = /\d+\s*:\s*\d+(?:\s*-\s*\d+)?/g;
-const MARKS = '"\\u201C\\u201D\\u00AB\\u00BB\\uFD3E\\uFD3F';
-/** Arabic text in quotation marks or ornate brackets, on one line */
-const MARKED = new RegExp(`[${MARKS}]([^${MARKS}\\n\\p{Script=Latin}]*)[${MARKS}]`, 'gu');
-/** Where the sentence around a marked quote stops: another alphabet, a number, a new line or another mark */
-const STOP = new RegExp(`(?!\\p{Script=Arabic})\\p{L}|\\p{N}|[\\n${MARKS}]`, 'u');
-/** "Allah said:" in Arabic. The colon is needed, because verses have these words too (5:119). */
-const LEAD_IN = new RegExp(
-    `(?<![\\p{L}\\p{M}])[وف]?(?:قال|يقول|قوله|قول)(?:\\s+(?:الله|تعالى|عز وجل|سبحانه|وتعالى|في كتابه|الكريم|العزيز))+\\s*:`.replace(
-        /[\u0621-\u064A](?![^[]*\])/g,
-        '$&\\p{M}*'
-    ),
-    'gu'
-);
-
 const words = (text: string) => text.split(/\s+/).filter((w) => containsArabic(w));
 const short = (text: string) => (text.length > 50 ? `${text.slice(0, 50)}...` : text);
 /** Hide a part of the text and keep the length, so that positions stay the same */
@@ -269,10 +255,8 @@ export class LLMProcessor {
         }
 
         // Step 2: all other Arabic quotes.
-        for (const m of rest.matchAll(LEAD_IN)) rest = hide(rest, m.index!, m.index! + m[0].length);
-        const prose = this.findProse(rest);
-        for (const [start, end] of prose) rest = hide(rest, start, end);
-        const found = this.validator.validateAnswer(rest).quotes.map((q) => withSmallLetters(q, rest));
+        const answer = this.validator.validateAnswer(rest);
+        const found = answer.quotes.map((q) => withSmallLetters(q, rest));
         const refs = [...rest.matchAll(REFERENCE)];
         const before = found.length > 0 && refs.length > 0 && refs[0].index! < found[0].startIndex;
         found.forEach((q, i) => {
@@ -288,10 +272,7 @@ export class LLMProcessor {
             add(q, 0, method, r && { start: r.index!, end: r.index! + r[0].length, text: '' });
         });
         if (this.options.scanUntagged) {
-            for (const [start, end] of prose) {
-                const part = text.slice(start, end).trim();
-                if (words(part).length >= 3) warnings.push(`Arabic text outside the quotation marks was not checked as a verse: "${short(part)}"`);
-            }
+            for (const part of answer.unchecked) warnings.push(`Arabic text outside the quotation marks was not checked as a verse: "${short(part)}"`);
         }
 
         quotes.sort((a, b) => a.startIndex - b.startIndex);
@@ -337,28 +318,6 @@ export class LLMProcessor {
         if (found.length < 2) return found;
         // Arabic, a translation, and more Arabic: each part must be in the cited verse.
         return found.map((q) => ({ ...this.validator.validateAnswer(q.text + cite).quotes[0], startIndex: q.startIndex, endIndex: q.endIndex }));
-    }
-
-    /**
-     * Arabic sentences around a quote that is in quotation marks. They are the
-     * words of the model, so they are not a part of the verse.
-     */
-    private findProse(text: string): Array<[number, number]> {
-        const out: Array<[number, number]> = [];
-        const addPart = (start: number, end: number) => {
-            if (containsArabic(text.slice(start, end))) out.push([start, end]);
-        };
-        for (const m of text.matchAll(MARKED)) {
-            if (words(m[1]).length < 2) continue;
-            let start = m.index!;
-            while (start > 0 && !STOP.test(text[start - 1])) start--;
-            addPart(start, m.index!);
-            const after = m.index! + m[0].length;
-            let end = after;
-            while (end < text.length && !STOP.test(text[end])) end++;
-            addPart(after, end);
-        }
-        return out;
     }
 
     private analyze(
@@ -409,18 +368,14 @@ export class LLMProcessor {
     private uthmaniText({ text, validation: v, referenceCheck, citedText }: AnswerQuote): string | undefined {
         if (!v.isValid || !v.matchedVerse || (v.matchType !== 'exact' && v.matchType !== 'normalized')) return undefined;
         const verse = v.matchedVerse as QuranVerse & { displayText?: string };
-        // The data has the Basmala before the first verse of a surah. In 95:1 and 97:1 it has one more mark,
-        // so the validator does not take it off. The Basmala is four words.
-        const body = (t: string) => (`${verse.surah}:${verse.ayah}` !== '1:1' && startsWithBasmala(t) ? t.split(' ').slice(4).join(' ') : t);
-        const own = body(verse.displayText || verse.text);
-        const cited = citedText && body(citedText);
+        const own = verse.displayText || verse.text;
         const basmala = startsWithBasmala(text) && !startsWithBasmala(own) ? `${this.validator.getVerse(1, 1)!.text} ` : '';
         // Verses that repeat can have small differences in their marks, so use the cited one.
-        const best = referenceCheck === 'matches' && cited && normalizeArabic(cited) === normalizeArabic(own) ? cited : own;
+        const best = referenceCheck === 'matches' && citedText && normalizeArabic(citedText) === normalizeArabic(own) ? citedText : own;
         // The signs for a section (U+06DE) and a prostration (U+06E9) are outside the quote, so they would be doubled.
         const uthmani = basmala + best.replace(/^[\u06DE\s]+|[\u06E9\s]+$/g, '');
         // The same marks in another order look the same, so that is not a correction.
-        // That one more mark in the Basmala (a shadda on the first letter) is fine too.
+        // In 95:1 and 97:1 the first letter of the Basmala has one more mark (a shadda). That is fine too.
         const same = (t: string) => t.normalize('NFC').replace(/^\u0628\u0650\u0651/, '\u0628\u0650');
         return same(uthmani) === same(text) ? undefined : uthmani;
     }

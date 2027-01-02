@@ -1,0 +1,766 @@
+[
+ {
+  "name": "quotation marks, a reference, and a sentence after it",
+  "text": "قال الله تعالى: \"إن مع العسر يسرا\" (94:6) وهذا يعني أن الفرج قريب.",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": "94:6",
+    "check": "matches"
+   }
+  ],
+  "unchecked": [
+   "وهذا يعني أن الفرج قريب"
+  ]
+ },
+ {
+  "name": "the same with one word changed",
+  "text": "قال الله تعالى: \"إن مع الصبر يسرا\" (94:6) وهذا يعني أن الفرج قريب.",
+  "quotes": [
+   {
+    "text": "إن مع الصبر يسرا",
+    "valid": false,
+    "cited": "94:6",
+    "check": "mismatch"
+   }
+  ],
+  "unchecked": [
+   "وهذا يعني أن الفرج قريب"
+  ]
+ },
+ {
+  "name": "ornate brackets with no reference",
+  "text": "يقول الله ﴿إن مع العسر يسرا﴾ وهذه آية عظيمة في القرآن الكريم.",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "وهذه آية عظيمة في القرآن الكريم"
+  ]
+ },
+ {
+  "name": "ornate brackets with one word changed",
+  "text": "يقول الله ﴿إن مع الصبر يسرا﴾ وهذه آية عظيمة في القرآن الكريم.",
+  "quotes": [
+   {
+    "text": "إن مع الصبر يسرا",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "وهذه آية عظيمة في القرآن الكريم"
+  ]
+ },
+ {
+  "name": "curly brackets and the name of the surah",
+  "text": "قال تعالى: {إن مع العسر يسرا} [الشرح: 6] وهذا يعني أن الفرج قريب.",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "وهذا يعني أن الفرج قريب"
+  ]
+ },
+ {
+  "name": "a colon and no marks",
+  "text": "قال تعالى: إن مع العسر يسرا (94:6)",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": "94:6",
+    "check": "matches"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a colon and one word changed",
+  "text": "قال الله تعالى في سورة الشرح: إن مع الصبر يسرا (94:6)",
+  "quotes": [
+   {
+    "text": "إن مع الصبر يسرا",
+    "valid": false,
+    "cited": "94:6",
+    "check": "mismatch"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a colon, no marks, and a sentence after the full stop",
+  "text": "قال تعالى: إن مع العسر يسرا. وهذا يعني أن الفرج قريب.",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "وهذا يعني أن الفرج قريب"
+  ]
+ },
+ {
+  "name": "vowel marks on the words before the verse",
+  "text": "قَالَ اللَّهُ تَعَالَى: إن مع العسر يسرا (94:6)",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": "94:6",
+    "check": "matches"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "two verses, the second with a wrong reference",
+  "text": "الصبر مهم جدا. قال تعالى: \"إن مع العسر يسرا\" (94:6) وهذا يعني أن الفرج قريب. وقال سبحانه: \"قل هو الله أحد\" (2:1).",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": "94:6",
+    "check": "matches"
+   },
+   {
+    "text": "قل هو الله أحد",
+    "valid": true,
+    "cited": "2:1",
+    "check": "mismatch"
+   }
+  ],
+  "unchecked": [
+   "الصبر مهم جدا",
+   "وهذا يعني أن الفرج قريب"
+  ]
+ },
+ {
+  "name": "paragraphs",
+  "text": "هذه السورة تعلمنا الصبر والثقة بالله.\n\nقال الله تعالى: \"إن مع العسر يسرا\" (94:6)\n\nوهذا يعني أن الفرج قريب.",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": "94:6",
+    "check": "matches"
+   }
+  ],
+  "unchecked": [
+   "هذه السورة تعلمنا الصبر والثقة بالله",
+   "وهذا يعني أن الفرج قريب"
+  ]
+ },
+ {
+  "name": "paragraphs with a changed verse",
+  "text": "هذه السورة تعلمنا الصبر والثقة بالله.\n\nقال الله تعالى:\n\n﴿إن مع الصبر يسرا﴾\n\nوهذا يعني أن الفرج قريب.",
+  "quotes": [
+   {
+    "text": "إن مع الصبر يسرا",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "هذه السورة تعلمنا الصبر والثقة بالله",
+   "وهذا يعني أن الفرج قريب"
+  ]
+ },
+ {
+  "name": "the verse is on its own line",
+  "text": "قال الله تعالى:\nإن مع العسر يسرا\n\nوهذا يعني أن الفرج قريب بإذن الله",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "وهذا يعني أن الفرج قريب بإذن الله"
+  ]
+ },
+ {
+  "name": "a changed verse is on its own line",
+  "text": "قال الله تعالى:\nإن مع الصبر يسرا",
+  "quotes": [
+   {
+    "text": "إن مع الصبر يسرا",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a changed line right after right lines is never hidden",
+  "text": "قال الله تعالى:\nقل هو الله أحد\nالله الصمد\nلم يلد ولم يولد ولم يكن له شريك",
+  "quotes": [
+   {
+    "text": "قل هو الله أحد",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   },
+   {
+    "text": "الله الصمد",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   },
+   {
+    "text": "لم يلد ولم يولد ولم يكن له شريك",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a list where only one line has marks is a list of verses",
+  "text": "\"إن مع العسر يسرا\"\nإن الله غفور ودود",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   },
+   {
+    "text": "إن الله غفور ودود",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the reference comes before the verse",
+  "text": "وفي سورة الشرح (94:6) يقول الله تعالى: \"إن مع العسر يسرا\"",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": "94:6",
+    "check": "matches"
+   }
+  ],
+  "unchecked": [
+   "وفي سورة الشرح"
+  ]
+ },
+ {
+  "name": "the reference comes before the colon",
+  "text": "قال الله تعالى (94:6): إن مع الصبر يسرا",
+  "quotes": [
+   {
+    "text": "إن مع الصبر يسرا",
+    "valid": false,
+    "cited": "94:6",
+    "check": "mismatch"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the name of the surah is next to the number",
+  "text": "قال تعالى: \"إن مع العسر يسرا\" (الشرح 94:6) وهذا يعني أن الفرج قريب.",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": "94:6",
+    "check": "matches"
+   }
+  ],
+  "unchecked": [
+   "وهذا يعني أن الفرج قريب"
+  ]
+ },
+ {
+  "name": "a verse of one word",
+  "text": "قال تعالى: \"مدهامتان\" (55:64) وهذا وصف جميل للجنة.",
+  "quotes": [
+   {
+    "text": "مدهامتان",
+    "valid": true,
+    "cited": "55:64",
+    "check": "matches"
+   }
+  ],
+  "unchecked": [
+   "وهذا وصف جميل للجنة"
+  ]
+ },
+ {
+  "name": "a changed verse with a reference and no marks is never hidden",
+  "text": "قال تعالى: \"إن مع العسر يسرا\" (94:6) وهذا يعني أن الفرج قريب. ثم إن مع الصبر يسرا (94:6)",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": "94:6",
+    "check": "matches"
+   },
+   {
+    "text": "وهذا يعني أن الفرج قريب. ثم إن مع الصبر يسرا",
+    "valid": false,
+    "cited": "94:6",
+    "check": "mismatch"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a changed verse after a second colon is never hidden",
+  "text": "قال تعالى: \"إن مع العسر يسرا\" (94:6). وقال أيضا: إن مع الصبر يسرا.",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": "94:6",
+    "check": "matches"
+   },
+   {
+    "text": "إن مع الصبر يسرا",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "two quotes next to each other are still one passage",
+  "text": "قال تعالى: ﴿قل هو الله أحد﴾ ﴿إن مع العسر يسرا﴾",
+  "quotes": [
+   {
+    "text": "قل هو الله أحد﴾ ﴿إن مع العسر يسرا",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "only sentences",
+  "text": "الصبر من أهم الأخلاق في حياة الإنسان",
+  "quotes": [
+   {
+    "text": "الصبر من أهم الأخلاق في حياة الإنسان",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a whole verse that starts with Allah said",
+  "text": "قال الله: هذا يوم ينفع الصادقين صدقهم",
+  "quotes": [
+   {
+    "text": "قال الله: هذا يوم ينفع الصادقين صدقهم",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the same verse with one word changed",
+  "text": "قال الله: هذا يوم ينفع الكاذبين صدقهم",
+  "quotes": [
+   {
+    "text": "هذا يوم ينفع الكاذبين صدقهم",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a hadith in marks is not a verse",
+  "text": "قال رسول الله ﷺ: \"إنما الأعمال بالنيات\" رواه البخاري.",
+  "quotes": [
+   {
+    "text": "إنما الأعمال بالنيات",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "an English reply: a changed verse with no marks is still a quote",
+  "text": "Scholars explain this point with two verses. The first one is well known, قال الله تعالى: \"إن مع العسر يسرا\" (94:6). The second one that people share online is إن مع الصبر يسرا. It is about patience.",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": "94:6",
+    "check": "matches"
+   },
+   {
+    "text": "إن مع الصبر يسرا",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "an English reply: a changed line under a marked line is still a quote",
+  "text": "Here are two verses about ease that people share online:\n\"إن مع العسر يسرا\"\nإن مع الصبر يسرا\nBoth are short.",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   },
+   {
+    "text": "إن مع الصبر يسرا",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a Malay reply",
+  "text": "Allah berfirman: \"إن مع العسر يسرا\" (94:6). Maksudnya, setiap kesulitan ada kemudahan.",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": "94:6",
+    "check": "matches"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a changed verse keeps its number when the next quote has none",
+  "text": "إن مع الصبر يسرا (94:6)\n\nوهذا يعني أن الفرج قريب.\nقال تعالى: \"قل هو الله أحد\"",
+  "quotes": [
+   {
+    "text": "إن مع الصبر يسرا",
+    "valid": false,
+    "cited": "94:6",
+    "check": "mismatch"
+   },
+   {
+    "text": "قل هو الله أحد",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "وهذا يعني أن الفرج قريب"
+  ]
+ },
+ {
+  "name": "the same on one line",
+  "text": "إن مع الصبر يسرا (94:6) وهذا يعني أن الفرج قريب. قال تعالى: \"قل هو الله أحد\"",
+  "quotes": [
+   {
+    "text": "إن مع الصبر يسرا",
+    "valid": false,
+    "cited": "94:6",
+    "check": "mismatch"
+   },
+   {
+    "text": "قل هو الله أحد",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "وهذا يعني أن الفرج قريب"
+  ]
+ },
+ {
+  "name": "the number comes before the verse, and the verse is on the next line",
+  "text": "وفي سورة الشرح (94:6) يقول الله تعالى:\n\"إن مع العسر يسرا\"",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": "94:6",
+    "check": "matches"
+   }
+  ],
+  "unchecked": [
+   "وفي سورة الشرح"
+  ]
+ },
+ {
+  "name": "two verses in ornate brackets with a sentence between them",
+  "text": "قال تعالى: ﴿إن مع العسر يسرا﴾ وهذا يعني أن الفرج قريب. وقال الله تعالى: ﴿قل هو الله أحد﴾ وهذا يعني أن الفرج قريب.",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   },
+   {
+    "text": "قل هو الله أحد",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "وهذا يعني أن الفرج قريب",
+   "وهذا يعني أن الفرج قريب"
+  ]
+ },
+ {
+  "name": "ornate brackets typed the other way around",
+  "text": "قال تعالى: ﴾إن مع العسر يسرا﴿ وهذا يعني أن الفرج قريب. وقال الله تعالى: ﴾قل هو الله أحد﴿ وهذا يعني أن الفرج قريب.",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   },
+   {
+    "text": "قل هو الله أحد",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "وهذا يعني أن الفرج قريب",
+   "وهذا يعني أن الفرج قريب"
+  ]
+ },
+ {
+  "name": "a changed verse in a numbered list",
+  "text": "قال الله تعالى:\n1. إن مع العسر يسرا\n2. إن مع الصبر يسرا\n3. قل هو الله أحد",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   },
+   {
+    "text": "إن مع الصبر يسرا",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   },
+   {
+    "text": "قل هو الله أحد",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a changed verse in a list where only one line has marks",
+  "text": "قال الله تعالى:\n- \"إن مع العسر يسرا\"\n- إن مع الصبر يسرا",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   },
+   {
+    "text": "إن مع الصبر يسرا",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a list of points is not a list of verses",
+  "text": "- الصبر مفتاح الفرج دائما\n- قال تعالى: \"إن مع العسر يسرا\"\n- وهذا يعني أن الفرج قريب",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "الصبر مفتاح الفرج دائما",
+   "وهذا يعني أن الفرج قريب"
+  ]
+ },
+ {
+  "name": "marks inside marks: the verse is between the outer ones",
+  "text": "قال تعالى: \"وقال سيدكم «ادعوني أستجب لكم»\" (40:60) وهذا يعني أن الفرج قريب.",
+  "quotes": [
+   {
+    "text": "وقال سيدكم «ادعوني أستجب لكم",
+    "valid": false,
+    "cited": "40:60",
+    "check": "mismatch"
+   }
+  ],
+  "unchecked": [
+   "وهذا يعني أن الفرج قريب"
+  ]
+ },
+ {
+  "name": "marks around a whole reply",
+  "text": "\"وهذا يعني أن الفرج قريب. قال تعالى: ﴿إن مع العسر يسرا﴾ وهذه بشرى لكل صابر\"",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "وهذا يعني أن الفرج قريب",
+   "وهذه بشرى لكل صابر"
+  ]
+ },
+ {
+  "name": "marks around Allah said and the verse",
+  "text": "وهذا يعني أن الفرج قريب: \"قال الله تعالى: إن مع العسر يسرا\"",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "وهذا يعني أن الفرج قريب"
+  ]
+ },
+ {
+  "name": "round brackets after the colon",
+  "text": "قال تعالى: (إن مع العسر يسرا) [الشرح: 6] وهذا يعني أن الفرج قريب.",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "وهذا يعني أن الفرج قريب"
+  ]
+ },
+ {
+  "name": "round brackets with ayah numbers",
+  "text": "قال تعالى: (فإن مع العسر يسرا (5) إن مع الصبر يسرا (6)) وهذا يعني أن الفرج قريب.",
+  "quotes": [
+   {
+    "text": "فإن مع العسر يسرا (5) إن مع الصبر يسرا",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "وهذا يعني أن الفرج قريب"
+  ]
+ },
+ {
+  "name": "bold text after the colon",
+  "text": "قال الله تعالى: **إن مع العسر يسرا** وهذا يعني أن الفرج قريب.",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "وهذا يعني أن الفرج قريب"
+  ]
+ },
+ {
+  "name": "bold text with one word changed",
+  "text": "قال الله تعالى: **إن مع الصبر يسرا** وهذا يعني أن الفرج قريب.",
+  "quotes": [
+   {
+    "text": "إن مع الصبر يسرا",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "وهذا يعني أن الفرج قريب"
+  ]
+ },
+ {
+  "name": "single quotation marks after the colon",
+  "text": "قال الله تعالى: ‘إن مع العسر يسرا’ وهذا يعني أن الفرج قريب.",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "وهذا يعني أن الفرج قريب"
+  ]
+ },
+ {
+  "name": "ornate brackets with ayah numbers inside",
+  "text": "قال تعالى: ﴿فإن مع العسر يسرا ﴿٥﴾ إن مع العسر يسرا ﴿٦﴾﴾ وهذا يعني أن الفرج قريب.",
+  "quotes": [
+   {
+    "text": "فإن مع العسر يسرا ﴿٥﴾ إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "وهذا يعني أن الفرج قريب"
+  ]
+ }
+]

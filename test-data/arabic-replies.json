@@ -1722,5 +1722,616 @@
    }
   ],
   "unchecked": []
+ },
+ {
+  "name": "the heading Ayat al-Kursi",
+  "text": "آية الكرسي\nالله لا إله إلا هو الحي القيوم لا تأخذه سنة ولا نوم له ما في السماوات وما في الأرض",
+  "quotes": [
+   {
+    "text": "الله لا إله إلا هو الحي القيوم لا تأخذه سنة ولا نوم له ما في السماوات وما في الأرض",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the heading Ayat al-Kursi between signs",
+  "text": "📖 آية الكرسي 📖\nالله لا إله إلا هو الحي القيوم لا تأخذه سنة ولا نوم له ما في السماوات وما في الأرض",
+  "quotes": [
+   {
+    "text": "الله لا إله إلا هو الحي القيوم لا تأخذه سنة ولا نوم له ما في السماوات وما في الأرض",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the heading Ayat al-Kursi with a colon",
+  "text": "آية الكرسي: الله لا إله إلا هو الحي القيوم لا تأخذه سنة ولا نوم له ما في السماوات وما في الأرض",
+  "quotes": [
+   {
+    "text": "الله لا إله إلا هو الحي القيوم لا تأخذه سنة ولا نوم له ما في السماوات وما في الأرض",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the heading Ayat al-Kursi with its number",
+  "text": "آية الكرسي - سورة البقرة 255\nالله لا إله إلا هو الحي القيوم لا تأخذه سنة ولا نوم له ما في السماوات وما في الأرض",
+  "quotes": [
+   {
+    "text": "الله لا إله إلا هو الحي القيوم لا تأخذه سنة ولا نوم له ما في السماوات وما في الأرض",
+    "valid": true,
+    "cited": "2:255",
+    "check": "matches"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the heading Ayat al-Kursi and a changed verse",
+  "text": "آية الكرسي\nالله لا إله إلا هو الحي القيوم لا تأخذه سنة ولا تعب",
+  "quotes": [
+   {
+    "text": "الله لا إله إلا هو الحي القيوم لا تأخذه سنة ولا تعب",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the heading of the last verses of a surah",
+  "text": "خواتيم سورة البقرة\nألا بذكر الله تطمئن القلوب",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "خواتيم سورة البقرة"
+  ]
+ },
+ {
+  "name": "a heading without a colon",
+  "text": "دعاء السفر\nألا بذكر الله تطمئن القلوب",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "دعاء السفر"
+  ]
+ },
+ {
+  "name": "a heading that is almost a verse is checked",
+  "text": "آيات الكتاب المنير\nألا بذكر الله تطمئن القلوب",
+  "quotes": [
+   {
+    "text": "آيات الكتاب المنير",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   },
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a label before the verse",
+  "text": "دعاء: ألا بذكر الله تطمئن القلوب",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a label of more words before the verse",
+  "text": "من أدعية القرآن: ألا بذكر الله تطمئن القلوب",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "من أدعية القرآن"
+  ]
+ },
+ {
+  "name": "a label before a changed verse",
+  "text": "فضل الصبر: إن الله مع الصالحين",
+  "quotes": [
+   {
+    "text": "إن الله مع الصالحين",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "فضل الصبر"
+  ]
+ },
+ {
+  "name": "the greeting good morning before a verse",
+  "text": "صباح الخير 🌸\nألا بذكر الله تطمئن القلوب",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the greeting good evening before a verse",
+  "text": "مساء الخير\nألا بذكر الله تطمئن القلوب",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the greeting a blessed Friday before a verse",
+  "text": "جمعة مباركة 🕌\nألا بذكر الله تطمئن القلوب",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the greeting Ramadan Karim before a verse",
+  "text": "رمضان كريم\nألا بذكر الله تطمئن القلوب",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the greeting peace be upon you before a verse",
+  "text": "السلام عليكم ورحمة الله وبركاته\nألا بذكر الله تطمئن القلوب",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a greeting does not hide a word too many",
+  "text": "السلام عليكم بما صبرتم فنعم عقبى الدار",
+  "quotes": [
+   {
+    "text": "السلام عليكم بما صبرتم فنعم عقبى الدار",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "amen under a verse",
+  "text": "ألا بذكر الله تطمئن القلوب\nآمين",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "amen after a verse",
+  "text": "ألا بذكر الله تطمئن القلوب آمين",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "O Allah, amen under a verse",
+  "text": "ألا بذكر الله تطمئن القلوب\nاللهم آمين",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "O Allah, amen after a verse",
+  "text": "ألا بذكر الله تطمئن القلوب اللهم آمين",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "amen, Lord of the worlds under a verse",
+  "text": "ألا بذكر الله تطمئن القلوب\nآمين يا رب العالمين 🤲",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "amen, Lord of the worlds after a verse",
+  "text": "ألا بذكر الله تطمئن القلوب آمين يا رب العالمين 🤲",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "amen under a changed verse",
+  "text": "غير المغضوب عليهم ولا الكافرين\nآمين",
+  "quotes": [
+   {
+    "text": "غير المغضوب عليهم ولا الكافرين",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a verse that ends with the word trustworthy",
+  "text": "إني لكم رسول أمين",
+  "quotes": [
+   {
+    "text": "إني لكم رسول أمين",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "hashtags under a verse",
+  "text": "ألا بذكر الله تطمئن القلوب\n#القرآن_الكريم #الرعد",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "hashtags after a verse",
+  "text": "ألا بذكر الله تطمئن القلوب #قرآن #تلاوة_خاشعة #اكسبلور",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a changed verse in a hashtag is checked",
+  "text": "ألا بذكر الله تطمئن القلوب\n#إن_مع_الصبر_يسرا",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   },
+   {
+    "text": "إن_مع_الصبر_يسرا",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the name of the surah and the number after a heart",
+  "text": "ألا بذكر الله تطمئن القلوب 🤍 الرعد ٢٨",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": "13:28",
+    "check": "matches"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the name of the surah after a heart",
+  "text": "ألا بذكر الله تطمئن القلوب 🤍 الرعد",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the wrong number after a heart",
+  "text": "إن مع العسر يسرا 🤍 البقرة ١٥٣",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": "2:153",
+    "check": "mismatch"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the name of the surah and the number after a bar",
+  "text": "ألا بذكر الله تطمئن القلوب | الرعد ٢٨",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": "13:28",
+    "check": "matches"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the name of the surah after a bar",
+  "text": "ألا بذكر الله تطمئن القلوب | الرعد",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the wrong number after a bar",
+  "text": "إن مع العسر يسرا | البقرة ١٥٣",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": "2:153",
+    "check": "mismatch"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the name of the surah and the number after a dash",
+  "text": "ألا بذكر الله تطمئن القلوب - الرعد ٢٨",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": "13:28",
+    "check": "matches"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the name of the surah after a dash",
+  "text": "ألا بذكر الله تطمئن القلوب - الرعد",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the wrong number after a dash",
+  "text": "إن مع العسر يسرا - البقرة ١٥٣",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": "2:153",
+    "check": "mismatch"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the name of the surah and the number on the next line",
+  "text": "ألا بذكر الله تطمئن القلوب\nالرعد ٢٨",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": "13:28",
+    "check": "matches"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the name of the surah and the number right after the verse",
+  "text": "ألا بذكر الله تطمئن القلوب الرعد ٢٨",
+  "quotes": [
+   {
+    "text": "ألا بذكر الله تطمئن القلوب",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the first verses of Ar-Rahman with flowers",
+  "text": "🌸 الرحمن ١\n🌸 علم القرآن ٢\n🌸 خلق الإنسان ٣",
+  "quotes": [
+   {
+    "text": "الرحمن ١\n🌸 علم القرآن ٢\n🌸 خلق الإنسان",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a verse that ends with the name of a surah and its number",
+  "text": "إنا أنزلناه في ليلة القدر ١\nوما أدراك ما ليلة القدر ٢",
+  "quotes": [
+   {
+    "text": "إنا أنزلناه في ليلة القدر ١\nوما أدراك ما ليلة القدر",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a word too many that is the name of a surah",
+  "text": "إن مع العسر يسرا الرحمن",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا الرحمن",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a verse that ends with amin, trustworthy, is not cut",
+  "text": "إني لكم رسول أمين",
+  "quotes": [
+   {
+    "text": "إني لكم رسول أمين",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the same word at the end of other verses",
+  "text": "مطاع ثم أمين\n\nإن المتقين في مقام أمين",
+  "quotes": [
+   {
+    "text": "مطاع ثم أمين",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   },
+   {
+    "text": "إن المتقين في مقام أمين",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "amen after that verse is still left out",
+  "text": "إني لكم رسول أمين آمين",
+  "quotes": [
+   {
+    "text": "إني لكم رسول أمين",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
  }
 ]

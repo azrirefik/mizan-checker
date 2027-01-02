@@ -6,6 +6,7 @@ import arabicReplies from '../test-data/arabic-replies.json';
 import realVerses from '../test-data/real-verses.json';
 import surahNames from '../test-data/surah-names.json';
 import changedVerses from '../test-data/changed-verses.json';
+import changedWords from '../test-data/changed-words.json';
 import { QuranValidator } from './validator';
 
 const page = readFileSync('docs/index.html', 'utf8');
@@ -251,6 +252,15 @@ describe('what the Quran page says about a quote', () => {
         expect(html).toContain('2 consecutive verses');
         expect(html).toMatch(/107:5<\/div>\s*<div class="mv-part">a part<\/div>/);
         expect(html).not.toMatch(/107:4<\/div>\s*<div class="mv-part">/);
+    });
+    it.each(changedWords)('is red and names the changed word: $name', async ({ text, unmatched, missing }) => {
+        const html = await show(text);
+        const words = [...html.matchAll(/<div class="w">([^<]*)<\/div><div class="tag danger">([^<]*)/g)].map((m) => [m[1], m[2]]);
+        expect(html).toContain('<span class="badge danger"><span class="dot"></span>Not the same as the Quran</span>');
+        expect(words).toEqual([...unmatched.map((w) => [w, 'No match']), ...missing.map((w) => [w, 'Left out'])]);
+        const quote = await show(`Allah says: "${text}" (1:1)`);
+        expect(quote).toContain('Not in the Quran');
+        for (const w of [...unmatched, ...missing]) expect(quote).toMatch(new RegExp(`(?:at this place|Left out): <span[^>]*>[^<]*${w}`));
     });
     it('does not count the Basmala as one of the verses', async () => {
         const html = await show('بسم الله الرحمن الرحيم قل هو الله أحد الله الصمد');

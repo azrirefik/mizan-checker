@@ -268,7 +268,9 @@ class ValidationResult(BaseModel):
     partial_matches: list[str] | None = None
     partial_count: int | None = None
     multi_verse: list[VerseSegment] | None = None
+    # multi_verse only: words of the text that are not in the verses, and words of the verses that are not in the text
     unmatched_words: list[str] | None = None
+    missing_words: list[str] | None = None
     muqattaat_surahs: list[int] | None = None
     # multi_verse only: True when the verses appear in this order in the Quran.
     # Verses stitched together from different places are never reported valid.
@@ -437,6 +439,62 @@ def _segment(v: dict, partial: bool = False) -> VerseSegment:
     return VerseSegment(reference=f"{v['surah']}:{v['ayah']}", surah=v["surah"], ayah=v["ayah"], matched_text=v.get("displayText", v["text"]), partial=partial)
 
 
+def compare_with_passage(text: str, segments: list[VerseSegment], unmatched: int) -> tuple[list[str], list[str]] | None:
+    """Text with whole verses of one surah and something else: which of its words are not in the passage, and which
+    words of the passage are not in the text. None when the verses are not from one place."""
+    body = _without_leading_basmalas(segments)
+    first, last = body[0], body[-1]
+    if first.surah != last.surah or last.ayah < first.ayah:
+        return None
+
+    def split(t: str, ayah: int = 0) -> list[tuple[str, str, int]]:
+        """Each word as it is looked up, and as a reader knows it"""
+        keys = spelling_key(t).split()
+        shown = ["".join(c for c in w if unicodedata.category(c)[0] not in "MPNS" and unicodedata.category(c) != "Cf" and c != "\u0640") for w in t.split()]
+        shown = [w for w in shown if w]
+        return [(key, shown[i] if len(shown) == len(keys) else key, ayah) for i, key in enumerate(keys)]
+
+    a = split(text)[4 if len(body) < len(segments) else 0:]
+    # The verses that were found, and enough verses on both sides for the words that are left
+    surah = [split(v.get("textImlaei") or v["text"], v["ayah"]) for v in verses if v["surah"] == first.surah]
+    start, end = first.ayah - 1, last.ayah
+    n = 0
+    while start > 0 and n < unmatched:
+        start -= 1
+        n += len(surah[start])
+    n = 0
+    while end < len(surah) and n < unmatched:
+        n += len(surah[end])
+        end += 1
+    b = [w for v in surah[start:end] for w in v]
+    if len(a) * len(b) > 4e6:
+        return None
+    # The longest list of words that both have in the same order
+    best = [[0] * (len(b) + 1) for _ in range(len(a) + 1)]
+    for i in range(len(a) - 1, -1, -1):
+        for j in range(len(b) - 1, -1, -1):
+            best[i][j] = best[i + 1][j + 1] + 1 if a[i][0] == b[j][0] else max(best[i + 1][j], best[i][j + 1])
+    extra: list[str] = []
+    missing: list[str] = []
+    # i and j are the places after the last word that both have. What is before the first such word is not left out.
+    i = j = x = y = 0
+    while x < len(a):
+        if y < len(b) and a[x][0] == b[y][0]:
+            if i > 0:
+                missing += [w[1] for w in b[j:y]]
+            x, y = x + 1, y + 1
+            i, j = x, y
+        elif y < len(b) and best[x][y + 1] >= best[x + 1][y]:
+            y += 1
+        else:
+            extra.append(a[x][1])
+            x += 1
+    # Other words at the end stand in the place of the last words of that verse.
+    if i > 0:
+        missing += [w[1] for w in b[j:j + len(a) - i] if w[2] == b[j - 1][2]]
+    return (extra, missing) if extra or missing else None
+
+
 def find_passage(key: str) -> list[VerseSegment] | None:
     """The verses of an unbroken run of words in one surah, or None. The run may start and end inside a verse.
     The Basmala may stand before it, but not before the start of surah 9."""
@@ -565,6 +623,9 @@ def find_multi_verse_match(trimmed_key: str) -> tuple[list[VerseSegment], list[s
             # Check if full verse matches input starting at pos
             if pos + len(v_no_space) > total_chars:
                 continue
+            # A very short verse is only found as whole words: "الم" (2:1) is not in "المستقيم".
+            if len(v_no_space) < 6 and pos + len(v_no_space) not in cumulative:
+                continue
             if no_space.startswith(v_no_space, pos):
                 if len(v_no_space) > best_match_chars:
                     best_match_chars = len(v_no_space)
@@ -666,6 +727,7 @@ def validate_text(text: str) -> ValidationResult:
             ordered = order_segments(mv_segments)
             consecutive = ordered is not None
             segs = ordered or mv_segments
+            found = compare_with_passage(trimmed, mv_segments, len(mv_unmatched)) if mv_unmatched else None
             return ValidationResult(
                 is_valid=(len(mv_unmatched) == 0 and consecutive),
                 consecutive=consecutive,
@@ -673,7 +735,8 @@ def validate_text(text: str) -> ValidationResult:
                 reference=verse_range(segs),
                 normalized_input=key,
                 multi_verse=segs,
-                unmatched_words=mv_unmatched if mv_unmatched else None,
+                unmatched_words=(found[0] if found else mv_unmatched) if mv_unmatched else None,
+                missing_words=found[1] if found else None,
             )
 
     words, fab = analyze_fabrication(trimmed)
@@ -814,7 +877,7 @@ def _bare_letters(text: str) -> tuple[str, list[int]]:
 _SURAH_ARABIC = {_bare_letters(n)[0]: i + 1 for i, names in enumerate(_NAMES_ARABIC.split(",")) for n in names.split("|")}
 _SURAH_LATIN = {_latin_key(n): i + 1 for i, names in enumerate(_NAMES_LATIN.split(",")) for n in names.split("|")}
 _ANY_NAME = "|".join(sorted(_SURAH_ARABIC, key=len, reverse=True))
-_SURAH_WORD = rf"(?:(?<![a-z])(?:surah|surat|sura|soorah|q\.?\s?s\.?)|(?<![{_ARABIC}])[وفبل]{{0,2}}سور[ةه])"
+_SURAH_WORD = rf"(?:(?<![a-z])(?:surah|surat|sura|soorah|q\.?\s?s\.?|chapter)|(?<![{_ARABIC}])[وفبل]{{0,2}}سور[ةه])"
 _SURAH_FIRST = re.compile(_SURAH_WORD)
 _AYAH_WORD = rf"(?:(?<![a-z])(?:verses?|ayahs?|ayats?(?:\s+ke)?|ayaat|aya|vv?\.)|(?<![{_ARABIC}])(?:ال)?(?:اي[ةه]|ايات|ايتان|ايتين)(?:\s+رقم)?)"
 _NUMBER = re.compile(rf"(?<![{_DIGITS}])([{_DIGITS}]{{1,3}})(?![{_DIGITS}])(?:\s*[-\u2013]\s*([{_DIGITS}]{{1,3}})(?![{_DIGITS}]))?")
@@ -823,13 +886,19 @@ _TO_NUMBER = re.compile(rf"([\s:,.(\[*/\u060C\u2013-]*)(?:([{_DIGITS}]{{1,3}})[\
 _NAME_ARABIC = re.compile(rf"(?<![{_ARABIC}])[وبف]?({_ANY_NAME})\Z")
 _NAME_BEFORE_PAIR = re.compile(rf"(?:[\[({{\uFD3E\uFD3F]\s*(?:سور[ةه] )?|(?<![{_ARABIC}])[وفبل]{{0,2}}سور[ةه] )(?:{_ANY_NAME})[ :\u060C,/(\[-]{{1,4}}\Z")
 _LATIN_WORDS = rf"[a-z]+(?:[-{_APOSTROPHE} ]{{1,2}}[a-z]+){{0,3}}"
+_WORDS_OF_REFERENCE = re.compile(
+    r"[\[(]?\s*(?:the\s+)?(?:(?:holy|noble|glorious)\s+)?(?:al[-\s]?)?(?:qur['\u2018\u2019\u02BC]?[a\u0101]n|koran|q\.?\s?s?\.?)[\s:,]*\Z", re.IGNORECASE
+)
+_SURAH_BEFORE_NAME = re.compile(rf"[\[(]?\s*(?:{_SURAH_WORD})?\s*\Z")
 _NAME_LATIN = re.compile(rf"(?<![a-z]){_LATIN_WORDS}(?=[{_APOSTROPHE}]?\Z)")
 _AFTER_SURAH_WORD = re.compile(rf"{_SURAH_WORD}\s*[(\"\u201C]?\s*")
 _NAME_ARABIC_FIRST = re.compile(rf"({_ANY_NAME})(?![{_ARABIC}])")
 _NAME_LATIN_FIRST = re.compile(_LATIN_WORDS)
 _OF_SURAH = re.compile(rf"[\s)\],\u060C]*(?:(?:من|في|of|from|in|dari|dalam)\s+)?(?={_SURAH_WORD})")
+# A bar, a dash, an emoji or a star between a verse and its source
+_A_SIGN = "|~\u2022\u2013\u2014\u2600-\u27BF\u2B00-\u2BFF\U00010000-\U0010FFFF-"
 _HADITH_CHAPTER = re.compile(rf"(?:(?<![a-z])(?:book(?: of)?|kitab|bab|chapter(?: on)?)|(?<![{_ARABIC}])[وفب]?(?:كتاب|باب))\s+\Z")
-_PAIR_FOLLOWS = re.compile(rf"[\s)\],.\u060C-]*(?::|{_AYAH_WORD})[\s:]*[{_DIGITS}]")
+_PAIR_FOLLOWS = re.compile(rf"[\s)\],.\u060C-]*(?::|{_AYAH_WORD})[\s:]*(?:{_AYAH_WORD})?\s*[{_DIGITS}]")
 _WORD_BEFORE = re.compile(rf"{_SURAH_WORD}\s*[(\"\u201C]?\s*\Z")
 _SIGN_BEFORE = re.compile(r"[\[({\uFD3E\uFD3F]\s*\Z")
 
@@ -854,9 +923,14 @@ def _find_named_references(text: str, known: list[list]) -> list[list]:
     # "(سورة الشرح 94:6)": the name is a part of the reference.
     for ref in known:
         i = next(k for k, x in enumerate(at) if x >= ref[1])
-        name = _NAME_BEFORE_PAIR.search(bare[max(0, i - 50):i])
+        before = bare[max(0, i - 50):i]
+        head = re.sub(r"[\s:,\u060C/(\[-]+\Z", "", before)
+        m = _NAME_LATIN.search(head)
+        latin = m.group() if m else ""
+        word = next((w.start() for w in re.finditer("[a-z]+", latin) if not _SURAH_FIRST.match(latin[w.start():]) and _latin_key(latin[w.start():]) in _SURAH_LATIN), None)
+        name = _SURAH_BEFORE_NAME.search(head[:m.start() + word]) if m and word is not None else _NAME_BEFORE_PAIR.search(before)
         if name:
-            ref[1] = at[i - len(name.group())]
+            ref[1] = at[i - len(before) + name.start()]
     for m in _NUMBER.finditer(bare):
         index, end = m.span()
         if any(x[1] <= at[end - 1] and x[2] > at[index] for x in known):
@@ -901,15 +975,19 @@ def _find_named_references(text: str, known: list[list]) -> list[list]:
         if _to_int(m.group(1)) == surah and _PAIR_FOLLOWS.match(bare[end:end + 30]):
             continue
         word, sign = _WORD_BEFORE.search(head), _SIGN_BEFORE.search(head)
+        # "... 🤍 الرعد ٢٨" at the end of the line, or "الرعد ٢٨" on its own line. Not with the number 1: "الرحمن ١" is a verse.
+        last = arabic and _to_int(m.group(1)) > 1 and gap.group(2) is None and re.fullmatch(r"\s+", gap.group(1)) and not re.match(rf"[^\n]*[{_ARABIC}]", bare[end:])
+        front = line_before[:len(line_before) - len(before)] + head
+        signed = last and (not any(unicodedata.category(c)[0] == "L" for c in front) or re.search(rf"[{_ARABIC}][^{_ARABIC}]*[{_A_SIGN}]\s*\Z", front))
         # Verses have these names too: "(والعصر (1)", "الرحمن ١". So an Arabic name needs more than a bracket in front of it.
-        if arabic and not word and not sure:
+        if arabic and not word and not sure and not signed:
             closed = re.match(r"\s*[\])}\uFD3E\uFD3F\u060C,;\u061B-]", bare[end:])
             if not sign or not closed or gap.group(2) is not None or not re.fullmatch(r"\s*[،,]\s*|\s+", gap.group(1)) or sign.group()[0] in "\uFD3E\uFD3F":
                 continue
         # "(ص: 45)" is the number of a page.
         if not word and arabic and arabic.group(1) == "ص" and not re.search(r"\[\s*\Z", head):
             continue
-        if not word and not sign and not sure and not re.search(r"(?:^|[-\u2013\u2014])\s*\Z", head):
+        if not word and not sign and not sure and not signed and not re.search(r"(?:^|[-\u2013\u2014])\s*\Z", head):
             continue
         first = index - len(before) + (word.start() if word else sign.start() if sign else len(head))
         a = _to_int(m.group(1))
@@ -920,28 +998,41 @@ def _find_named_references(text: str, known: list[list]) -> list[list]:
     return out
 
 
+# "10:30 pm", "10:30:45", "12/05/26, 10:30" and "John 3:16" are not verses of the Quran.
+_A_DATE = f"[{_DIGITS}]{{1,4}}[/.-][{_DIGITS}]{{1,2}}[/.-][{_DIGITS}]{{2,4}}"
+_BEFORE_TIME = re.compile(
+    rf"(?:(?<![{_DIGITS}])(?:{_A_DATE}|(?:19|20)[0-9]{{2}})[ \t,\u060C]+(?:at\s+|pukul\s+|jam\s+)?|(?<![a-z])(?:pukul|jam)\s+|الساعة\s+)\Z", re.IGNORECASE
+)
+_AFTER_TIME = re.compile(
+    rf":[{_DIGITS}]{{2}}(?![{_DIGITS}])|[ \t,\u060C-]+{_A_DATE}|[ \t]*(?:[ap]\.?\s?m(?![a-z])|(?:pagi|petang|malam)(?![a-z])|(?:صباحا|مساء|[صم])(?![{_ARABIC}]))", re.IGNORECASE
+)
+_BIBLE = re.compile(r"(?<![a-z])(?:john|matthew|mark|luke|genesis|exodus|deuteronomy|psalms?|isaiah)\s+\Z", re.IGNORECASE)
+
+
+def is_time(text: str, start: int, end: int, hour: int, minute: str, last: str | None) -> bool:
+    before, after = text[max(0, start - 24):start], text[end:end + 24]
+    clock = hour <= 24 and len(minute) == 2 and _to_int(minute) < 60 and last is None
+    return bool(_BIBLE.search(before) or (clock and (_BEFORE_TIME.search(before) or _AFTER_TIME.match(after))))
+
+
 def find_references(text: str) -> list[tuple[str, int, int, bool]]:
     """(reference, start, end, is it the number of a hadith) for each reference such as 2:255 or "Al-Baqarah 255"."""
     out: list[list] = []
     for m in _REFERENCE.finditer(text):
         a, b, c = m.group(1), m.group(2), m.group(3)
-        raw = f"{_to_int(a)}:{_to_int(b)}" + (f"-{_to_int(c)}" if c else "")
+        raw = "" if is_time(text, m.start(), m.end(), _to_int(a), b, c) else f"{_to_int(a)}:{_to_int(b)}" + (f"-{_to_int(c)}" if c else "")
         out.append([raw, m.start(), m.end(), follows_hadith_book(text, m.start())])
-    return [tuple(x) for x in sorted(out + _find_named_references(text, out), key=lambda x: x[1])]
+    return [tuple(x) for x in sorted(out + _find_named_references(text, out), key=lambda x: x[1]) if x[0]]
 
 
 def pair_references(text: str, spans: list[tuple[int, int]], refs: list[tuple[str, int, int, bool]]) -> dict[int, tuple[str, int, int, bool]]:
-    """Which reference belongs to which quote. Answers put it after the quote ("...", 2:255) or before it
-    (2:255: "..."). A reference with only signs between it and the quote counts first. Then the rest, by order."""
+    """Which reference belongs to which quote. An answer puts it after each quote ("...", 2:255) or before each quote
+    (2:255: "..."): the way that gives more quotes a reference counts, and then the one with the shorter distances.
+    A quote that is still without one can have a free reference on its other side."""
     cited: dict[int, tuple[str, int, int, bool]] = {}
     if not spans or not refs:
         return cited
     used: set[tuple[str, int, int, bool]] = set()
-
-    def cite(i: int, ref: tuple[str, int, int, bool] | None) -> None:
-        if ref and i not in cited:
-            cited[i] = ref
-            used.add(ref)
 
     def gap(i: int) -> list[tuple[str, int, int, bool]]:
         """The references between quote i - 1 and quote i"""
@@ -949,38 +1040,42 @@ def pair_references(text: str, spans: list[tuple[int, int]], refs: list[tuple[st
         hi = spans[i][0] if i < len(spans) else len(text)
         return [x for x in refs if lo <= x[1] < hi and x not in used]
 
-    def after(i: int) -> tuple[tuple[str, int, int, bool] | None, str]:
-        ref = next(iter(gap(i + 1)), None)
-        return ref, text[spans[i][1]:ref[1]] if ref else ""
+    # With the text between them. "(Quran 2:255": these words are a part of the reference.
+    def after(i: int) -> list[tuple[int, tuple[str, int, int, bool], str]]:
+        return [(i, r, _WORDS_OF_REFERENCE.sub("", text[spans[i][1]:r[1]])) for r in gap(i + 1)[:1]]
 
-    def before(i: int) -> tuple[tuple[str, int, int, bool] | None, str]:
-        ref = next(iter(gap(i)[::-1]), None)
-        return ref, text[ref[2]:spans[i][0]] if ref else ""
+    def before(i: int) -> list[tuple[int, tuple[str, int, int, bool], str]]:
+        return [(i, r, text[r[2]:spans[i][0]]) for r in gap(i)[-1:]]
 
     def letters(t: str) -> bool:
         return any(unicodedata.category(c)[0] == "L" for c in t)
 
-    def close(side) -> list[tuple[int, tuple[str, int, int, bool], int]]:
-        found = [(i, *side(i)) for i in range(len(spans))]
-        return [(i, ref, t.count("\n")) for i, ref, t in found if ref and not letters(t)]
+    def distance(found: list[tuple[int, tuple[str, int, int, bool], str]]) -> int:
+        """A new line, an empty line (more), and other words"""
+        return sum(t.count("\n") + 3 * len(re.findall(r"\n\s*\n", t)) + (2 if letters(t) else 0) for _, _, t in found)
 
-    a, b = close(after), close(before)
-    lines_a, lines_b = sum(x[2] for x in a), sum(x[2] for x in b)
-    first = refs[0][1] < spans[0][0]
-    if len(a) != len(b):
-        best = a if len(a) > len(b) else b
-    elif lines_a != lines_b:
-        best = a if lines_a < lines_b else b
-    else:
-        best = b if first else a
-    for i, ref, _ in best:
+    def cite(i: int, ref: tuple[str, int, int, bool]) -> None:
+        cited[i] = ref
+        used.add(ref)
+
+    a = [x for i in range(len(spans)) for x in after(i)]
+    b = [x for i in range(len(spans)) for x in before(i)]
+    x, y = (len(b), len(a)) if len(a) != len(b) else (distance(a), distance(b))
+    is_after = x < y if x != y else refs[0][1] > spans[0][0]
+    for i, ref, _ in a if is_after else b:
         cite(i, ref)
     for i in range(len(spans)):
-        cite(i, (before(i) if first else after(i))[0])
-    for i in range(len(spans)):
-        ref, t = after(i) if first else before(i)
-        if "\n" not in t and not (first and letters(t)):
-            cite(i, ref)
+        if i in cited:
+            continue
+        for _, ref, t in before(i) if is_after else after(i):
+            if not is_after:
+                near = not letters(t) and "\n" not in t
+            elif i == 0:
+                near = not letters(t) or not re.search(r"\n\s*\n", t)
+            else:
+                near = "\n" not in t
+            if near:
+                cite(i, ref)
     return cited
 
 
@@ -1133,21 +1228,32 @@ def other_languages(text: str, is_verse) -> list[tuple[int, int]]:
 # "- " or "1. " at the start of a line
 _LIST_ITEM = re.compile(rf"\s*(?:[-*\u2022\u2013]|[{_DIGITS}]{{1,3}}\s*[.)-])")
 # Words that people put before and after a verse and that are not a part of it: "I seek refuge in Allah ...", the name of
-# the surah, "the verse:", "Allah the Exalted said" without a colon, and "Allah the Great has spoken the truth". Not "Allah said" alone,
-# because a verse with one changed word can start with it.
+# the surah, "Ayat al-Kursi", "the verse:", "Allah the Exalted said" without a colon, a greeting, "amen", a hashtag of one or
+# two words, and "Allah the Great has spoken the truth". Not "Allah said" alone, because a verse with one changed word can start with it.
 _PRAISE = r"(?:تعال[ىي]|سبحانه|تبارك|عز\s+وجل|جل\s+(?:وعلا|جلاله|شانه|في\s+علاه))"
 _A_SURAH = rf"سور[ةه]\s+(?:{_ANY_NAME})"
 _A_VERSE = "(?:ال)?اي(?:[ةه]|ات)"
+_A_TAG = f"#[{_ARABIC}]+(?:_[{_ARABIC}]+)?(?![_{_ARABIC}])"
+_GREETING = (
+    r"(?:صباح|مساء)\s+(?:الخير|النور)|جمع[ةه]\s+(?:مبارك|طيب)[ةه]|رمضان\s+(?:كريم|مبارك)|عيد(?:كم)?\s+(?:سعيد|مبارك)"
+    rf"|السلام\s+عليكم(?:\s+ورحم[ةه]\s+الله(?:\s+(?:تعال[ىي]\s+)?وبركاته)?|(?=[^{_ARABIC}]*\Z))|جزا(?:كم|ك)\s+الله\s+(?:كل\s+)?خيرا?"
+)
 _BEFORE_VERSE = re.compile(
-    rf"[^{_ARABIC}]*(?:اعوذ\s+بالله\s+(?:السميع\s+العليم\s+)?من\s+الشيطان\s+الرجيم|(?:من\s+)?القران\s+الكريم|{_A_SURAH}|(?:نص\s+)?{_A_VERSE}(?:\s+(?:الكريم|القراني)[ةه])*\s*[:\uFF1A]"
+    rf"[^{_ARABIC}]*(?:اعوذ\s+بالله\s+(?:السميع\s+العليم\s+)?من\s+الشيطان\s+الرجيم|(?:من\s+)?القران\s+الكريم|اي[ةه]\s+الكرسي|{_A_SURAH}|{_GREETING}|{_A_TAG}|(?:نص\s+)?{_A_VERSE}(?:\s+(?:الكريم|القراني)[ةه])*\s*[:\uFF1A]"
     rf"|{_SAID}\s+(?:(?:الله|ربنا|المول[ىي]|الحق)\s+)?{_PRAISE}(?:[\s،,]+(?:و?{_PRAISE}|في\s+(?:محكم\s+)?(?:كتابه|تنزيله|القران)(?:\s+(?:الكريم|العزيز|الحكيم))?))*)(?![{_ARABIC}])"
 )
 # After a verse also its source with no number of the surah: "(سورة الشرح)", "[الشرح]", "(الآية 6)", "(ص: 45)". A name without
 # "surah" needs a bracket or a dash, because it can also be a word too many.
 _AFTER_VERSE = re.compile(
-    rf"(?<![{_ARABIC}])(?:صدق\s+الله(?:\s+العلي)?(?:\s+العظيم)?|(?:(?:من\s+)?{_A_SURAH}|[(\[{{\u2013\u2014-]\s*(?:{_ANY_NAME}))(?:[\s،,:]*{_A_VERSE}(?:\s+رقم)?)?"
+    rf"(?<![{_ARABIC}_])(?:صدق\s+الله(?:\s+العلي)?(?:\s+العظيم)?|(?<!رسول\s)(?<!قوي\s)(?<!مكين\s)(?<!ناصح\s)(?<!مقام\s)(?<!ثم\s)(?:اللهم\s+)?امين(?:\s+يا\s*رب(?:\s+العالمين)?)?|{_GREETING}|{_A_TAG}|(?:{_ANY_NAME})\s+(?=[{_DIGITS}])"
+    rf"|(?:(?:من\s+)?{_A_SURAH}|[(\[{{{_A_SIGN}]\s*(?:{_ANY_NAME}))(?:[\s،,:]*{_A_VERSE}(?:\s+رقم)?)?"
     rf"|[(\[]\s*(?:{_A_VERSE}(?:\s+رقم)?|(?:ال)?صفح[ةه]|ص|ج|(?:ال)?جز\u0621(?:\s+[{_ARABIC}]+){{0,2}}|(?:ال)?قران(?:\s+(?:ال)?كريم)?))[^{_ARABIC}]*\Z"
 )
+
+
+# The first word of a heading: prayer, dhikr, verse, merit, the last verses, explanation ...
+_HEADING = re.compile(rf"(?:(?:ال)?دعاء|ادعي[ةه]|(?:ال)?اذكار|اي[ةه]|ايات|فضل|خواتيم|اواخر|تفسير|تدبر|رسال[ةه]|وقف[ةه]|فائد[ةه])(?![{_ARABIC}])")
+_NUMBER_NEXT = re.compile(rf"[^\S\n]+[{_DIGITS}]+")
 
 
 def trim_span(text: str, start: int, end: int) -> tuple[int, int]:
@@ -1258,7 +1364,8 @@ def find_prose(text: str) -> tuple[list[tuple[int, int]], list[str]]:
                 return b[0]
         return a[1]
 
-    # In an Arabic reply: a title that ends with a colon, and the lines around a list of verses
+    # In an Arabic reply: a title that ends with a colon or starts with a word such as "prayer", the lines around a list of verses,
+    # and a label of 4 words or less before a verse: "The merit of patience: ..."
     rows = [m.span() for m in re.finditer("[^n]+", kinds) if "A" in m.group()]
 
     def is_title(a: tuple[int, int]) -> bool:
@@ -1267,16 +1374,29 @@ def find_prose(text: str) -> tuple[list[tuple[int, int]], list[str]]:
     def is_item(a: tuple[int, int]) -> bool:
         return bool(_LIST_ITEM.match(bare[a[0]:a[1]])) and not is_title(a)
 
+    def is_heading(a: tuple[int, int]) -> bool:
+        b = trim(*a)
+        return words(b) < 6 and bool(_HEADING.match(bare[b[0]:b[1]]))
+
+    def label(a: tuple[int, int]) -> tuple[int, int] | None:
+        colon = re.search(r"[:\uFF1A]", bare[a[0]:a[1]])
+        if not colon or colon.start() < 1:
+            return None
+        b, c = trim(a[0], a[0] + colon.start()), trim(a[0] + colon.end(), a[1])
+        if re.search("[LR]", kinds[a[0]:c[0]]) or b[0] == b[1] or words(b) > 4 or words(c) < 2 or (words(b) > 1 and is_real(b)):
+            return None
+        return b if is_verse(source(c)) and not is_formula(source((b[0], a[0] + colon.end()))) else None
+
     has_list = sum(map(is_item, rows)) > 1
     titles = [
         trim(*a)
         for i, a in enumerate(rows)
         if len(rows) > 1
         and not re.search("[LR]", kinds[a[0]:a[1]])
-        and (is_title(a) or (has_list and not is_item(a) and not (i > 0 and is_title(rows[i - 1]))))
+        and (is_title(a) or is_heading(a) or (has_list and not is_item(a) and not (i > 0 and is_title(rows[i - 1]))))
     ]
     in_arabic_letters = kinds.count("L") * 10 < kinds.count("A")
-    titles = [a for a in titles if in_arabic_letters and not is_verse(source(a)) and verse_in(a) == a[1]]
+    titles = [a for a in titles if not is_verse(source(a)) and verse_in(a) == a[1]] + [b for b in map(label, rows) if b] if in_arabic_letters else []
 
     # Quotes: text in marks, text after "Allah said:", and text with vowel marks
     quotes: list[tuple[int, int]] = []
@@ -1567,7 +1687,10 @@ def split_spans(text: str, spans: list[tuple[int, int]]) -> list[tuple[int, int]
         return validate_text(text[a[0]:a[1]]).is_valid
 
     def in_parts(a: tuple[int, int]) -> list[tuple[int, int]] | None:
-        start, end = (a[0] + x for x in between_formulas(text[a[0]:a[1]]))
+        # With the number after it: "... الرعد ٢٨" is a source, and "... الرعد" can be a word too many.
+        number = _NUMBER_NEXT.match(text, a[1])
+        start, end = (a[0] + x for x in between_formulas(text[a[0]:a[1]] + (number.group() if number else "")))
+        end = min(a[1], end)
         if start >= end:
             return []
         if end - start < a[1] - a[0] and real((start, end)):
@@ -1580,7 +1703,7 @@ def split_spans(text: str, spans: list[tuple[int, int]]) -> list[tuple[int, int]
         return parts if len(parts) > 1 and all(re.search(r"\S\s+\S", text[p[0]:p[1]]) and real(p) for p in parts) else None
 
     def checked(a: tuple[int, int]) -> list[tuple[int, int]] | None:
-        return [a] if real(a) else in_parts(a)
+        return [a] if real(a) and not is_formula(text[a[0]:a[1]]) else in_parts(a)
 
     quotes = []
     for a in spans:

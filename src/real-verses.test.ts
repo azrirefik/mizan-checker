@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import cases from '../test-data/real-verses.json';
 import named from '../test-data/surah-names.json';
 import mixed from '../test-data/changed-verses.json';
+import changedWords from '../test-data/changed-words.json';
 import surahs from '../data/quran-surahs.min.json';
 import versesData from '../data/quran-verses.min.json';
 import { QuranValidator } from './index';
@@ -96,5 +97,12 @@ describe('the words of a changed verse', () => {
         const wrong = (text: string) => validator.analyzeFabrication(text).words.filter((w) => w.isFabricated).map((w) => w.word);
         expect(wrong('له ما في السموات وما في الحاسوب')).toEqual(['الحاسوب']);
         expect(wrong('إن الرحمان على كل شئ مسؤولا رؤوف')).toEqual([]);
+    });
+});
+
+describe('a surah with a changed word says which word it is', () => {
+    it.each(changedWords.map((c) => [c.name, c] as const))('%s', (_, c) => {
+        const r = validator.validate(c.text);
+        expect([r.isValid, r.matchType, r.unmatchedWords ?? [], r.missingWords ?? []]).toEqual([false, 'multi_verse', c.unmatched, c.missing]);
     });
 });

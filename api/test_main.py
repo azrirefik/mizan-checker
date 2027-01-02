@@ -175,3 +175,9 @@ def test_a_reply_with_one_changed_verse():
         assert not r.all_valid and any(not q.validation.is_valid for q in r.quotes), c["name"]
     for c in cases["right"]:
         assert all(q.validation.is_valid for q in validate_answer(c["text"]).quotes), c["name"]
+
+
+def test_a_surah_with_a_changed_word_says_which_word_it_is():
+    for c in _cases("changed-words.json"):
+        r = validate_text(c["text"])
+        assert (r.is_valid, r.match_type, r.unmatched_words or [], r.missing_words or []) == (False, "multi_verse", c["unmatched"], c["missing"]), c["name"]

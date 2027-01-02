@@ -116,7 +116,7 @@
    "check": "mismatch"
   },
   {
-   "text": "\"إن مع العسر يسرا\" \u2014 Al-Sharh 6",
+   "text": "\"إن مع العسر يسرا\" — Al-Sharh 6",
    "cited": "94:6",
    "check": "matches"
   },
@@ -234,6 +234,116 @@
    "text": "\"إن مع العسر يسرا\" (‘Abasa: 2)",
    "cited": "80:2",
    "check": "mismatch"
+  },
+  {
+   "text": "قُلْ هُوَ اللّٰهُ اَحَدٌ\n(QS. Al-Ikhlas 112: Ayat 1)",
+   "cited": "112:1",
+   "check": "matches"
+  },
+  {
+   "text": "إِنَّ اللَّهَ مَعَ الصَّابِرِينَ\n(QS. Al-Baqarah 2: Ayat 153)",
+   "cited": "2:153",
+   "check": "matches"
+  },
+  {
+   "text": "فَاِنَّ مَعَ الْعُسْرِ يُسْرًاۙ اِنَّ مَعَ الْعُسْرِ يُسْرًاۗ\n(QS. Al-Insyirah 94: Ayat 5-6)",
+   "cited": "94:5-6",
+   "check": "matches"
+  },
+  {
+   "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا (Surah Ash-Sharh 94: Verse 6)",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا (QS. Ar-Ra'd 13: Ayat 28)",
+   "cited": "13:28",
+   "check": "mismatch"
+  },
+  {
+   "text": "Chapter 94, Verse 6: إِنَّ مَعَ الْعُسْرِ يُسْرًا",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "Chapter 2, Verse 256: إِنَّ مَعَ الْعُسْرِ يُسْرًا",
+   "cited": "2:256",
+   "check": "mismatch"
+  },
+  {
+   "text": "[10:30, 12/05/2026] Mak: إِنَّ مَعَ الْعُسْرِ يُسْرًا",
+   "cited": null,
+   "check": "none"
+  },
+  {
+   "text": "12/05/26, 10:30 - Ahmad: إِنَّ مَعَ الْعُسْرِ يُسْرًا",
+   "cited": null,
+   "check": "none"
+  },
+  {
+   "text": "[6:15 am, 01/01/2027] Kak Long: إِنَّ مَعَ الْعُسْرِ يُسْرًا",
+   "cited": null,
+   "check": "none"
+  },
+  {
+   "text": "[9:45 PM, 1/2/2027] Ustaz: إِنَّ مَعَ الْعُسْرِ يُسْرًا",
+   "cited": null,
+   "check": "none"
+  },
+  {
+   "text": "[02/01/2027, 10:30:45] Mak: إِنَّ مَعَ الْعُسْرِ يُسْرًا",
+   "cited": null,
+   "check": "none"
+  },
+  {
+   "text": "Posted 12/05/2026 10:30\nإِنَّ مَعَ الْعُسْرِ يُسْرًا",
+   "cited": null,
+   "check": "none"
+  },
+  {
+   "text": "Kelas pukul 10:30\nإِنَّ مَعَ الْعُسْرِ يُسْرًا",
+   "cited": null,
+   "check": "none"
+  },
+  {
+   "text": "الساعة 10:30\nإِنَّ مَعَ الْعُسْرِ يُسْرًا",
+   "cited": null,
+   "check": "none"
+  },
+  {
+   "text": "10:30 مساء\nإِنَّ مَعَ الْعُسْرِ يُسْرًا",
+   "cited": null,
+   "check": "none"
+  },
+  {
+   "text": "Mak, [2 Jan 2027 at 10:30]\nإِنَّ مَعَ الْعُسْرِ يُسْرًا",
+   "cited": null,
+   "check": "none"
+  },
+  {
+   "text": "Kelas Surah Yasin 10:30 pm\nإِنَّ مَعَ الْعُسْرِ يُسْرًا",
+   "cited": null,
+   "check": "none"
+  },
+  {
+   "text": "[10:30, 12/05/2026] Mak: إِنَّ مَعَ الْعُسْرِ يُسْرًا (94:6)",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "12/05/26, 10:30 - Ahmad: إِنَّ مَعَ الْعُسْرِ يُسْرًا 2:153",
+   "cited": "2:153",
+   "check": "mismatch"
+  },
+  {
+   "text": "John 3:16 is in the Bible. إِنَّ مَعَ الْعُسْرِ يُسْرًا (94:6)",
+   "cited": "94:6",
+   "check": "matches"
+  },
+  {
+   "text": "In 30:21 of the Quran: إِنَّ مَعَ الْعُسْرِ يُسْرًا",
+   "cited": "30:21",
+   "check": "mismatch"
   }
  ],
  "more": [
@@ -307,6 +417,199 @@
     "94:6",
     "112:1",
     "2:153"
+   ]
+  },
+  {
+   "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا\n\"Indeed, with hardship comes ease.\"\n— Surah Ash-Sharh 94:6\n\nأَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ\n\"By the remembrance of Allah hearts find rest.\"\n— Surah Ar-Ra'd 13:28",
+   "cites": [
+    "94:6",
+    "13:28"
+   ]
+  },
+  {
+   "text": "1. إِنَّ مَعَ الْعُسْرِ يُسْرًا\n   *\"Indeed, with hardship comes ease.\"*\n   **Surah Ash-Sharh (94:6)**\n\n2. أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ\n   *\"By the remembrance of Allah hearts find rest.\"*\n   **Surah Ar-Ra'd (13:28)**",
+   "cites": [
+    "94:6",
+    "13:28"
+   ]
+  },
+  {
+   "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا\n(Surah Ash-Sharh 94:6)\nأَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ\n(Surah Ar-Ra'd 13:28)",
+   "cites": [
+    "94:6",
+    "13:28"
+   ]
+  },
+  {
+   "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا (Surah Ash-Sharh 94:6)\nأَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ (Surah Ar-Ra'd 13:28)",
+   "cites": [
+    "94:6",
+    "13:28"
+   ]
+  },
+  {
+   "text": "> إِنَّ مَعَ الْعُسْرِ يُسْرًا\n> \"Indeed, with hardship comes ease.\"\n> (Quran 94:6)\n\n> أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ\n> \"By the remembrance of Allah hearts find rest.\"\n> (Quran 13:28)",
+   "cites": [
+    "94:6",
+    "13:28"
+   ]
+  },
+  {
+   "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا\n\"Indeed, with hardship comes ease.\" (94:6)\n\nأَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ\n\"By the remembrance of Allah hearts find rest.\" (13:28)",
+   "cites": [
+    "94:6",
+    "13:28"
+   ]
+  },
+  {
+   "text": "- إِنَّ مَعَ الْعُسْرِ يُسْرًا: Indeed, with hardship comes ease. (Ash-Sharh 94:6)\n- أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ: By the remembrance of Allah hearts find rest. (Ar-Ra'd 13:28)",
+   "cites": [
+    "94:6",
+    "13:28"
+   ]
+  },
+  {
+   "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا\nQuran 94:6\n\nأَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ\nQuran 13:28\n\nإِنَّ اللَّهَ مَعَ الصَّابِرِينَ\nQuran 2:153",
+   "cites": [
+    "94:6",
+    "13:28",
+    "2:153"
+   ]
+  },
+  {
+   "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا\n[Al-Quran 94:6]\n\nأَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ\n[Al-Quran 13:28]",
+   "cites": [
+    "94:6",
+    "13:28"
+   ]
+  },
+  {
+   "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا — Ash-Sharh 94:6\n\nأَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ — Ar-Ra'd 13:28\n\nإِنَّ اللَّهَ مَعَ الصَّابِرِينَ — Al-Baqarah 2:153",
+   "cites": [
+    "94:6",
+    "13:28",
+    "2:153"
+   ]
+  },
+  {
+   "text": "أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ\nSurah Ar-Ra'd (13:28)\n\nإِنَّ مَعَ الْعُسْرِ يُسْرًا\nSurah Ash-Sharh (94:6)\n\nإِنَّ اللَّهَ مَعَ الصَّابِرِينَ\nSurah Al-Baqarah (2:153)",
+   "cites": [
+    "13:28",
+    "94:6",
+    "2:153"
+   ]
+  },
+  {
+   "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا\n\n*\"Indeed, with hardship comes ease.\"*\n\n— Surah Ash-Sharh (94:6)\n\n---\n\nإِنَّ اللَّهَ مَعَ الصَّابِرِينَ\n\n*\"Indeed, Allah is with the patient.\"*\n\n— Surah Al-Baqarah (2:153)",
+   "cites": [
+    "94:6",
+    "2:153"
+   ]
+  },
+  {
+   "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا\nMaksudnya: \"Indeed, with hardship comes ease.\" (QS. Ash-Sharh: 94:6)\n\nأَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ\nMaksudnya: \"By the remembrance of Allah hearts find rest.\" (QS. Ar-Ra'd: 13:28)",
+   "cites": [
+    "94:6",
+    "13:28"
+   ]
+  },
+  {
+   "text": "As we read in 3:200, patience matters.\n\nإِنَّ مَعَ الْعُسْرِ يُسْرًا (Surah Ash-Sharh 94:6)\nأَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ (Surah Ar-Ra'd 13:28)",
+   "cites": [
+    "94:6",
+    "13:28"
+   ]
+  },
+  {
+   "text": "As we read in 3:200, patience matters.\n\nإِنَّ مَعَ الْعُسْرِ يُسْرًا\n\"Indeed, with hardship comes ease.\" (94:6)\n\nأَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ\n\"By the remembrance of Allah hearts find rest.\" (13:28)",
+   "cites": [
+    "94:6",
+    "13:28"
+   ]
+  },
+  {
+   "text": "As we read in 3:200, patience matters.\n\nإِنَّ مَعَ الْعُسْرِ يُسْرًا\n\"Indeed, with hardship comes ease.\"\n— Surah Ash-Sharh 94:6\n\nأَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ\n\"By the remembrance of Allah hearts find rest.\"\n— Surah Ar-Ra'd 13:28",
+   "cites": [
+    "94:6",
+    "13:28"
+   ]
+  },
+  {
+   "text": "Patience (Surah Ali Imran 3:200) is a theme:\n\nإِنَّ مَعَ الْعُسْرِ يُسْرًا (Surah Ash-Sharh 94:6)\nأَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ (Surah Ar-Ra'd 13:28)",
+   "cites": [
+    "94:6",
+    "13:28"
+   ]
+  },
+  {
+   "text": "Patience (Surah Ali Imran 3:200) is a theme:\n\nإِنَّ مَعَ الْعُسْرِ يُسْرًا\n\"Indeed, with hardship comes ease.\" (94:6)\n\nأَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ\n\"By the remembrance of Allah hearts find rest.\" (13:28)",
+   "cites": [
+    "94:6",
+    "13:28"
+   ]
+  },
+  {
+   "text": "Patience (Surah Ali Imran 3:200) is a theme:\n\nإِنَّ مَعَ الْعُسْرِ يُسْرًا\n\"Indeed, with hardship comes ease.\"\n— Surah Ash-Sharh 94:6\n\nأَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ\n\"By the remembrance of Allah hearts find rest.\"\n— Surah Ar-Ra'd 13:28",
+   "cites": [
+    "94:6",
+    "13:28"
+   ]
+  },
+  {
+   "text": "**Surah Ash-Sharh (94:6)**\nإِنَّ مَعَ الْعُسْرِ يُسْرًا\n\"Indeed, with hardship comes ease.\"\n\n**Surah Ar-Ra'd (13:28)**\nأَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ\n\"By the remembrance of Allah hearts find rest.\"",
+   "cites": [
+    "94:6",
+    "13:28"
+   ]
+  },
+  {
+   "text": "### Surah Ash-Sharh 94:6\n\nإِنَّ مَعَ الْعُسْرِ يُسْرًا\n\n\"Indeed, with hardship comes ease.\"\n\n### Surah Ar-Ra'd 13:28\n\nأَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ\n\n\"By the remembrance of Allah hearts find rest.\"",
+   "cites": [
+    "94:6",
+    "13:28"
+   ]
+  },
+  {
+   "text": "In 94:6, Allah says: إِنَّ مَعَ الْعُسْرِ يُسْرًا \"Indeed, with hardship comes ease.\"\n\nIn 13:28, Allah says: أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ \"By the remembrance of Allah hearts find rest.\"",
+   "cites": [
+    "94:6",
+    "13:28"
+   ]
+  },
+  {
+   "text": "**94:6**\nإِنَّ مَعَ الْعُسْرِ يُسْرًا\n\"Indeed, with hardship comes ease.\"\n\n**13:28**\nأَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ\n\"By the remembrance of Allah hearts find rest.\"\n\nSee also 3:200.",
+   "cites": [
+    "94:6",
+    "13:28"
+   ]
+  },
+  {
+   "text": "In 94:6 Allah says إِنَّ مَعَ الْعُسْرِ يُسْرًا. In 13:28 He says أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ. See also 3:200.",
+   "cites": [
+    "94:6",
+    "13:28"
+   ]
+  },
+  {
+   "text": "أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ\n(Surah Ash-Sharh 94:6)\nإِنَّ مَعَ الْعُسْرِ يُسْرًا\n(Surah Ar-Ra'd 13:28)",
+   "cites": [
+    "94:6",
+    "13:28"
+   ]
+  },
+  {
+   "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا (Surah Al-Baqarah 2:153)\nإِنَّ اللَّهَ مَعَ الصَّابِرِينَ (Surah Ash-Sharh 94:6)",
+   "cites": [
+    "2:153",
+    "94:6"
+   ]
+  },
+  {
+   "text": "إِنَّ اللَّهَ مَعَ الصَّابِرِينَ\n(Surah Ash-Sharh 94:6)\nإِنَّ مَعَ الْعُسْرِ يُسْرًا\n(Surah Ar-Ra'd 13:28)\nأَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ\n(Surah Al-Kahf 18:10)",
+   "cites": [
+    "94:6",
+    "13:28",
+    "18:10"
    ]
   }
  ],

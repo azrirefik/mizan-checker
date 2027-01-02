@@ -103,8 +103,10 @@ export interface ValidationResult {
     partialCount?: number;
     /** Segments matched in a multi-verse passthrough */
     multiVerse?: VerseSegment[];
-    /** Words that didn't match in a multi-verse passthrough */
+    /** For multi_verse: words of the input that are not in the verses */
     unmatchedWords?: string[];
+    /** For multi_verse: words of the verses that are left out of the input, or that stand where the input has another word */
+    missingWords?: string[];
     /**
      * For multi_verse: true when the verses appear in this order in the Quran.
      * Verses stitched together from different places are never reported valid.

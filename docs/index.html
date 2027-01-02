@@ -17,7 +17,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mizan - Quran Text Validator</title>
 <meta property="og:title" content="Mizan - Quran Text Validator">
-<meta property="og:description" content="Verify if Arabic text is an authentic Quranic verse. Works with diacritics, simplified spelling, and LLM output.">
+<meta property="og:description" content="Paste the Quran verse an AI gave you. Mizan compares the Arabic with all 6,236 verses and checks the surah and ayah number.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://azri.work/mizan-checker/">
 <meta property="og:image" content="https://azri.work/mizan-checker/share-quran.png">
@@ -261,8 +261,8 @@ textarea#input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accen
 <section class="intro">
   <nav class="modules" aria-label="What to check"><a href="index.html" aria-current="page">Quran</a><a href="hadith.html">Hadith</a></nav>
   <div class="eyebrow">Validator</div>
-  <h1>Verify an Arabic verse is truly from the Quran.</h1>
-  <p class="lede">Paste what an AI told you, or any Arabic passage. Mizan finds each Quran quote, checks it against all 6,236 verses in Uthmani and modern spelling, and tells you whether the surah and ayah it was given are right.</p>
+  <h1>Check the Quran verse an AI gave you.</h1>
+  <p class="lede">Paste the whole AI answer, or just the Arabic. Mizan compares each quote with all 6,236 verses, and checks if the surah and ayah number are right.</p>
 </section>
 
 <main class="validator">
@@ -293,14 +293,14 @@ textarea#input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accen
         <rect x="18" y="18" width="64" height="64" rx="2" stroke="currentColor" stroke-width="2.5"/>
         <rect x="18" y="18" width="64" height="64" rx="2" stroke="currentColor" stroke-width="2.5" transform="rotate(45 50 50)"/>
       </svg>
-      <h2>Awaiting a verse</h2>
-      <p>Paste Arabic text above, or choose one of the examples to see how Mizan reads a result, from authenticity down to each word.</p>
+      <h2>Nothing to show yet</h2>
+      <p>Paste Arabic text above, or try one of the examples.</p>
     </div>
   </div>
 </main>
 
 <footer class="foot">
-  <span>Mizan, a Quran text validation tool.</span>
+  <span>Mizan checks Quran and hadith quotes.</span>
   <span class="sep">·</span>
   <a href="methodology.html">Methodology</a>
   <a href="about.html">About &amp; data</a>
@@ -1006,25 +1006,25 @@ function renderMatchResult(verse, input, isExact, surah, allMatches) {
     if (multiMatch) {
       if (sameSurah) {
         title = `Authentic verse · Appears ${allMatches.length} times`;
-        summary = `An exact match against the Uthmani text. This refrain appears ${allMatches.length} times in Surah ${surahEn}.`;
+        summary = `This matches the Uthmani text exactly. The verse appears ${allMatches.length} times in Surah ${surahEn}.`;
       } else {
         title = `Authentic verse · Appears in ${uniqueSurahs} surahs`;
-        summary = `An exact match against the Uthmani text. This identical text appears in ${uniqueSurahs} surahs.`;
+        summary = `This matches the Uthmani text exactly. The same text appears in ${uniqueSurahs} surahs.`;
       }
     } else {
-      summary = 'An exact match against the Uthmani text. This is an authentic verse of the Quran.';
+      summary = 'This is a real verse. It matches the Uthmani text exactly.';
     }
   } else {
     if (multiMatch) {
       if (sameSurah) {
         title = `Authentic · Appears ${allMatches.length} times`;
-        summary = `This verse is authentic. The refrain appears ${allMatches.length} times in Surah ${surahEn}; the canonical spelling is shown below for the first match.`;
+        summary = `This is a real verse. It appears ${allMatches.length} times in Surah ${surahEn}. The first one is below, in the Uthmani spelling.`;
       } else {
         title = `Authentic · Appears in ${uniqueSurahs} surahs`;
-        summary = `This verse is authentic. The text appears in ${uniqueSurahs} surahs; the canonical spelling is shown below for the first match.`;
+        summary = `This is a real verse. It appears in ${uniqueSurahs} surahs. The first one is below, in the Uthmani spelling.`;
       }
     } else {
-      summary = 'This verse is authentic. The text you entered uses simplified or variant spelling; the canonical Uthmani form is shown below.';
+      summary = 'This is a real verse. Your text has another spelling, so the Uthmani spelling is below.';
     }
   }
   html += `<div class="block"><div class="kicker">Result</div>
@@ -1174,7 +1174,7 @@ function renderPartialResult(text, partial) {
 
   let html = `<div class="result">`;
   html += `<div class="block"><div class="kicker">Result</div>
-    <div class="status"><span class="badge warn"><span class="dot"></span>Partial match</span><p class="summary">The text you entered is a substring of ${partial.total} verse${partial.total === 1 ? '' : 's'} in the Quran. ${showAll ? (partial.total === 1 ? 'This is the matching verse.' : 'All matching verses shown below.') : 'Showing the first match below.'}</p></div></div>`;
+    <div class="status"><span class="badge warn"><span class="dot"></span>Partial match</span><p class="summary">Your text is part of ${partial.total === 1 ? 'one verse' : `${partial.total} verses`} in the Quran. ${showAll ? (partial.total === 1 ? 'The full verse is below.' : 'They are all below.') : 'The first one is below.'}</p></div></div>`;
   html += `<div class="block"><div class="kicker">Entered text</div>
     <div class="verse-frame"><div class="text">${esc(text)}</div></div></div>`;
   html += `<div class="block"><div class="kicker">Found in</div>
@@ -1221,8 +1221,8 @@ function renderMultiVerseResult(text, mv) {
   const summary = stitched
     ? `Each piece below is a real verse, but they do not appear together in this order in the Quran, so this is not one passage.`
     : allMatched
-    ? `The text you entered covers ${mv.segments.length} consecutive verse${mv.segments.length === 1 ? '' : 's'} from the Quran.`
-    : `The text matches ${mv.segments.length} verse${mv.segments.length === 1 ? '' : 's'} with ${mv.unmatched.length} word${mv.unmatched.length === 1 ? '' : 's'} not found in the Quran.`;
+    ? `Your text covers ${mv.segments.length} consecutive verse${mv.segments.length === 1 ? '' : 's'} from the Quran.`
+    : `Your text matches ${mv.segments.length} verse${mv.segments.length === 1 ? '' : 's'} with ${mv.unmatched.length} word${mv.unmatched.length === 1 ? '' : 's'} not found in the Quran.`;
   let html = `<div class="result">`;
   html += `<div class="block"><div class="kicker">Result</div>
     <div class="status"><span class="badge ${status}"><span class="dot"></span>${title}</span><p class="summary">${summary}</p></div></div>`;
@@ -1257,13 +1257,13 @@ function hadithLine(text) {
 function renderNotMatchResult(text, fab) {
   let html = `<div class="result">`;
   html += `<div class="block"><div class="kicker">Result</div>
-    <div class="status"><span class="badge danger"><span class="dot"></span>Not found in the Quran</span><p class="summary">This exact sequence does not match any verse in the Uthmani corpus. The word-by-word analysis below distinguishes Quranic vocabulary from fabricated wording.</p></div></div>`;
+    <div class="status"><span class="badge danger"><span class="dot"></span>Not found in the Quran</span><p class="summary">No verse in the Quran has these words in this order. Below, you can see which of the words are in the Quran.</p></div></div>`;
 
   html += `<div class="block"><div class="kicker">Entered text</div>
     <div class="verse-frame"><div class="text">${esc(text)}</div></div>${hadithLine(text)}</div>`;
 
   if (fab.words.length > 0) {
-    html += `<div class="block"><div class="kicker">Word-by-word analysis</div><div class="words">`;
+    html += `<div class="block"><div class="kicker">Word by word</div><div class="words">`;
     for (const w of fab.words) {
       const state = w.isFabricated ? 'danger' : 'warn';
       const tag = w.isFabricated ? 'No match' : 'Quranic word';
@@ -1311,7 +1311,7 @@ function clearAll() {
   setInput('');
   document.getElementById('results').innerHTML = `<div class="empty">
     <svg class="mark" viewBox="0 0 100 100" fill="none" aria-hidden="true"><rect x="18" y="18" width="64" height="64" rx="2" stroke="currentColor" stroke-width="2.5"/><rect x="18" y="18" width="64" height="64" rx="2" stroke="currentColor" stroke-width="2.5" transform="rotate(45 50 50)"/></svg>
-    <h2>Awaiting a verse</h2><p>Paste Arabic text above, or choose one of the examples to see how Mizan reads a result.</p></div>`;
+    <h2>Nothing to show yet</h2><p>Paste Arabic text above, or try one of the examples.</p></div>`;
   const url = new URL(window.location); url.searchParams.delete('q'); url.hash = ''; window.history.replaceState({}, '', url);
 }
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Methodology - Mīzān</title>
+<title>Methodology - Mizan</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Scheherazade+New:wght@400;700&display=swap" rel="stylesheet">
@@ -105,7 +105,7 @@ section .plain{padding-left:20px;margin:0 0 1em} section .plain li{margin:5px 0}
         <rect x="18" y="18" width="64" height="64" rx="2" stroke="currentColor" stroke-width="3"/>
         <rect x="18" y="18" width="64" height="64" rx="2" stroke="currentColor" stroke-width="3" transform="rotate(45 50 50)"/>
       </svg>
-      <span class="brand-name">Mīzān<span class="ar">ميزان</span></span>
+      <span class="brand-name">Mizan<span class="ar">ميزان</span></span>
     </a>
     <nav class="nav">
       <a href="index.html">Validator</a>
@@ -117,50 +117,50 @@ section .plain{padding-left:20px;margin:0 0 1em} section .plain li{margin:5px 0}
 
 <article class="page">
   <div class="eyebrow">Methodology</div>
-  <h1>How Mīzān checks a verse.</h1>
-  <p class="lede">A plain explanation of what happens between pasting Arabic text and seeing a verdict, what the tool can and cannot say, and the text it compares against. The Hadith module works in another way, and has <a href="#hadith">its own part below</a>.</p>
+  <h1>How Mizan checks a verse.</h1>
+  <p class="lede">What happens after you paste Arabic text, and what the result does and does not tell you. Hadiths are checked in another way, and there is <a href="#hadith">a part about that below</a>.</p>
 
   <section>
     <h2>The four steps</h2>
     <div class="steps">
-      <div class="step"><div class="n">1</div><div><h3>Normalise the input</h3><p>Diacritics (tashkīl), tatweel, and common spelling variants are stripped so that <span class="ar" style="display:inline">بِسْمِ</span> and <span class="ar" style="display:inline">بسم</span> compare as the same word. Alef, yā, and hamza forms are unified.</p></div></div>
-      <div class="step"><div class="n">2</div><div><h3>Match against the Uthmani text</h3><p>The normalised input is compared, word-sequence and all, to the authentic Uthmani corpus. An exact match returns the surah, ayah, and the canonical spelling.</p></div></div>
-      <div class="step"><div class="n">3</div><div><h3>Restore spelling if needed</h3><p>If the input matches only in simplified form, Mīzān shows the entered text beside the correct Uthmani form so the difference is visible word by word.</p></div></div>
-      <div class="step"><div class="n">4</div><div><h3>Analyse word by word</h3><p>When no full match is found, each word is checked individually. Qur&rsquo;anic words in the wrong sequence are distinguished from words that appear nowhere in the text, the signature of fabrication.</p></div></div>
+      <div class="step"><div class="n">1</div><div><h3>Clean up the text</h3><p>Mizan takes out the vowel marks and the stretched letters, and reads the different forms of alef, ya and hamza as one. So <span class="ar" style="display:inline">بِسْمِ</span> and <span class="ar" style="display:inline">بسم</span> count as the same word.</p></div></div>
+      <div class="step"><div class="n">2</div><div><h3>Look for the verse</h3><p>It looks for the same words in the same order in the Quran. If it finds them, it shows the surah, the ayah and the Uthmani text.</p></div></div>
+      <div class="step"><div class="n">3</div><div><h3>Show the spelling</h3><p>If your text has the right words in another spelling, you see it beside the Uthmani text, word by word.</p></div></div>
+      <div class="step"><div class="n">4</div><div><h3>Check each word</h3><p>If no verse matches, Mizan checks the words one by one. It marks the words that are in the Quran but not in this order, and the words that are not in the Quran at all. Words of the second kind often mean that the verse was made up.</p></div></div>
     </div>
   </section>
 
   <section>
-    <h2>Uthmani vs simplified spelling</h2>
-    <p>Arabic is written with and without diacritics. The Qur&rsquo;an is canonically preserved in the <em>Uthmani</em> orthography, which records specific recitation rules through diacritics and special letter forms. Everyday writing and many online quotes use a <em>simplified</em> orthography; no diacritics, ordinary letters.</p>
-    <p>AI models write the Qur&rsquo;an in standard modern spelling (for example الكتاب and الصلاة where the mushaf has ٱلْكِتَٰبُ and ٱلصَّلَوٰةَ). Mīzān indexes every verse in both the Uthmani text and Tanzil&rsquo;s modern spelling, so a real verse is recognised whichever way it is written. Both are the actual Qur&rsquo;an text, so this never lets invented wording through.</p>
+    <h2>Two ways to spell the same verse</h2>
+    <p>The Quran is written in the <em>Uthmani</em> script. It has vowel marks and special letter forms that show how to recite it. Everyday Arabic, and many quotes online, use ordinary letters and leave the marks out.</p>
+    <p>AI tools usually write the Quran in modern spelling (for example الكتاب and الصلاة where the mushaf has ٱلْكِتَٰبُ and ٱلصَّلَوٰةَ). Mizan has every verse in both spellings, so it finds a real verse either way. Both spellings are the text of the Quran from Tanzil, so invented wording still does not match.</p>
     <div class="vs">
       <div class="col">
-        <div class="lab">Simplified (as often typed)</div>
+        <div class="lab">As people often type it</div>
         <div class="txt">بسم الله الرحمن الرحيم</div>
-        <div class="note">Same words, no diacritics.</div>
+        <div class="note">Same words, no vowel marks.</div>
       </div>
       <div class="col">
-        <div class="lab">Uthmani (canonical)</div>
+        <div class="lab">Uthmani script</div>
         <div class="txt">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
-        <div class="note">Diacritics and the raised alef mark recitation.</div>
+        <div class="note">The marks and the small alef show how to recite it.</div>
       </div>
     </div>
-    <div class="callout"><div class="k">Why it matters</div><p>A verse can be <em>authentic</em> yet entered in simplified spelling. Mīzān flags this as &ldquo;authentic (spelling restored)&rdquo; rather than invalid, so a correct quote is not mistaken for a fabricated one.</p></div>
+    <div class="callout"><div class="k">In the result</div><p>A real verse in everyday spelling gets &ldquo;Authentic, spelling restored&rdquo;. It is not called wrong.</p></div>
   </section>
 
   <section>
     <h2>Data sources</h2>
     <ul class="refs">
-      <li><span class="t">Tanzil: Uthmani Quran text</span><span class="d">Canonical Uthmani orthography with full diacritics, the reference text used for matching.</span><a href="https://tanzil.net" target="_blank" rel="noopener">tanzil.net ↗</a></li>
-      <li><span class="t">Surah &amp; ayah metadata</span><span class="d">Surah names (Arabic and transliterated), verse counts, and reference numbering.</span></li>
+      <li><span class="t">Tanzil: Uthmani Quran text</span><span class="d">The Uthmani text with all its marks. Mizan compares your text with this.</span><a href="https://tanzil.net" target="_blank" rel="noopener">tanzil.net ↗</a></li>
+      <li><span class="t">Surah &amp; ayah metadata</span><span class="d">Surah names in Arabic and English letters, and the number of verses in each.</span></li>
     </ul>
   </section>
 
   <section id="hadith">
-    <h2>How Mīzān checks a hadith</h2>
+    <h2>How Mizan checks a hadith</h2>
     <p>The <a href="hadith.html">Hadith module</a> is new. It is separate from the Quran module. It answers two questions, in this order: is the wording the same as a known hadith, and what grade did scholars give that hadith?</p>
-    <p>Mīzān does not grade hadiths. It shows grades that named sources gave. <strong>A hadith specialist has not reviewed it yet, and no grade was checked against a printed book.</strong></p>
+    <p>Mizan does not grade hadiths. It shows grades that named sources gave. <strong>A hadith specialist has not reviewed it yet, and no grade was checked against a printed book.</strong></p>
 
     <h3>Wording</h3>
     <ul class="plain">
@@ -173,12 +173,12 @@ section .plain{padding-left:20px;margin:0 0 1em} section .plain li{margin:5px 0}
     <p>The page also says when the hadith goes on with a condition after your quote, when a word is spelled differently from the source, and when the narrator you named is not in the narration.</p>
 
     <h3>The book that your text names</h3>
-    <p>AI answers often name a book, such as &ldquo;reported by Muslim&rdquo;. When the wording is the same, Mīzān looks for the words in that book. This never changes the wording result or the grade.</p>
+    <p>AI answers often name a book, such as &ldquo;reported by Muslim&rdquo;. When the wording is the same, Mizan looks for the words in that book. This never changes the wording result or the grade.</p>
     <ul class="plain">
       <li><strong>The book has the words.</strong> A small line says so. The hadith number is not checked.</li>
       <li><strong>The book has something close.</strong> A small line says that our copy does not have these exact words, and that the book may have the hadith in other words.</li>
       <li><strong>The book has nothing close.</strong> The page says &ldquo;Check the book&rdquo;, in amber, and shows where we found the words. This is a reason to look. It does not prove that the book is wrong.</li>
-      <li><strong>Mīzān does not have the book,</strong> such as Musnad Ahmad. The page says that it was not checked.</li>
+      <li><strong>Mizan does not have the book,</strong> such as Musnad Ahmad. The page says that it was not checked.</li>
     </ul>
     <p>Our copies of the six books have gaps, and printed editions differ. So we compared them with a second copy. The page says nothing about a named book in these cases:</p>
     <ul class="plain">
@@ -240,7 +240,7 @@ section .plain{padding-left:20px;margin:0 0 1em} section .plain li{margin:5px 0}
     <h3>Measured on real AI answers</h3>
     <p>We used hadith quotes of 3 words or more from real AI answers, from the public set IslamicEval 2026. Its authors labelled each quote as correct or incorrect.</p>
     <div class="table"><table>
-      <tr><th>Mīzān says</th><th class="n">2,919 quotes labelled correct</th><th class="n">4,656 quotes labelled incorrect</th></tr>
+      <tr><th>Mizan says</th><th class="n">2,919 quotes labelled correct</th><th class="n">4,656 quotes labelled incorrect</th></tr>
       <tr><td>Same wording</td><td class="n">2,311 (79%)</td><td class="n">85 (1.8%)</td></tr>
       <tr><td>Wording differs</td><td class="n">350 (12%)</td><td class="n">308 (7%)</td></tr>
       <tr><td>Not found</td><td class="n">257 (9%)</td><td class="n">4,257 (91%)</td></tr>
@@ -255,7 +255,7 @@ section .plain{padding-left:20px;margin:0 0 1em} section .plain li{margin:5px 0}
     </ul>
     <p>We then used a second, smaller set that we did not use while building, IslamicEval 2025. The results are weaker.</p>
     <div class="table"><table>
-      <tr><th>Mīzān says</th><th class="n">90 quotes labelled correct</th><th class="n">154 quotes labelled incorrect</th></tr>
+      <tr><th>Mizan says</th><th class="n">90 quotes labelled correct</th><th class="n">154 quotes labelled incorrect</th></tr>
       <tr><td>Same wording</td><td class="n">52</td><td class="n">16</td></tr>
       <tr><td>Wording differs</td><td class="n">22</td><td class="n">20</td></tr>
       <tr><td>Not found</td><td class="n">16</td><td class="n">117</td></tr>
@@ -265,21 +265,21 @@ section .plain{padding-left:20px;margin:0 0 1em} section .plain li{margin:5px 0}
       <li>82% of the correct quotes were found, as the same wording or as different wording. In the first set it was 91%.</li>
       <li>16 of the 154 incorrect quotes got &ldquo;Same wording&rdquo;, which is about 1 in 10. 13 of these 16 are one hadith whose grade is disputed.</li>
     </ul>
-    <p>We also changed real hadiths on purpose, 13,000 times. No changed words were reported as the same wording. Changed texts that are themselves in a source are not counted. In 602 cases, the change was in the introduction, such as the names before the hadith. Mīzān then compared only the rest, and the page says so.</p>
+    <p>We also changed real hadiths on purpose, 13,000 times. No changed words were reported as the same wording. Changed texts that are themselves in a source are not counted. In 602 cases, the change was in the introduction, such as the names before the hadith. Mizan then compared only the rest, and the page says so.</p>
 
     <p>For the check of the named book, we used 2,591 AI answers that we had not looked at while building it. They are the test part of IslamicEval 2026.</p>
     <ul class="plain">
-      <li>Mīzān read a book for 3,416 of the quotes. In 3,383 of them (99%) it read the same books as the people who marked the answers. It missed 466 more, and a missed book gives no line.</li>
+      <li>Mizan read a book for 3,416 of the quotes. In 3,383 of them (99%) it read the same books as the people who marked the answers. It missed 466 more, and a missed book gives no line.</li>
       <li>&ldquo;Check the book&rdquo; came up 36 times. We looked up each one. In 32, we did not find the hadith in our copy of the named book. Some of these books have a different hadith on the same subject. In 3, the book has the hadith in other words. In 1, the quote was a note about a grade, not a hadith.</li>
       <li>In none of the 36 did we find the exact words in any of the copies of that book that we have. No hadith specialist has checked this.</li>
     </ul>
 
     <h3>Limits</h3>
     <ul class="plain">
-      <li>Mīzān compares your text with 37,605 hadiths from seven collections. It does not hold every hadith.</li>
+      <li>Mizan compares your text with 37,605 hadiths from seven collections. It does not hold every hadith.</li>
       <li>Vowel marks and some spelling differences are not compared. A changed vowel is not seen, even if it changes the meaning.</li>
       <li>Only Arabic is compared. An English or Malay translation cannot be checked this way.</li>
-      <li>Mīzān does not check the hadith number that the AI named. It checks the named book only when the wording is the same.</li>
+      <li>Mizan does not check the hadith number that the AI named. It checks the named book only when the wording is the same.</li>
       <li>A match does not prove that the Prophet said the words. A collection also holds words of companions and notes of its author. Read the full narration.</li>
       <li>For religious decisions, ask a scholar.</li>
     </ul>
@@ -300,15 +300,15 @@ section .plain{padding-left:20px;margin:0 0 1em} section .plain li{margin:5px 0}
   </section>
 
   <section class="disclaimer">
-    <h2>What Mīzān is not</h2>
-    <p>Mīzān is a verification aid, not a fatwa or a religious ruling. It compares text against a digitised corpus; it does not judge recitation, translation, meaning, or context. A &ldquo;not found&rdquo; result means the passage is not present in the checked text; it is not a statement about the user&rsquo;s intent. For matters of faith or law, consult a qualified scholar.</p>
-    <p style="margin-top:12px">The production validator loads a pre-indexed Tanzil Uthmani JSON (2.5&nbsp;MB, 6,236 verses) on first visit and caches it for subsequent checks. All validation runs locally, no text leaves your device.</p>
+    <h2>What Mizan does not do</h2>
+    <p>Mizan only compares wording. It does not give fatwas, and it does not check recitation, translation, meaning or context. &ldquo;Not found&rdquo; means that the text is not in the Quran text we use. It does not mean that someone changed it on purpose. For religious questions, ask a scholar.</p>
+    <p style="margin-top:12px">On your first visit, the page downloads the Quran text, about 1.3&nbsp;MB, and your browser keeps a copy. The check runs on your device, and your text is not sent anywhere.</p>
     <div class="cta"><a class="btn" href="index.html">← Back to the validator</a></div>
   </section>
 </article>
 
 <footer class="foot">
-  <span>Mīzān, a Qur&rsquo;an text validation tool.</span>
+  <span>Mizan checks Quran and hadith quotes.</span>
   <span class="sep">·</span>
   <a href="index.html">Validator</a>
   <a href="hadith.html">Hadith</a>

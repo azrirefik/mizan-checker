@@ -700,6 +700,29 @@ function checkPlain(c: Checker): HadithResult[] {
     return first && (fits || (same.length === 1 && all.every((a) => a.comment || inside(a, same)))) && !(cut && same.length > 1) ? pieces : [whole];
 }
 
+/**
+ * Quotes of one or two words in marks, when the text has nothing else to check:
+ * "The religion is sincerity" (Muslim 55). Each is too short. Together with the
+ * text around them they would be one text that no hadith has.
+ */
+function onlyShort(c: Checker, spans: Span[]): boolean {
+    const nothing = (from: number, to: number) => {
+        let comment = false;
+        return atoms(c.text, from, to).every((a) => {
+            // A comment goes on to the next label, list item or introduction: "The meaning of the hadith: sincerity is ..."
+            comment = a.label ? false : a.comment || (comment && !a.item && !introduced(c, a));
+            return comment || !!a.label || introduced(c, a, true) || words(c.text.slice(a.start, a.end)).length < MIN_SAME;
+        });
+    };
+    // 'Love of the "homeland of faith"': these marks are inside a sentence.
+    const alone = (s: Span) => {
+        const before = /[^\n:(\[]*$/.exec(c.text.slice(0, s.start))![0];
+        const after = /^[^\n(\[.،,-]*/.exec(c.text.slice(s.end))![0];
+        return (!words(before).length || introduced(c, { start: s.start - before.length, end: s.start }, true)) && !words(after).length;
+    };
+    return spans.length > 0 && spans.every(alone) && [...spans, { start: c.text.length }].every((s, i) => nothing(i ? spans[i - 1].end : 0, s.start));
+}
+
 /** The text with the sentences in Urdu, Persian or Jawi left empty. Each other character keeps its place. */
 const onlyArabic = (text: string): string => text.replace(/[^\n"“”«»‹›﴿﴾۔.!?؟:()[\]]+/g, (t) => (isOtherLanguage(t) ? ' '.repeat(t.length) : t));
 
@@ -716,7 +739,8 @@ export function checkHadith(pasted: string, index: HadithIndex, isVerse: (t: str
     if (!words(text).length) return { ...none, message: 'other_language' };
 
     const c: Checker = { text, index, isVerse };
-    const spans = quoted(text).filter(longEnough(c));
+    const marked = quoted(text);
+    const spans = marked.filter(longEnough(c));
     let results: HadithResult[];
     let found: number;
     if (spans.length) {
@@ -724,10 +748,16 @@ export function checkHadith(pasted: string, index: HadithIndex, isVerse: (t: str
         ({ results, found } = whole ? { results: [whole], found: 1 } : checkAll(c, spans, MAX_QUOTES));
     } else {
         results = checkPlain(c);
+        const short = marked.filter((s) => words(text.slice(s.start, s.end)).length);
+        if (results.every((r) => r.wording === 'not_found') && onlyShort(c, short)) results = checkAll(c, short, MAX_QUOTES).results;
         found = results.length;
     }
 
-    const named = results.some((r) => r.wording === 'same' && !r.joined) ? namedBooks(text, results) : [];
+    // A quote in marks that is too short to check has its own source: "..." (Muslim 55). It does not go to the next quote.
+    const skipped = marked.filter((s) => !longEnough(c)(s) && words(text.slice(s.start, s.end)).length > 1 && !results.some((r) => r.start < s.end && s.start < r.end));
+    const places = [...results, ...skipped].sort((a, b) => a.start - b.start);
+    const books = results.some((r) => r.wording === 'same' && !r.joined) ? namedBooks(text, places) : [];
+    const named = results.map((r) => books[places.indexOf(r)]);
     results.forEach((r, i) => {
         if (r.wording !== 'same' || r.joined || !named[i]) return;
         const found = [r.match!, ...r.others].map((m) => m.hadith);
@@ -740,8 +770,8 @@ export function checkHadith(pasted: string, index: HadithIndex, isVerse: (t: str
             for (const m of index.same(quote)) if (!found.includes(m.hadith)) found.push(m.hadith);
         }
         // With a chain that we cannot cut off, only what was found is said.
-        const books = compareBooks(quote, found, named[i]!, index, hasChain(words(quote)) ? undefined : gaps);
-        if (books) r.books = books;
+        const check = compareBooks(quote, found, named[i]!, index, hasChain(words(quote)) ? undefined : gaps);
+        if (check) r.books = check;
     });
 
     // Is there a word that no result covers?

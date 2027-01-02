@@ -1,4 +1,4 @@
-import { isBookName, isGreeting, isHadithLabel, isHeading, startsComment, startsIntro } from './frame';
+import { isBookName, isEnd, isGreeting, isHadithLabel, isHeading, leadingLabel, startsComment, startsIntro } from './frame';
 import { words } from './words';
 
 // An answer without quotation marks can still hold several hadiths, with labels
@@ -47,12 +47,19 @@ export function atoms(text: string, from: number, to: number): Atom[] {
         const piece = text.slice(start, end);
         const list = words(piece);
         if (!list.length) return;
+        // "Noble hadith 🌹 ...": a label with no colon after it
+        const first = line ? leadingLabel(list) : 0;
+        if (first && first < list.length) {
+            const rest = start + list[first].start;
+            add(start, rest, false, true);
+            return add(rest, end, heads, colon);
+        }
         let at = 0;
         const label = colon && isHadithLabel(list) ? 'hadith' : isGreeting(list) || isHeading(list) ? 'other' : undefined;
         let comment = heading || heads || !!label || startsComment(list, 0) || (isBookName(list, 0) && list.length < 6);
         for (let i = 1; i <= list.length; i++) {
             // Inside a sentence, a comment or the next introduction can start with no mark before it.
-            const next = i < list.length && startsComment(list, i);
+            const next = i < list.length && (startsComment(list, i) || isEnd(list, i));
             if (i < list.length && !next && !(comment && !label && startsIntro(list, i))) continue;
             out.push({ start: start + list[at].start, end: start + list[i - 1].end, hard, line, item, comment, label, opens, closes: false });
             hard = line = item = opens = false;

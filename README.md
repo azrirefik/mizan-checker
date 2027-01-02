@@ -29,16 +29,16 @@ Measured on hadith quotes of 3 words or more from real AI answers, labelled by t
 
 | Mizan says | IslamicEval 2026, correct (2,919) | IslamicEval 2026, incorrect (4,656) | IslamicEval 2025, correct (90) | IslamicEval 2025, incorrect (154) |
 |---|---|---|---|---|
-| Same wording | 2,312 (79%) | 85 (1.8%) | 52 | 16 |
-| Wording differs | 349 (12%) | 309 (7%) | 22 | 20 |
-| Not found | 257 (9%) | 4,256 (91%) | 16 | 117 |
+| Same wording | 2,344 (80%) | 88 (1.9%) | 52 | 16 |
+| Wording differs | 320 (11%) | 307 (7%) | 22 | 20 |
+| Not found | 254 (9%) | 4,255 (91%) | 16 | 117 |
 | Quran verse | 0 | 5 | 0 | 1 |
 | Too short to check | 1 | 1 | 0 | 0 |
 
 - The rules were chosen with the 2026 set. The 2025 set was not used while building, and its results are weaker: 82% of the correct quotes were found, against 91%.
-- 85 quotes labelled incorrect in the 2026 set got "Same wording". We read these 85 against the source text. In 77 the words are in the source as pasted, and the label is about something else, such as another version of the hadith or a verse that the hadith quotes. 7 are unclear and 1 is a clear error. No hadith specialist has checked this.
+- 88 quotes labelled incorrect in the 2026 set got "Same wording". We read these 88 against the source text. In 80 the words are in the source as pasted, and the label is about something else, such as another version of the hadith or a verse that the hadith quotes. 7 are unclear and 1 is a clear error. No hadith specialist has checked this.
 - 13 of the 16 in the 2025 set are one hadith whose grade is disputed.
-- For 28 of the 2,312 and 25 of the 85, only a part of the quote was compared. The page says when this happens.
+- For 28 of the 2,344 and 25 of the 88, only a part of the quote was compared. The page says when this happens.
 - 13,000 real hadiths were changed on purpose. No changed words were reported as the same wording. Changed texts that are themselves in a source are not counted. In 596 cases the change was in the introduction, so only the rest was compared, and the page says so.
 
 Limits: vowel marks and some spelling differences are not compared, translations are not checked, and the hadith number the AI named is not checked. The [methodology page](https://azri.work/mizan-checker/methodology.html#hadith) has the rules and the audit.

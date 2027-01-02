@@ -123,7 +123,7 @@ section .plain{padding-left:20px;margin:0 0 1em} section .plain li{margin:5px 0}
   <section>
     <h2>The four steps</h2>
     <div class="steps">
-      <div class="step"><div class="n">1</div><div><h3>Clean up the text</h3><p>Mizan takes out the vowel marks and the stretched letters, and reads the different forms of alef, ya and hamza as one. So <span class="ar" style="display:inline">بِسْمِ</span> and <span class="ar" style="display:inline">بسم</span> count as the same word. It does not see a changed vowel mark.</p></div></div>
+      <div class="step"><div class="n">1</div><div><h3>Clean up the text</h3><p>Mizan takes out the vowel marks and the stretched letters, and reads the different forms of alef, ya and hamza as one. So <span class="ar" style="display:inline">بِسْمِ</span> and <span class="ar" style="display:inline">بسم</span> count as the same word. It does not see a changed vowel mark. The mushaf writes some words with a small alef above the letters. Without it, <span class="ar" style="display:inline">مساجد</span> (mosques) is written <span class="ar" style="display:inline">مسجد</span> (mosque), so Mizan accepts both in such a verse.</p></div></div>
       <div class="step"><div class="n">2</div><div><h3>Look for the verse</h3><p>It looks for the same words in the same order in the Quran. If it finds them, it shows the surah, the ayah and the Uthmani text.</p></div></div>
       <div class="step"><div class="n">3</div><div><h3>Show the spelling</h3><p>If your text has the right words in another spelling, you see it beside the Uthmani text, word by word.</p></div></div>
       <div class="step"><div class="n">4</div><div><h3>Check each word</h3><p>If no verse matches, Mizan checks the words one by one. It marks the words that are in the Quran but not in this order, and the words that are not in the Quran at all. Words of the second kind often mean that the verse was made up.</p></div></div>
@@ -132,7 +132,7 @@ section .plain{padding-left:20px;margin:0 0 1em} section .plain li{margin:5px 0}
 
   <section>
     <h2>Verses in an AI answer</h2>
-    <p>You can paste a whole answer. Mizan finds each Arabic quote and checks it on its own. If the answer gives a surah and verse number next to the quote, Mizan compares that too. A surah name with no verse number is not compared.</p>
+    <p>You can paste a whole answer. Mizan finds each Arabic quote and checks it on its own. If the answer gives a surah and verse number next to the quote, Mizan compares that too. A surah name with no verse number is not compared. If a name and a number stand together, as in &ldquo;Surah Ad-Duha 94:1&rdquo;, Mizan compares only the number.</p>
     <p>A quote can be a part of a verse, or go over several verses of one surah. The result says so. If a quote joins words from different places in the Quran, the result says that it is stitched.</p>
     <p>In an answer that is written in Arabic, the explanation has the same letters as the verses. Mizan then checks these parts:</p>
     <ul class="plain">
@@ -141,7 +141,7 @@ section .plain{padding-left:20px;margin:0 0 1em} section .plain li{margin:5px 0}
       <li>text with vowel marks</li>
       <li>a sentence that is a verse, or is close to one.</li>
     </ul>
-    <p>It shows the other sentences under &ldquo;Not checked&rdquo;. Please read them. A made-up verse with no marks around it can be there. The opposite also happens: an ordinary sentence that shares words with a verse can be marked as not found.</p>
+    <p>Titles, greetings, hashtags and &ldquo;amen&rdquo; next to a verse are left out. Mizan shows the other sentences under &ldquo;Not checked&rdquo;. Please read them. A made-up verse with no marks around it can be there. The opposite also happens: an ordinary sentence that shares words with a verse can be marked as not found.</p>
     <p>Urdu, Persian and Jawi use Arabic letters too. Mizan does not check translations, so it shows those sentences as not checked.</p>
   </section>
 
@@ -256,16 +256,16 @@ section .plain{padding-left:20px;margin:0 0 1em} section .plain li{margin:5px 0}
     <p>We used hadith quotes of 3 words or more from real AI answers, from the public set IslamicEval 2026. Its authors labelled each quote as correct or incorrect.</p>
     <div class="table"><table>
       <tr><th>Mizan says</th><th class="n">2,919 quotes labelled correct</th><th class="n">4,656 quotes labelled incorrect</th></tr>
-      <tr><td>Same wording</td><td class="n">2,312 (79%)</td><td class="n">85 (1.8%)</td></tr>
-      <tr><td>Wording differs</td><td class="n">349 (12%)</td><td class="n">309 (7%)</td></tr>
-      <tr><td>Not found</td><td class="n">257 (9%)</td><td class="n">4,256 (91%)</td></tr>
+      <tr><td>Same wording</td><td class="n">2,344 (80%)</td><td class="n">88 (1.9%)</td></tr>
+      <tr><td>Wording differs</td><td class="n">320 (11%)</td><td class="n">307 (7%)</td></tr>
+      <tr><td>Not found</td><td class="n">254 (9%)</td><td class="n">4,255 (91%)</td></tr>
       <tr><td>Quran verse</td><td class="n">0</td><td class="n">5</td></tr>
       <tr><td>Too short to check</td><td class="n">1</td><td class="n">1</td></tr>
     </table></div>
     <ul class="plain">
       <li>So about 1 in 11 correct quotes was not found.</li>
-      <li>For 28 of the 2,312, and 25 of the 85, only a part of the quote was compared. The page says when this happens.</li>
-      <li>85 quotes labelled incorrect got &ldquo;Same wording&rdquo;. We read these 85 against the source text. In 77 the words are in the source as pasted, and the label is about something else, such as another version of the hadith or a verse that the hadith quotes. 7 are unclear and 1 is a clear error. No hadith specialist has checked this.</li>
+      <li>For 28 of the 2,344, and 25 of the 88, only a part of the quote was compared. The page says when this happens.</li>
+      <li>88 quotes labelled incorrect got &ldquo;Same wording&rdquo;. We read these 88 against the source text. In 80 the words are in the source as pasted, and the label is about something else, such as another version of the hadith or a verse that the hadith quotes. 7 are unclear and 1 is a clear error. No hadith specialist has checked this.</li>
       <li>We chose our rules with this set, so the results on new text can be weaker.</li>
     </ul>
     <p>We then used a second, smaller set that we did not use while building, IslamicEval 2025. The results are weaker.</p>

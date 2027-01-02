@@ -134,8 +134,17 @@ export function endsWithSpeaker(list: Word[]): boolean {
     });
 }
 
-/** "The hadith:", "Text of the hadith:", "The first hadith:" */
-export const isHadithLabel = (list: Word[]): boolean => list.length > 0 && list.length < 4 && list.some((x) => /^(ال)?(حديث|متن)$/.test(x.w)) && !list.some((x) => base(x.w, SAID) || base(x.w, REPORTED));
+/** "The hadith:", "Text of the hadith:", "The first hadith:". Not "Meaning of the hadith:" */
+export const isHadithLabel = (list: Word[]): boolean => list.length > 0 && list.length < 4 && !phrase(list, 0, COMMENT) && list.some((x) => /^(ال)?(حديث|متن)$/.test(x.w)) && !list.some((x) => base(x.w, SAID) || base(x.w, REPORTED));
+
+const LABEL = phrases(['حديث نبوي شريف', 'الحديث النبوي الشريف', 'حديث شريف', 'الحديث الشريف', 'حديث نبوي', 'الحديث النبوي', 'حديث قدسي', 'الحديث القدسي', 'حديث اليوم', 'حديث صحيح']);
+/** Words of a label at the start of a line, with no colon after them: "Noble hadith 🌹 ..." */
+export const leadingLabel = (list: Word[]): number => phrase(list, 0, LABEL);
+/** "... which is in Sahih al-Bukhari" is one sentence. */
+const BEFORE_BOOK = set('في وفي من ومن كتاب هو انه هذا وهذا وهو');
+const ENDS = phrases(['حديث صحيح', 'حديث حسن', 'حديث حسن صحيح', 'صحيح البخاري', 'صحيح مسلم', 'صدق رسول الله', 'صدق الرسول الكريم', 'صدق الرسول']);
+/** Do words from i to the end only name the source or the grade, or close the hadith: "The Messenger of Allah has spoken the truth"? */
+export const isEnd = (list: Word[], i: number): boolean => !BEFORE_BOOK.has(list[i - 1]?.w) && ENDS.some((p) => i + p.length === list.length && p.every((w, k) => list[i + k].w === w));
 
 /** Greetings and closing words of an answer */
 const GREETING = phrases([

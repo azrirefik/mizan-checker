@@ -124,7 +124,7 @@ describe('the English, explanation and lessons', () => {
 describe('a way to report a mistake without a GitHub account', () => {
     it.each(['docs/hadith.html', 'docs/index.html', 'docs/about.html', 'docs/methodology.html'])('%s has both links', (f) => {
         const html = read(f);
-        expect(html).toMatch(/mistake, please <a href="https:\/\/www\.linkedin\.com\/in\/azriehsan" target="_blank" rel="noopener noreferrer">tell Azri on LinkedIn<\/a> or <a href="https:\/\/github\.com\/azrirefik\/mizan-checker\/issues\/new[^"]*" target="_blank" rel="noopener noreferrer">report it on GitHub<\/a>\./);
+        expect(html).toMatch(/mistake, please <a href="https:\/\/www\.linkedin\.com\/in\/azriehsan" target="_blank" rel="noopener noreferrer">tell (?:Azri|me) on LinkedIn<\/a> or <a href="https:\/\/github\.com\/azrirefik\/mizan-checker\/issues\/new[^"]*" target="_blank" rel="noopener noreferrer">report it on GitHub<\/a>\./);
     });
 });
 

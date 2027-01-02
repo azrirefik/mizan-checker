@@ -1,13 +1,14 @@
 import { namedBooks } from './book';
 import { compareBooks, type BookCheck, type Gaps } from './compare';
-import { chainEnd, hasChain, introduction, isFrameWord, onlyNarrators, sourceNote, starts } from './frame';
+import { isOtherLanguage } from '../normalizer';
+import { chainEnd, endsWithSpeaker, hasChain, introduction, isFrameWord, onlyNarrators, sourceNote, starts } from './frame';
 import { GRADE_TEXT, gradeView, type GradeView } from './grade';
 import { MIN_SAME, rank, type Close, type HadithIndex, type Match } from './index';
 import { mayName, namesIn, saysGodSaid } from './names';
 import { goesOn, nextWords, spelling, type Spelling } from './source';
 import { atoms, DOTS, type Atom } from './split';
 import type { Hadith } from './types';
-import { words } from './words';
+import { words, type Word } from './words';
 
 export const MAX_CHARS = 50_000;
 /** Most quotes checked in one paste. The result says how many there were. */
@@ -76,7 +77,7 @@ export interface CheckResult {
     /** Quotes found in the paste, and how many of them were checked */
     quotesFound: number;
     quotesChecked: number;
-    message?: 'no_arabic' | 'too_long';
+    message?: 'no_arabic' | 'other_language' | 'too_long';
 }
 
 // ---------- page text, from the design ----------
@@ -110,6 +111,7 @@ export const NOTE_TEXT = {
     many: 'Your text joins parts of different hadiths. They are not one narration.',
     narrator: 'The narrator named in your text is not in this narration.',
     god: 'Your text says that Allah said these words. This narration does not say that.',
+    more: 'Your text has more than the hadith. Paste only the words of the hadith.',
 };
 /** Instead of the text for "same" when goesOn is set. */
 export const GOES_ON_TEXT = 'Every word you pasted is in this hadith, but the hadith goes on.';
@@ -123,8 +125,14 @@ export const JOINED_TEXT = 'Every word of this part is in this hadith.';
 export const SPELLING_TEXT = 'The words match this hadith, but some are spelled differently. Check them, because spelling can change the meaning.';
 export const MESSAGE_TEXT = {
     no_arabic: 'Paste the hadith in Arabic.',
+    other_language: 'Paste the hadith in Arabic.',
     too_long: 'This text is too long. Paste up to 50,000 characters at a time.',
 };
+
+/** Longest text that can be only a hadith, when it is not found. A longer one may have other words around it. */
+const MANY_WORDS = 25;
+/** Does this look like more than a hadith: a second sentence, a label, or very many words? */
+const hasMore = (quote: string): boolean => words(quote).length > MANY_WORDS || /[:：.\n](?=[^:：.\n]*[\u0621-\u064A])/.test(quote);
 
 /** Title, sentence and notes for the wording part of a result. */
 export function wordingView(r: HadithResult): { title: string; text: string; notes: string[] } {
@@ -144,6 +152,7 @@ export function wordingView(r: HadithResult): { title: string; text: string; not
         notes.push(NOTE_TEXT.speaker);
     }
     if (r.alsoVerse) notes.push(NOTE_TEXT.alsoVerse);
+    if (r.wording === 'not_found' && hasMore(r.quote)) notes.push(NOTE_TEXT.more);
     const text = r.spelling ? SPELLING_TEXT : r.goesOn ? GOES_ON_TEXT : r.joined && r.wording === 'same' ? JOINED_TEXT : WORDING_TEXT[r.wording].text;
     return { title: WORDING_TEXT[r.wording].title, text, notes };
 }
@@ -482,6 +491,9 @@ function oneHadith(c: Checker, spans: Span[]): HadithResult | false {
 
 // ---------- text without marks ----------
 
+/** Is this an answer in English, Malay or another language with Latin letters? */
+const inEnglish = (text: string): boolean => (text.match(/\p{Script=Latin}/gu)?.length ?? 0) * 10 > (text.match(/[\u0621-\u064A]/g)?.length ?? 0);
+
 /** Most pieces joined into one quote */
 const MAX_JOIN = 12;
 
@@ -503,9 +515,13 @@ function checkPieces(c: Checker, from: number, to: number): HadithResult[] {
     // introduction, a label of 1 or 2 words before it, or stand outside brackets.
     const size = (a: Atom) => words(c.text.slice(a.start, a.end)).length;
     const light = (a: Atom) => a.comment || introduced(c, a, true);
+    const leads = (a: Atom) => light(a) || endsWithSpeaker(words(c.text.slice(a.start, a.end)));
+    // In an answer in English or Malay, the Arabic text is a quote. In an Arabic answer, a line with no full stop may be one.
+    const foreign = inEnglish(c.text);
+    const ownLine = (i: number, j: number) => all[i].line && (j >= all.length || all[j].line) && !/^[\s*_"”»]*[.!؟?:]/.test(c.text.slice(all[j - 1].end));
     const alone = (i: number, j: number, r: HadithResult): boolean =>
         (all[i].opens && all[j - 1].closes) ||
-        ((all[i].hard || light(all[i - 1]) || (all[i - 1].hard && size(all[i - 1]) < MIN_SAME)) && (j >= all.length || all[j].hard || (light(all[j]) && !continues(c, r, all[j]))));
+        ((all[i].hard || leads(all[i - 1]) || (all[i - 1].hard && size(all[i - 1]) < MIN_SAME)) && (j >= all.length || all[j].hard || (light(all[j]) && !continues(c, r, all[j]))));
     /** A changed hadith in brackets or behind a label */
     const closeIn = (i: number, j: number): HadithResult[] =>
         j - i < 2
@@ -516,6 +532,12 @@ function checkPieces(c: Checker, from: number, to: number): HadithResult[] {
               });
     const flush = (found?: HadithResult) => {
         for (let i = 0; i < left.length && out.length < MAX_QUOTES; ) {
+            if (left[i].label) {
+                comment = false;
+                after = after || left[i].label === 'hadith';
+                i++;
+                continue;
+            }
             let j = i + 1;
             while (j < left.length && !left[j].hard && !left[j].comment && !left[j - 1].comment) j++;
             const unit = { start: left[i].start, end: left[j - 1].end, before };
@@ -534,7 +556,7 @@ function checkPieces(c: Checker, from: number, to: number): HadithResult[] {
                 const good = r.wording !== 'not_found' && r.wording !== 'too_short' && alone(from, to, r);
                 const more = good ? [r] : r.narratorsOnly ? [] : (sideBySide(c, unit) ?? closeIn(from, to));
                 if (more.length) out.push(...more);
-                else if (r.wording === 'not_found' && (left[i].item || intro || after || forced || beside)) out.push(r);
+                else if (r.wording === 'not_found' && (left[i].item || intro || after || forced || beside || foreign || ownLine(from, to))) out.push(r);
                 after = after || more.length > 0;
                 before = unit.end;
             } else if (comment) after = false;
@@ -654,7 +676,17 @@ function checkPlain(c: Checker): HadithResult[] {
     const pieces = checkPieces(c, 0, c.text.length);
     const same = pieces.filter((r) => r.wording === 'same');
     if (whole.wording === 'same') return same.some((r) => r.start <= whole.start && r.end >= whole.end) ? pieces : [whole];
-    if (whole.wording !== 'differs') return pieces.some((r) => r.wording !== 'not_found' && r.wording !== 'too_short') ? pieces : [whole];
+    const all = atoms(c.text, 0, c.text.length);
+    const inside = (a: Atom, list: HadithResult[]) => list.some((r) => a.start >= r.start && a.end <= r.end);
+    if (whole.wording !== 'differs') {
+        if (pieces.some((r) => r.wording !== 'not_found' && r.wording !== 'too_short')) return pieces;
+        // Nothing is found. Show the quotes without their labels, but do not cut one story into its sentences.
+        const isName = (w: string) => c.index.isName(w);
+        const ownPlace = (r: HadithResult) => all.some((a, i) => a.start === r.start && (a.line || all[i - 1]?.label === 'hadith' || inEnglish(c.text)));
+        const light = (list: Word[]) => list.length < MIN_SAME || !!onlyNarrators(list, isName);
+        const clean = all.every((a) => a.comment || a.label || inside(a, pieces) || light(words(c.text.slice(a.start, a.end))));
+        return pieces.length && clean && pieces.every(ownPlace) ? pieces : [whole];
+    }
 
     // The text as a whole is close to one hadith. Keep that, because it shows what
     // was changed. The pieces are better only when every change is before the first
@@ -664,18 +696,24 @@ function checkPlain(c: Checker): HadithResult[] {
     const ops = whole.close!.ops;
     const cut = ops.some((o) => o.op === 'missing') && !DOTS.test(c.text);
     const fits = ops.filter((o) => o.quoteRange).every((o) => (o.op === 'same' ? same.some((r) => at(o) >= r.start && at(o) < r.end) : first && (at(o) < first.start || at(o) >= last.end)));
-    return first && fits && !(cut && same.length > 1) ? pieces : [whole];
+    // Or when the rest is only headings, greetings and comments.
+    return first && (fits || (same.length === 1 && all.every((a) => a.comment || inside(a, same)))) && !(cut && same.length > 1) ? pieces : [whole];
 }
+
+/** The text with the sentences in Urdu, Persian or Jawi left empty. Each other character keeps its place. */
+const onlyArabic = (text: string): string => text.replace(/[^\n"“”«»‹›﴿﴾۔.!?؟:()[\]]+/g, (t) => (isOtherLanguage(t) ? ' '.repeat(t.length) : t));
 
 /**
  * Check pasted text. `isVerse` says if a text is a Quran verse (the Quran
  * engine gives it). Nothing here changes a source's text or grade. Without
  * `gaps`, a named book that does not have the words is not mentioned.
  */
-export function checkHadith(text: string, index: HadithIndex, isVerse: (t: string) => boolean, gaps?: Gaps): CheckResult {
+export function checkHadith(pasted: string, index: HadithIndex, isVerse: (t: string) => boolean, gaps?: Gaps): CheckResult {
     const none = { results: [], uncheckedText: false, quotesFound: 0, quotesChecked: 0 };
-    if (text.length > MAX_CHARS) return { ...none, message: 'too_long' };
-    if (!words(text).length) return { ...none, message: 'no_arabic' };
+    if (pasted.length > MAX_CHARS) return { ...none, message: 'too_long' };
+    if (!words(pasted).length) return { ...none, message: 'no_arabic' };
+    const text = onlyArabic(pasted);
+    if (!words(text).length) return { ...none, message: 'other_language' };
 
     const c: Checker = { text, index, isVerse };
     const spans = quoted(text).filter(longEnough(c));
@@ -714,6 +752,7 @@ export function checkHadith(text: string, index: HadithIndex, isVerse: (t: strin
         at = r.end;
     }
     rest += text.slice(at);
+    if (text !== pasted) rest += ' x';
     return {
         results,
         uncheckedText: words(rest).length > 0 || /[\p{L}\p{N}]/u.test(rest.replace(/[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/g, '')),

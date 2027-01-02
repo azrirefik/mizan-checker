@@ -35,6 +35,9 @@ const NAMES = set(`ابي ابو ابا ابن بن بنت ام امير الم�
     النعمان بشير ثوبان عقبه عامر زيد ثابت ارقم سهل سعد وقاص الساعدي المغيره شعبه بريده بلال ابيه جده اسامه عمران حصين تميم الداري
     العرباض ساريه ايوب الانصاري امامه الباهلي قتاده حفصه ميمونه عنه عنها عنهما`);
 
+/** Words that stand before a name: "the noble companion", "the mother of the believers" */
+const TITLES = set('الصحابي الصحابيه الجليل الجليله السيده السيد سيدنا سيدتنا الامام الخليفه امير ام المومنين راوي رواه عن');
+
 /** In the set, with or without a leading "and" or "so" */
 const base = (w: string, s: Set<string>) => s.has(w) || (/^[وف]/.test(w) && s.has(w.slice(1)));
 const phrase = (list: Word[], i: number, all: string[][]) => all.find((p) => p.every((w, k) => list[i + k]?.w === w))?.length ?? 0;
@@ -113,6 +116,38 @@ export function introduction(list: Word[], isName: IsName): { words: string[]; g
 }
 
 const SPEAKER_WORDS = new Set([...SPEAKER, ...GOD].flat());
+/** A longer list of names can be a saying: "the noble, son of the noble, ... Yusuf, son of Yaqub" (Bukhari 4688). */
+const MAX_ONLY_NAME = 8;
+/** Is this only the name of a narrator, such as "Umar ibn al-Khattab"? Thousands of hadiths have it, and it is not a saying. */
+export const onlyName = (list: Word[], isName: IsName): boolean =>
+    list.length <= MAX_ONLY_NAME &&
+    list.some((x) => x.w !== 'الله' && x.w !== 'عبد' && (NAMES.has(x.w) || isName(x.w))) && list.every((x, i) => base(x.w, NAMES) || isName(x.w) || TITLES.has(x.w) || (i > 0 && NISBA.test(x.w)));
+
+/** Does the text end with the Prophet or Allah as the speaker: "... from the words of the Prophet"? Then a saying comes next. */
+export function endsWithSpeaker(list: Word[]): boolean {
+    let n = list.length;
+    while (n > 0 && (base(list[n - 1].w, SAID) || THAT.has(list[n - 1].w) || list[n - 1].w === 'انه')) n--;
+    const said = n < list.length && base(list[list.length - 1].w, SAID);
+    return [...SPEAKER, ...GOD].some((p) => {
+        const before = list[n - p.length - 1]?.w ?? '';
+        return p.every((w, k) => list[n - p.length + k]?.w === w) && (said || base(before, SAID) || /^[وفبكل]?(قول|حديث)$/.test(before));
+    });
+}
+
+/** "The hadith:", "Text of the hadith:", "The first hadith:" */
+export const isHadithLabel = (list: Word[]): boolean => list.length > 0 && list.length < 4 && list.some((x) => /^(ال)?(حديث|متن)$/.test(x.w)) && !list.some((x) => base(x.w, SAID) || base(x.w, REPORTED));
+
+/** Greetings and closing words of an answer */
+const GREETING = phrases([
+    'بسم الله الرحمن الرحيم', 'السلام عليكم', 'السلام عليكم ورحمه الله', 'السلام عليكم ورحمه الله وبركاته', 'وعليكم السلام', 'وعليكم السلام ورحمه الله', 'وعليكم السلام ورحمه الله وبركاته',
+    'صلي الله علي نبينا محمد', 'وصلي الله علي نبينا محمد', 'صلي الله علي نبينا محمد وعلي اله وصحبه وسلم', 'وصلي الله علي نبينا محمد وعلي اله وصحبه وسلم', 'وصلي الله وسلم علي نبينا محمد وعلي اله وصحبه اجمعين',
+    'صدق رسول الله', 'جزاك الله خيرا', 'جزاكم الله خيرا', 'وجزاك الله خيرا', 'بارك الله فيك', 'بارك الله فيكم', 'وبارك الله فيك',
+]);
+const HEADING = phrases(['حديث عن', 'حديث في', 'احاديث عن', 'احاديث في', 'اليك', 'اليكم', 'فيما يلي']);
+/** "A hadith about character", "Here are some hadiths" */
+export const isHeading = (list: Word[]): boolean => phrase(list, 0, HEADING) > 0 && list.length < 10;
+export const isGreeting = (list: Word[]): boolean => GREETING.some((p) => p.length === list.length && p.every((w, k) => list[k].w === w));
+
 /** Could this word belong to an introduction? Then it says little about which hadith a text is. */
 export const isFrameWord = (w: string): boolean => base(w, SAID) || base(w, LINK) || base(w, PROSE) || NAMES.has(w) || SPEAKER_WORDS.has(w) || TO.has(w);
 
@@ -197,6 +232,7 @@ export function onlyNarrators(list: Word[], isName: IsName): 'chain' | 'intro' |
     if (!list.length) return undefined;
     // فأخبرني is mostly "so tell me", which is part of a hadith.
     const told = (w: string) => w[0] !== 'ف' && base(w, TOLD);
+    if (onlyName(list, isName)) return 'chain';
     if (starts(list, isName).includes(list.length)) return list.some((x) => told(x.w) || base(x.w, FROM_WHOM)) ? 'chain' : 'intro';
     if (!list.some((x) => told(x.w))) {
         // "From Nafi, from Ibn Umar". But "from the road" is part of a hadith, so here every word must be a known name.

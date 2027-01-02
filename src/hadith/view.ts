@@ -76,9 +76,13 @@ export const PAGE_TEXT = {
     outside: 'Text outside these quotes was not checked.',
     limit: (found: number, checked: number) => `Your text has ${found} quotes. Mizan checked the first ${checked}. Paste the others separately.`,
     markedAsVerse: 'The answer marks this as a Quran verse. Check it in the Quran module.',
+    otherLanguage: 'This looks like Urdu, Persian or Jawi. They use Arabic letters too, but Mizan compares Arabic text only. Ask the AI this question, then paste its answer here.',
     noArabicHelp: 'Mizan compares the Arabic wording only, not a translation. Ask the AI this question, then paste its answer here.',
     askForArabic: 'Give me the full Arabic text of this hadith, and the name of the book it is from.',
 };
+
+/** For words that are in the Quran and in a hadith. Without this, a verse looks like an approved hadith. */
+export const IN_QURAN = { title: 'In the Quran', text: 'These words are in the Quran. The hadith below also has them, and the grade is for that hadith.' };
 
 export const BOOK_TEXT = {
     title: 'Check the book',
@@ -274,10 +278,10 @@ const OWN_PLACE = [NOTE_TEXT.part, NOTE_TEXT.cut, NOTE_TEXT.many, NOTE_TEXT.goes
 /** Fields that the engine adds. They can be missing. */
 type Result = HadithResult & { next?: [number, number]; narratorsOnly?: 'chain' | 'intro' };
 
-function resultView(text: string, r: Result, uncheckedText: boolean): ResultView {
+function resultView(text: string, r: Result, uncheckedText: boolean, single: boolean): ResultView {
     const found = r.match ?? r.close;
     const words = wordingView(r);
-    const aside = [r.joined && NOTE_TEXT[r.joined], r.part ? NOTE_TEXT.part : uncheckedText && found && PAGE_TEXT.onlyQuote].filter(Boolean).join(' ');
+    const aside = [r.joined && NOTE_TEXT[r.joined], r.part ? NOTE_TEXT.part : uncheckedText && (found || (single && r.wording === 'not_found')) && PAGE_TEXT.onlyQuote].filter(Boolean).join(' ');
     const view: ResultView = {
         wording: r.wording,
         title: words.title,
@@ -298,8 +302,13 @@ function resultView(text: string, r: Result, uncheckedText: boolean): ResultView
         others: r.others.map((m, i) => card(m.hadith, m.start, m.end, i < MAX_FULL)),
     };
     if (r.wording === 'verse' || r.alsoVerse) view.verse = r.quote;
+    // A part of a quote that is cut at "..." stands beside the rest of the same hadith.
+    if (r.alsoVerse && r.joined !== 'cut') {
+        Object.assign(view, { ...IN_QURAN, wording: 'verse', notes: view.notes.filter((n) => n !== NOTE_TEXT.alsoVerse) });
+        if (view.grade) view.grade.colour = 'neutral';
+    }
     // When the whole paste is one quote in verse marks, the engine does not say so. Look at the mark itself.
-    else if (r.markedAsVerse || /﴿\P{L}*$/u.test(text.slice(0, r.start))) {
+    if (!view.verse && (r.markedAsVerse || /﴿\P{L}*$/u.test(text.slice(0, r.start)))) {
         view.verse = r.quote;
         view.markedAsVerse = PAGE_TEXT.markedAsVerse;
     }
@@ -323,8 +332,9 @@ const SHORT: Record<Wording, (n: number) => string> = {
 
 export function pageView(text: string, res: CheckResult): PageView {
     if (res.message === 'no_arabic') return { message: MESSAGE_TEXT.no_arabic, notices: [PAGE_TEXT.noArabicHelp], ask: PAGE_TEXT.askForArabic, results: [] };
+    if (res.message === 'other_language') return { message: MESSAGE_TEXT.other_language, notices: [PAGE_TEXT.otherLanguage], ask: PAGE_TEXT.askForArabic, results: [] };
     if (res.message) return { message: MESSAGE_TEXT[res.message], notices: [], results: [] };
-    const results = res.results.map((r) => resultView(text, r, res.uncheckedText));
+    const results = res.results.map((r) => resultView(text, r, res.uncheckedText, res.results.length === 1));
     const view: PageView = { notices: [], results };
     if (res.quotesFound > res.quotesChecked) view.notices.push(PAGE_TEXT.limit(res.quotesFound, res.quotesChecked));
     if (results.length > 1) {

@@ -173,7 +173,7 @@ describe('the Quran page', () => {
         const cut = (a: string, b: string) => index.slice(index.indexOf(a), index.indexOf(b, index.indexOf(a)));
         const engine =
             cut('let verseMap = null', 'function renderSingle(') + cut('// ---- AI answers', 'function renderAnswer(') + cut('function analyzeFabrication(', 'function clearAll()');
-        expect(createHash('sha256').update(engine).digest('hex')).toBe('17101912b6728c21a52d38c46a23bbce8f0192584d017498eec33e67fbf6f51e');
+        expect(createHash('sha256').update(engine).digest('hex')).toBe('71897d31e815d4e1c1e8156bcd0c3bf332f3f44fde15b534b019504d07594dc2');
     });
     it('has the switch and one line to the Hadith module', () => {
         expect(index).toContain('<a href="hadith.html">Hadith</a>');
@@ -260,6 +260,16 @@ describe('the words around it', () => {
             expect(t).toMatch(new RegExp(`For ${a.correct.samePart} of the ${n(a.correct.same)},? and ${a.incorrect.samePart} of the ${a.incorrect.same}, only a part`));
         }
         expect(measured.altered.same).toBe(0);
+        const book = measured.namedBook;
+        const { notInOurCopy, otherWords, notAHadith } = book.readByUs;
+        expect(notInOurCopy + otherWords + notAHadith).toBe(book.checkTheBook);
+        for (const part of [
+            `we used ${n(book.answers)} AI answers`,
+            `read a book for ${n(book.read)} of the quotes. In ${n(book.sameBooks)} of them (${Math.round((100 * book.sameBooks) / book.read)}%)`,
+            `It missed ${book.missed} more`,
+            `came up ${book.checkTheBook} times. We looked up each one. In ${notInOurCopy}, we did not find`,
+            `In ${otherWords}, the book has the hadith in other words. In ${notAHadith}, the quote was a note`,
+        ]) expect(plain(html)).toContain(part);
     });
     // A published number must be what the engine does now. When this fails, update
     // measured.json, methodology.html and README.md.

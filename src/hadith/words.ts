@@ -19,8 +19,8 @@ const LEAD = '^[\u0648\u0641]?(?:[\u0628\u0643\u0644]?(?:\u0627\u0644)?|\u0644\u
 const SPELLINGS: [RegExp, string][] = [
     // مسئول, مسؤول; رءوس, رؤوس; اقرءوا, اقرؤوا
     [/[ؤئء](?=و)/g, 'و'],
-    // The same words typed without the hamza: جاوا, شاوا, روسهم
-    [/^[وف]?[جش]ا(?=وا$)|^[وف]?[بل]?(?:ال)?ر(?=وس(?:$|ه|ك|نا))/, '$&و'],
+    // The same words typed without the hamza: اقروا, جاوا, شاوا, روسهم. But أقروا, "they agreed", is another word.
+    [/^[وف]?اقر(?=وا$)|^[وف]?[جش]ا(?=وا$)|^[وف]?[بل]?(?:ال)?ر(?=وس(?:$|ه|ك|نا))/, '$&و'],
     // اقرأوا, a common mistake for اقرؤوا. Not رأوا, which is right.
     [/(?<=قر|بد|وض|خط|لج)أ(?=وا$)/, 'و'],
     // مئة, مائة; ثلاثمئة, ثلاثمائة
@@ -33,7 +33,7 @@ const SPELLINGS: [RegExp, string][] = [
     // A common mistake for امرئ
     [/^([وفلب]?ل?[اإ]مر)ء$/, '$1ئ'],
 ];
-const VARIES = /[ؤئء]و|[أا]وا$|روس|مئ|مي[ةه]$|سموات|اوو|مرء$/;
+const VARIES = /[ؤئء]و|[أا]وا$|روس|قروا$|مئ|مي[ةه]$|سموات|اوو|مرء$/;
 const letters = (raw: string): string => {
     let w = '';
     for (const c of raw) w += FOLD[c] ?? c;
@@ -65,11 +65,26 @@ const PRAISE = [
     'عز وجل',
 ].map((p) => p.split(' '));
 
-function dropPraise(list: Word[]): Word[] {
+const PROPHET = /^(?:[وفبلك]{0,2}(?:ال)?(?:نبي|رسول)|لل?(?:نبي|رسول)|محمد|المصطفي|الكريم|الاكرم)$/;
+const SHORT = new Set(['ص', 'صلعم', 'ع', 'رض']);
+/**
+ * The same praise in short: "the Prophet (S)", "Ali (A)", "Umar (R)". The letter is praise only behind a name. Sad is
+ * also a surah, and رض means "he crushed".
+ */
+function isShortPraise(text: string, { w, start, end }: Word, out: Word[]): boolean {
+    if (!SHORT.has(w) || !out.length) return false;
+    if (w === 'صلعم') return true;
+    const last = out[out.length - 1].w;
+    if (w === 'ص') return PROPHET.test(last) || (last === 'الله' && PROPHET.test(out[out.length - 2]?.w ?? ''));
+    return /[([]\s*$/.test(text.slice(Math.max(0, start - 3), start)) && /^\s*[)\]]/.test(text.slice(end, end + 3));
+}
+
+function dropPraise(text: string, list: Word[]): Word[] {
     const out: Word[] = [];
     for (let i = 0; i < list.length; ) {
         const hit = PRAISE.find((p) => p.every((w, k) => list[i + k]?.w === w));
         if (hit) i += hit.length;
+        else if (isShortPraise(text, list[i], out)) i++;
         else out.push(list[i++]);
     }
     return out;
@@ -112,5 +127,5 @@ export function words(text: string): Word[] {
         i = next;
     }
     flush();
-    return dropPraise(out);
+    return dropPraise(text, out);
 }

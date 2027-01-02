@@ -30,9 +30,9 @@ Measured on hadith quotes of 3 words or more from real AI answers, labelled by t
 | Mizan says | IslamicEval 2026, correct (2,919) | IslamicEval 2026, incorrect (4,656) | IslamicEval 2025, correct (90) | IslamicEval 2025, incorrect (154) |
 |---|---|---|---|---|
 | Same wording | 2,344 (80%) | 88 (1.9%) | 52 | 16 |
-| Wording differs | 320 (11%) | 307 (7%) | 22 | 20 |
-| Not found | 254 (9%) | 4,255 (91%) | 16 | 117 |
-| Quran verse | 0 | 5 | 0 | 1 |
+| Wording differs | 320 (11%) | 309 (7%) | 22 | 20 |
+| Not found | 254 (9%) | 4,254 (91%) | 16 | 117 |
+| Quran verse | 0 | 4 | 0 | 1 |
 | Too short to check | 1 | 1 | 0 | 0 |
 
 - The rules were chosen with the 2026 set. The 2025 set was not used while building, and its results are weaker: 82% of the correct quotes were found, against 91%.

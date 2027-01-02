@@ -1,7 +1,7 @@
 import { namedBooks } from './book';
 import { compareBooks, type BookCheck, type Gaps } from './compare';
 import { isOtherLanguage } from '../normalizer';
-import { chainEnd, endsWithSpeaker, hasChain, introduction, isFrameWord, onlyNarrators, sourceNote, starts } from './frame';
+import { chainEnd, endsWithSpeaker, hasChain, introduction, isFrameWord, isPeace, onlyNarrators, sourceNote, starts } from './frame';
 import { GRADE_TEXT, gradeView, type GradeView } from './grade';
 import { MIN_SAME, rank, type Close, type HadithIndex, type Match } from './index';
 import { mayName, namesIn, saysGodSaid } from './names';
@@ -327,7 +327,7 @@ function checkSpan({ text, index, isVerse }: Checker, { start, end, verse = fals
     if (n < MIN_SAME) return onlySame ? undefined : result(0, n, { wording: 'too_short' });
 
     const isName = (w: string) => index.isName(w);
-    const narrators = onlyNarrators(list, isName);
+    const narrators = isPeace(list) ? 'intro' : onlyNarrators(list, isName);
     if (narrators) return onlySame ? undefined : result(0, n, { wording: 'too_short', narratorsOnly: narrators });
     let heads = [0, ...starts(list, isName)];
     // Real chains have far fewer. This keeps "he said, he said, ..." from taking minutes.
@@ -530,8 +530,21 @@ function checkPieces(c: Checker, from: number, to: number): HadithResult[] {
                   const r = checkSpan(c, { start: a.start, end: a.end, before });
                   return (r.wording === 'differs' || r.wording === 'verse') && alone(i + k, i + k + 1, r) ? [r] : [];
               });
-    const flush = (found?: HadithResult) => {
+    /** The hadith just found, when the short text beside it is a changed part of it: "... and the paradise of the Muslim" */
+    const changed = (r: HadithResult | undefined, u: { start: number; end: number }): HadithResult | undefined => {
+        if (r?.wording !== 'same' || r.joined || !besideIt(c, r, u)) return undefined;
+        const both = checkSpan(c, { start: Math.min(r.start, u.start), end: Math.max(r.end, u.end), before: Math.min(before, r.start, u.start) });
+        return both.wording === 'same' || both.wording === 'verse' ? undefined : both;
+    };
+    /** Gives what to show in place of `found`, when the text before it is a changed part of it */
+    const flush = (found?: HadithResult): HadithResult | undefined => {
+        let instead: HadithResult | undefined;
         for (let i = 0; i < left.length && out.length < MAX_QUOTES; ) {
+            // "[al-Baqara: 153]" says nothing about the text before or after it
+            if (left[i].label === 'source') {
+                i++;
+                continue;
+            }
             if (left[i].label) {
                 comment = false;
                 after = after || left[i].label === 'hadith';
@@ -560,9 +573,15 @@ function checkPieces(c: Checker, from: number, to: number): HadithResult[] {
                 after = after || more.length > 0;
                 before = unit.end;
             } else if (comment) after = false;
+            else if (!introduced(c, unit, true)) {
+                const last = changed(out[out.length - 1], unit);
+                if (last) out[out.length - 1] = last;
+                else if (j === left.length) instead = changed(found, unit);
+            }
             i = j;
         }
         left = [];
+        return instead;
     };
     for (let i = 0; i < all.length && out.length < MAX_QUOTES; ) {
         let r: HadithResult[] | undefined;
@@ -582,7 +601,7 @@ function checkPieces(c: Checker, from: number, to: number): HadithResult[] {
             left.push(all[i++]);
             continue;
         }
-        flush(r[0]);
+        r[0] = flush(r[0]) ?? r[0];
         out.push(...r);
         before = r[r.length - 1].end;
         comment = false;
@@ -611,6 +630,24 @@ function continues(c: Checker, last: HadithResult | undefined, u: { start: numbe
     if (!last?.match || words(c.text.slice(last.end, u.start)).length) return false;
     const next = words(c.text.slice(u.start, u.end))[0]?.w;
     return [last.match, ...last.others.slice(0, MAX_LOOK)].some((m) => words(m.hadith.text)[m.to]?.w === next);
+}
+
+/** "And praise be to God", "and thank you": a closing, and no part of the hadith before it */
+const CLOSING = /^و(?:شكرا|الشكر|الحمد|السلام|عليكم|الله|بارك|جزا|صل|كفي|نسال|هذا|هذه|هو|هي|للحديث|اعلم)/;
+/**
+ * Does this short text, just before or after a hadith, belong to it? It has a word that the hadith has at that place,
+ * or it is the next line and starts with "and".
+ */
+function besideIt(c: Checker, r: HadithResult, u: { start: number; end: number }): boolean {
+    const after = u.start >= r.end;
+    if (!r.match || words(after ? c.text.slice(r.end, u.start) : c.text.slice(u.end, r.start)).length) return false;
+    const list = words(c.text.slice(u.start, u.end)).map((x) => x.w);
+    if (after && /^و../.test(list[0]) && !CLOSING.test(list[0]) && /^[ \t*_،,؛]*\n?[ \t*_]*$/.test(c.text.slice(r.end, u.start))) return true;
+    return [r.match, ...r.others.slice(0, MAX_LOOK)].some((m) => {
+        const all = words(m.hadith.text);
+        const near = after ? all.slice(m.to, m.to + list.length + 1) : all.slice(Math.max(0, m.from - list.length - 1), m.from);
+        return near.some((x) => list.includes(x.w) && !isFrameWord(x.w));
+    });
 }
 
 /** Most words looked at for hadiths with nothing between them */
@@ -685,6 +722,9 @@ function checkPlain(c: Checker): HadithResult[] {
         const ownPlace = (r: HadithResult) => all.some((a, i) => a.start === r.start && (a.line || all[i - 1]?.label === 'hadith' || inEnglish(c.text)));
         const light = (list: Word[]) => list.length < MIN_SAME || !!onlyNarrators(list, isName);
         const clean = all.every((a) => a.comment || a.label || inside(a, pieces) || light(words(c.text.slice(a.start, a.end))));
+        // "Noble hadith", and then a hadith of two words
+        const rest = all.filter((a) => !a.comment && !introduced(c, a, true));
+        if (!pieces.length && rest.length === 1 && all.some((a) => a.label === 'hadith')) return [checkSpan(c, { start: rest[0].start, end: rest[0].end })];
         return pieces.length && clean && pieces.every(ownPlace) ? pieces : [whole];
     }
 
@@ -694,10 +734,20 @@ function checkPlain(c: Checker): HadithResult[] {
     const [first, last] = [same[0], same[same.length - 1]];
     const at = (o: { quoteRange?: [number, number] }) => whole.start + o.quoteRange![0];
     const ops = whole.close!.ops;
-    const cut = ops.some((o) => o.op === 'missing') && !DOTS.test(c.text);
-    const fits = ops.filter((o) => o.quoteRange).every((o) => (o.op === 'same' ? same.some((r) => at(o) >= r.start && at(o) < r.end) : first && (at(o) < first.start || at(o) >= last.end)));
+    const missing = ops.some((o) => o.op === 'missing') && !DOTS.test(c.text);
+    const intro = all.filter((a) => introduced(c, a, true));
+    const within = (o: { quoteRange?: [number, number] }, list: { start: number; end: number }[]) => list.some((r) => at(o) >= r.start && at(o) < r.end);
+    // A list, or an empty line between them: these are two hadiths, if no hadith has both. In one paragraph, two
+    // pieces that are right can hide that the words between them are changed or left out.
+    const of = (r: HadithResult) => [r.match!, ...r.others].map((m) => m.hadith);
+    const apart = same.every((r, i) => !i || (/\n\s*\n|\n[ \t>]*(?:[-*•]|[\d٠-٩]{1,3}[.)-])[ \t]/.test(c.text.slice(same[i - 1].end, r.start)) && !of(r).some((h) => of(same[i - 1]).includes(h))));
+    const cut = missing && same.length > 1 && !apart;
+    // Numbers and words in Latin letters do not count.
+    const fits = ops
+        .filter((o) => o.quoteRange && words(whole.quote.slice(...o.quoteRange)).length)
+        .every((o) => (o.op === 'same' || apart ? within(o, same) : false) || (first && (at(o) < first.start ? o.op !== 'same' || within(o, intro) : o.op !== 'same' && at(o) >= last.end)));
     // Or when the rest is only headings, greetings and comments.
-    return first && (fits || (same.length === 1 && all.every((a) => a.comment || inside(a, same)))) && !(cut && same.length > 1) ? pieces : [whole];
+    return first && (fits || (same.length === 1 && all.every((a) => a.comment || intro.includes(a) || inside(a, same)))) && !cut ? pieces : [whole];
 }
 
 /**
@@ -739,7 +789,7 @@ export function checkHadith(pasted: string, index: HadithIndex, isVerse: (t: str
     if (!words(text).length) return { ...none, message: 'other_language' };
 
     const c: Checker = { text, index, isVerse };
-    const marked = quoted(text);
+    const marked = quoted(text).filter((s) => !isPeace(words(text.slice(s.start, s.end))));
     const spans = marked.filter(longEnough(c));
     let results: HadithResult[];
     let found: number;

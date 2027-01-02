@@ -1,5 +1,5 @@
-import { isBookName, isEnd, isGreeting, isHadithLabel, isHeading, leadingLabel, startsComment, startsIntro } from './frame';
-import { words } from './words';
+import { isBookName, isEnd, isGreeting, isHadithLabel, isHeading, isSurah, leadingLabel, startsComment, startsIntro, surahNote } from './frame';
+import { words, type Word } from './words';
 
 // An answer without quotation marks can still hold several hadiths, with labels
 // and comments between them. This file finds the places where one may end.
@@ -19,8 +19,8 @@ export interface Atom {
     item: boolean;
     /** A label, a heading, a source note or the start of a comment */
     comment: boolean;
-    /** 'hadith': a label that says that a hadith comes next, "The hadith:". 'other': a greeting or a heading. */
-    label?: 'hadith' | 'other';
+    /** 'hadith': a label that says that a hadith comes next, "The hadith:". 'other': a greeting or a heading. 'source': the surah of a verse. */
+    label?: 'hadith' | 'other' | 'source';
 }
 
 /** Most pieces looked at in one text. The rest counts as not checked. */
@@ -55,17 +55,24 @@ export function atoms(text: string, from: number, to: number): Atom[] {
             return add(rest, end, heads, colon);
         }
         let at = 0;
-        const label = colon && isHadithLabel(list) ? 'hadith' : isGreeting(list) || isHeading(list) ? 'other' : undefined;
+        const label = (colon && isHadithLabel(list)) || (first && first === list.length) ? 'hadith' : isGreeting(list) || isHeading(list) ? 'other' : isSource(start, list) ? 'source' : undefined;
         let comment = heading || heads || !!label || startsComment(list, 0) || (isBookName(list, 0) && list.length < 6);
         for (let i = 1; i <= list.length; i++) {
             // Inside a sentence, a comment or the next introduction can start with no mark before it.
             const next = i < list.length && (startsComment(list, i) || isEnd(list, i));
             if (i < list.length && !next && !(comment && !label && startsIntro(list, i))) continue;
             out.push({ start: start + list[at].start, end: start + list[i - 1].end, hard, line, item, comment, label, opens, closes: false });
-            hard = line = item = opens = false;
+            hard = opens = false;
+            // "- Surah al-Baqara, verse 255: ...": the verse after its source is the list item
+            if (label !== 'source') line = item = false;
             comment = next;
             at = i;
         }
+    };
+    /** "[al-Baqara: 153]", or "surah al-Baqara" alone */
+    const isSource = (start: number, list: Word[]) => {
+        const here = list.map((x) => ({ ...x, start: start + x.start, end: start + x.end }));
+        return surahNote(text, here, 0) === list.length || isSurah(list);
     };
     const open = (at: number) => {
         const line = text.slice(at, to);

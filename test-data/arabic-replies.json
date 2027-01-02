@@ -2333,5 +2333,457 @@
    }
   ],
   "unchecked": []
+ },
+ {
+  "name": "a hashtag before the verse, on one line",
+  "text": "#آية إن مع العسر يسرا",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a hashtag on the line before",
+  "text": "#آية\nإن مع العسر يسرا",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "hashtags around the verse",
+  "text": "#قرآن_كريم #تدبر\nإن مع العسر يسرا\n#آية",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "hashtags after the source",
+  "text": "إن مع العسر يسرا [94:6]\n#قرآن #تدبر",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": "94:6",
+    "check": "matches"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a changed verse behind a hashtag",
+  "text": "#آية إن مع الصبر يسرا",
+  "quotes": [
+   {
+    "text": "آية إن مع الصبر يسرا",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "an explanation under a verse in quotation marks",
+  "text": "**سورة الشرح (94:6)**\n\"إن مع العسر يسرا\"\n\nتبين هذه الآية أن الفرج يأتي بعد الشدة، فلا ييأس المسلم.",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": "94:6",
+    "check": "matches"
+   }
+  ],
+  "unchecked": [
+   "تبين هذه الآية أن الفرج يأتي بعد الشدة، فلا ييأس المسلم"
+  ]
+ },
+ {
+  "name": "an explanation under a verse with vowel marks",
+  "text": "سورة الشرح (94:6)\nإِنَّ مَعَ الْعُسْرِ يُسْرًا\n\nتبين هذه الآية أن الفرج يأتي بعد الشدة، فلا ييأس المسلم.",
+  "quotes": [
+   {
+    "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا",
+    "valid": true,
+    "cited": "94:6",
+    "check": "matches"
+   }
+  ],
+  "unchecked": [
+   "تبين هذه الآية أن الفرج يأتي بعد الشدة، فلا ييأس المسلم"
+  ]
+ },
+ {
+  "name": "two verses in quotation marks, each with an explanation",
+  "text": "\"إن مع العسر يسرا\" [الشرح: 6]\nتبين هذه الآية أن الفرج يأتي بعد الشدة.\n\"إن الله مع الصابرين\" [البقرة: 153]\nوهذه الآية تحث على الصبر في كل حال.",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": "94:6",
+    "check": "matches"
+   },
+   {
+    "text": "إن الله مع الصابرين",
+    "valid": true,
+    "cited": "2:153",
+    "check": "matches"
+   }
+  ],
+  "unchecked": [
+   "تبين هذه الآية أن الفرج يأتي بعد الشدة",
+   "وهذه الآية تحث على الصبر في كل حال"
+  ]
+ },
+ {
+  "name": "a verse with vowel marks, and a sentence with none",
+  "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا\nالفرج قريب من كل مكروب بإذن الله.",
+  "quotes": [
+   {
+    "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "الفرج قريب من كل مكروب بإذن الله"
+  ]
+ },
+ {
+  "name": "a changed verse under a verse in quotation marks",
+  "text": "\"إن مع العسر يسرا\"\nتبين هذه الآية أن الفرج يأتي بعد الشدة.\nإن مع الصبر يسرا",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   },
+   {
+    "text": "إن مع الصبر يسرا",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "تبين هذه الآية أن الفرج يأتي بعد الشدة"
+  ]
+ },
+ {
+  "name": "a changed verse under a verse with vowel marks",
+  "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا\nإن مع الصبر يسرا",
+  "quotes": [
+   {
+    "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   },
+   {
+    "text": "إن مع الصبر يسرا",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a made-up verse under a verse in quotation marks",
+  "text": "\"إن مع العسر يسرا\"\nوبشر الصادقين بأن لهم قصورا من ذهب وفضة",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   },
+   {
+    "text": "وبشر الصادقين بأن لهم قصورا من ذهب وفضة",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a number before a word with a vowel mark is not a time",
+  "text": "2:17 مَثَلُهُمْ كَمَثَلِ الَّذِي اسْتَوْقَدَ نَارًا",
+  "quotes": [
+   {
+    "text": "مَثَلُهُمْ كَمَثَلِ الَّذِي اسْتَوْقَدَ نَارًا",
+    "valid": true,
+    "cited": "2:17",
+    "check": "matches"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "God knows best, after the verse",
+  "text": "إن مع العسر يسرا (94:6) والله أعلم.",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": "94:6",
+    "check": "matches"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "God knows best, on the next line",
+  "text": "إن مع العسر يسرا\nوالله تعالى أعلم",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "God knows best, in a verse",
+  "text": "والله أعلم بما وضعت وليس الذكر كالأنثى",
+  "quotes": [
+   {
+    "text": "والله أعلم بما وضعت وليس الذكر كالأنثى",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "amen after a verse that ends with makin",
+  "text": "ثم جعلناه نطفة في قرار مكين آمين",
+  "quotes": [
+   {
+    "text": "ثم جعلناه نطفة في قرار مكين",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "amen inside the brackets of the verse",
+  "text": "﴿إن مع العسر آمين﴾",
+  "quotes": [
+   {
+    "text": "إن مع العسر آمين",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "the name of a surah of two words, in brackets on the next line",
+  "text": "إِنَّ اللَّهَ لَا يَخْفَىٰ عَلَيْهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ\n[آل عمران]",
+  "quotes": [
+   {
+    "text": "إِنَّ اللَّهَ لَا يَخْفَىٰ عَلَيْهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a verse that is cut with dots, next to a verse with vowel marks",
+  "text": "فنادته الملائكة وهو … ونبيا من الصالحين (3:39)\n\nإِنَّ مَعَ الْعُسْرِ يُسْرًا (94:6)",
+  "quotes": [
+   {
+    "text": "فنادته الملائكة وهو",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   },
+   {
+    "text": "ونبيا من الصالحين",
+    "valid": true,
+    "cited": "3:39",
+    "check": "matches"
+   },
+   {
+    "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا",
+    "valid": true,
+    "cited": "94:6",
+    "check": "matches"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "a verse that is cut with dots, with the name of its surah",
+  "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا\nوما هذه الحياة... لو كانوا يعلمون (سورة العنكبوت)\nتبين هذه الآية أن الآخرة خير.",
+  "quotes": [
+   {
+    "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   },
+   {
+    "text": "وما هذه الحياة",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   },
+   {
+    "text": "لو كانوا يعلمون",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "تبين هذه الآية أن الآخرة خير"
+  ]
+ },
+ {
+  "name": "seeking refuge and a right verse on one line, under a verse with vowel marks",
+  "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا\nأعوذ بالله من الشيطان الرجيم تلك آيات الكتاب الحكيم\nتبين هذه الآية أن الفرج يأتي بعد الشدة.",
+  "quotes": [
+   {
+    "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   },
+   {
+    "text": "تلك آيات الكتاب الحكيم",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "تبين هذه الآية أن الفرج يأتي بعد الشدة"
+  ]
+ },
+ {
+  "name": "a changed short verse with the name of its surah, under a verse with vowel marks",
+  "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا\nفما تبعا بعد بالدين (سورة التين)\nتبين هذه الآية أن الفرج يأتي بعد الشدة.",
+  "quotes": [
+   {
+    "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   },
+   {
+    "text": "فما تبعا بعد بالدين (سورة التين",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "تبين هذه الآية أن الفرج يأتي بعد الشدة"
+  ]
+ },
+ {
+  "name": "a cut verse with the name of its surah in brackets, under a verse with vowel marks",
+  "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا\nإلى الله مرجعكم ... كل شيء قدير (هود)\nتبين هذه الآية أن الفرج يأتي بعد الشدة.",
+  "quotes": [
+   {
+    "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   },
+   {
+    "text": "إلى الله مرجعكم",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   },
+   {
+    "text": "كل شيء قدير",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "تبين هذه الآية أن الفرج يأتي بعد الشدة"
+  ]
+ },
+ {
+  "name": "seeking refuge and a changed verse, under Allah said",
+  "text": "قال تعالى: ﴿إن مع العسر يسرا﴾\nأعوذ بالله من الشيطان الرجيم واصبر لحكم ربك بأوعيتهم",
+  "quotes": [
+   {
+    "text": "إن مع العسر يسرا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   },
+   {
+    "text": "أعوذ بالله من الشيطان الرجيم واصبر لحكم ربك بأوعيتهم",
+    "valid": false,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "name": "an explanation that names a surah",
+  "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا\nوفي هذه السورة بشارة لكل مؤمن (سورة الشرح)",
+  "quotes": [
+   {
+    "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "وفي هذه السورة بشارة لكل مؤمن (سورة الشرح"
+  ]
+ },
+ {
+  "name": "a sentence that starts with the name of a surah",
+  "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا\nسورة الشرح هي سورة مكية نزلت بعد الضحى",
+  "quotes": [
+   {
+    "text": "إِنَّ مَعَ الْعُسْرِ يُسْرًا",
+    "valid": true,
+    "cited": null,
+    "check": "none"
+   }
+  ],
+  "unchecked": [
+   "سورة الشرح هي سورة مكية نزلت بعد الضحى"
+  ]
  }
 ]

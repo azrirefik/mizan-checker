@@ -1004,7 +1004,7 @@ _BEFORE_TIME = re.compile(
     rf"(?:(?<![{_DIGITS}])(?:{_A_DATE}|(?:19|20)[0-9]{{2}})[ \t,\u060C]+(?:at\s+|pukul\s+|jam\s+)?|(?<![a-z])(?:pukul|jam)\s+|الساعة\s+)\Z", re.IGNORECASE
 )
 _AFTER_TIME = re.compile(
-    rf":[{_DIGITS}]{{2}}(?![{_DIGITS}])|[ \t,\u060C-]+{_A_DATE}|[ \t]*(?:[ap]\.?\s?m(?![a-z])|(?:pagi|petang|malam)(?![a-z])|(?:صباحا|مساء|[صم])(?![{_ARABIC}]))", re.IGNORECASE
+    rf":[{_DIGITS}]{{2}}(?![{_DIGITS}])|[ \t,\u060C-]+{_A_DATE}|[ \t]*(?:[ap]\.?\s?m(?![a-z])|(?:pagi|petang|malam)(?![a-z])|(?:صباحا|مساء|[صم])(?![{_ARABIC}\u064B-\u0652\u0670]))", re.IGNORECASE
 )
 _BIBLE = re.compile(r"(?<![a-z])(?:john|matthew|mark|luke|genesis|exodus|deuteronomy|psalms?|isaiah)\s+\Z", re.IGNORECASE)
 
@@ -1242,18 +1242,34 @@ _BEFORE_VERSE = re.compile(
     rf"[^{_ARABIC}]*(?:اعوذ\s+بالله\s+(?:السميع\s+العليم\s+)?من\s+الشيطان\s+الرجيم|(?:من\s+)?القران\s+الكريم|اي[ةه]\s+الكرسي|{_A_SURAH}|{_GREETING}|{_A_TAG}|(?:نص\s+)?{_A_VERSE}(?:\s+(?:الكريم|القراني)[ةه])*\s*[:\uFF1A]"
     rf"|{_SAID}\s+(?:(?:الله|ربنا|المول[ىي]|الحق)\s+)?{_PRAISE}(?:[\s،,]+(?:و?{_PRAISE}|في\s+(?:محكم\s+)?(?:كتابه|تنزيله|القران)(?:\s+(?:الكريم|العزيز|الحكيم))?))*)(?![{_ARABIC}])"
 )
+_AMEN = r"امين(?:\s+يا\s*رب(?:\s+العالمين)?)?"
+# "And God knows best", at the end of a reply. In 3:36 more words come after it.
+_CLOSING = r"(?:هذا\s+)?والله\s+(?:(?:تعال[ىي]\s+)?(?:اعل[ىي]\s+و)?اعلم|ول[ىي]\s+التوفيق|الموفق)"
 # After a verse also its source with no number of the surah: "(سورة الشرح)", "[الشرح]", "(الآية 6)", "(ص: 45)". A name without
 # "surah" needs a bracket or a dash, because it can also be a word too many.
 _AFTER_VERSE = re.compile(
-    rf"(?<![{_ARABIC}_])(?:صدق\s+الله(?:\s+العلي)?(?:\s+العظيم)?|(?<!رسول\s)(?<!قوي\s)(?<!مكين\s)(?<!ناصح\s)(?<!مقام\s)(?<!ثم\s)(?:اللهم\s+)?امين(?:\s+يا\s*رب(?:\s+العالمين)?)?|{_GREETING}|{_A_TAG}|(?:{_ANY_NAME})\s+(?=[{_DIGITS}])"
+    rf"(?<![{_ARABIC}_])(?:صدق\s+الله(?:\s+العلي)?(?:\s+العظيم)?|(?<!رسول\s)(?<!قوي\s)(?<!مكين\s)(?<!ناصح\s)(?<!مقام\s)(?<!ثم\s)(?:اللهم\s+)?{_AMEN}|{_CLOSING}|{_GREETING}|{_A_TAG}|(?:{_ANY_NAME})\s+(?=[{_DIGITS}])"
     rf"|(?:(?:من\s+)?{_A_SURAH}|[(\[{{{_A_SIGN}]\s*(?:{_ANY_NAME}))(?:[\s،,:]*{_A_VERSE}(?:\s+رقم)?)?"
     rf"|[(\[]\s*(?:{_A_VERSE}(?:\s+رقم)?|(?:ال)?صفح[ةه]|ص|ج|(?:ال)?جز\u0621(?:\s+[{_ARABIC}]+){{0,2}}|(?:ال)?قران(?:\s+(?:ال)?كريم)?))[^{_ARABIC}]*\Z"
 )
+# With a madda, "amen" is never the word "trustworthy" of 81:21: "... a secure place. Amen"
+_AMEN_LAST = re.compile(rf"(?<![{_ARABIC}_])(?:اللهم\s+)?({_AMEN})[^{_ARABIC}]*\Z")
 
 
 # The first word of a heading: prayer, dhikr, verse, merit, the last verses, explanation ...
 _HEADING = re.compile(rf"(?:(?:ال)?دعاء|ادعي[ةه]|(?:ال)?اذكار|اي[ةه]|ايات|فضل|خواتيم|اواخر|تفسير|تدبر|رسال[ةه]|وقف[ةه]|فائد[ةه])(?![{_ARABIC}])")
+# What an explanation says: "this verse", "it shows", "the meaning"
+_THIS_VERSE = re.compile(rf"(?<![{_ARABIC}])[وفبل]{{0,2}}(?:هذه|هذا|هاتان|هاتين|هذان)\s+(?:ال)?(?:اي[ةه]|ايات|ايتان|ايتين|سور[ةه])(?![{_ARABIC}])")
+_ABOUT = re.compile(
+    r"[وف]?(?:(?:ال)?معن[ىي]|معناها|تفسيرها|يعني|تعني|[تي]بين|[تي]وضح|[تي]دل|[تي]شير|[تي]حث|[تي][ؤو]كد|[تي]علمنا|[تي]ذكرنا|[تي]خبرنا|نتعلم|نستفيد|يستفاد)"
+    rf"(?![{_ARABIC}])"
+)
+# The words before and after a text that say that it is a verse: "I seek refuge in Allah ...", "the verse:", "(surah al-Tin)",
+# "Allah the Great has spoken the truth"
+_CLAIM_BEFORE = re.compile(r"الشيطان|[:\uFF1A]\s*\Z")
+_CLAIM_AFTER = re.compile(rf"صدق|[(\[{{\u2013\u2014|-]\s*(?:من\s+)?(?:سور[ةه]|(?:ال)?اي[ةه]|{_ANY_NAME})")
 _NUMBER_NEXT = re.compile(rf"[^\S\n]+[{_DIGITS}]+")
+_TWO_WORDS = re.compile(r"\S\s+\S")
 
 
 def trim_span(text: str, start: int, end: int) -> tuple[int, int]:
@@ -1272,7 +1288,11 @@ def between_formulas(text: str) -> tuple[int, int]:
     while m := _BEFORE_VERSE.match(bare[start:]):
         start += m.end()
     end = len(bare)
-    while m := _AFTER_VERSE.search(bare[start:end]):
+    while True:
+        amen = _AMEN_LAST.search(bare[start:end])
+        m = amen if amen and text[at[start + amen.start(1)]] == "\u0622" else _AFTER_VERSE.search(bare[start:end])
+        if not m:
+            break
         end = start + m.start()
     return trim_span(text, at[start] if start < len(bare) else len(text), at[end] if end < len(bare) else len(text))
 
@@ -1283,6 +1303,11 @@ def is_formula(text: str) -> bool:
     return start >= end
 
 
+def with_sign(text: str, a: tuple[int, int]) -> tuple[int, int]:
+    """The text from the sign right before it on: "#" makes a word a hashtag, and "[" makes a name the source of a verse."""
+    return (a[0] - 1, a[1]) if a[0] and text[a[0] - 1] in "#[({" else a
+
+
 def find_prose(text: str) -> tuple[list[tuple[int, int]], list[str]]:
     """The Arabic sentences that are not a part of a quote, and the ones of them that a reader must know about.
 
@@ -1291,10 +1316,27 @@ def find_prose(text: str) -> tuple[list[tuple[int, int]], list[str]]:
     """
     refs = find_references(text)
 
-    def is_verse(part: str) -> bool:
+    def near(part: str) -> bool:
         return validate_text(part).is_valid or is_close_to_verse(part)
 
-    others = other_languages(text, is_verse)
+    def is_cut(part: str) -> bool:
+        parts = re.split(r"\.{2,}|\u2026", part)
+        return len(parts) > 1 and all(_TWO_WORDS.search(p.strip()) and near(p) for p in parts)
+
+    def claims(part: str, start: int, end: int) -> bool:
+        """Do the words around it say that this is a verse? Then a reader must see it in red when it is not."""
+        said = _CLAIM_BEFORE.search(_bare_letters(part[:start])[0]) or _CLAIM_AFTER.search(_bare_letters(part[end:])[0])
+        return bool(said) and not _THIS_VERSE.search(_bare_letters(part)[0])
+
+    def is_verse(part: str) -> bool:
+        """Also a verse that is cut with dots, and a verse with "I seek refuge in Allah ..." before it or its source after it"""
+        if near(part):
+            return True
+        start, end = between_formulas(part)
+        core = part[start:end]
+        return is_cut(core) or bool(_TWO_WORDS.search(core) and ((len(core) < len(part) and near(core)) or claims(part, start, end)))
+
+    others = other_languages(text, near)
     # The text without vowel marks and with one alif, the kind of each character, and its place in the text.
     # Kinds: A Arabic letter, L other letter, R reference, n new line, . end of a sentence, 0 number
     chars: list[str] = []
@@ -1353,7 +1395,9 @@ def find_prose(text: str) -> tuple[list[tuple[int, int]], list[str]]:
     def left_out(hidden: list[tuple[int, int]], sentences: list[tuple[int, int]]) -> tuple[list[tuple[int, int]], list[str]]:
         """What is left out, and the ones of 2 words or more in the order of the text"""
         parts = [(a, text[a:b]) for a, b in others] + [(at[a[0]], source(a)) for a in sentences]
-        unchecked = [t for _, t in sorted(parts, key=lambda p: p[0]) if re.search(r"\S\s+\S", t) and not is_formula(t)]
+        unchecked = [
+            t for a, t in sorted(parts, key=lambda p: p[0]) if _TWO_WORDS.search(t) and not is_formula(text[with_sign(text, (a, a))[0]:a] + t)
+        ]
         return others + [(at[a[0]], at[a[1] - 1] + 1) for a in hidden], unchecked
 
     def verse_in(a: tuple[int, int]) -> int:
@@ -1521,9 +1565,20 @@ def find_prose(text: str) -> tuple[list[tuple[int, int]], list[str]]:
             end += 1
         return any(q[0] >= start and q[1] <= end for q in quotes)
 
-    in_arabic = kinds.count("L") * 10 < kinds.count("A") and bool(
-        lead_ins or ornate or any(words(a) > 2 and next_to_quote(a) for a in pieces)
-    )
+    # Under a verse in quotation marks: "This verse shows that ...". Under a verse with vowel marks: a sentence with none.
+    def has_vowels(a: tuple[int, int]) -> bool:
+        return sum(vowels[a[0]:a[1]]) > words(a)
+
+    voweled = any(words(q) > 2 and has_vowels(q) and is_real(q) for q in quotes)
+
+    def is_prose(a: tuple[int, int]) -> bool:
+        if words(a) < 3:
+            return False
+        part = bare[a[0]:a[1]]
+        about = _THIS_VERSE.search(part) or _ABOUT.match(part)
+        return bool(next_to_quote(a) or about or (voweled and not has_vowels(a))) and not is_verse(source(a))
+
+    in_arabic = kinds.count("L") * 10 < kinds.count("A") and bool(lead_ins or ornate or any(map(is_prose, pieces)))
 
     def has_own_reference(q: tuple[int, int]) -> bool:
         return bool(re.match("[^ALR]*R", kinds[q[1]:]))
@@ -1689,10 +1744,14 @@ def split_spans(text: str, spans: list[tuple[int, int]]) -> list[tuple[int, int]
     def in_parts(a: tuple[int, int]) -> list[tuple[int, int]] | None:
         # With the number after it: "... الرعد ٢٨" is a source, and "... الرعد" can be a word too many.
         number = _NUMBER_NEXT.match(text, a[1])
-        start, end = (a[0] + x for x in between_formulas(text[a[0]:a[1]] + (number.group() if number else "")))
+        sign = with_sign(text, a)[0]
+        start, end = (sign + x for x in between_formulas(text[sign:a[1]] + (number.group() if number else "")))
         end = min(a[1], end)
         if start >= end:
             return []
+        # Inside the brackets of a verse, "amen" is a word that the verse does not have.
+        if re.match(r"\s*[\uFD3E\uFD3F]", text[a[1]:a[1] + 9]) and "\u0622مين" in text[end:a[1]]:
+            return None
         if end - start < a[1] - a[0] and real((start, end)):
             return [(start, end)]
         parts, after = [], start
@@ -1703,7 +1762,9 @@ def split_spans(text: str, spans: list[tuple[int, int]]) -> list[tuple[int, int]
         return parts if len(parts) > 1 and all(re.search(r"\S\s+\S", text[p[0]:p[1]]) and real(p) for p in parts) else None
 
     def checked(a: tuple[int, int]) -> list[tuple[int, int]] | None:
-        return [a] if real(a) and not is_formula(text[a[0]:a[1]]) else in_parts(a)
+        if is_formula(text[slice(*with_sign(text, a))]):
+            return []
+        return [a] if real(a) else in_parts(a)
 
     quotes = []
     for a in spans:

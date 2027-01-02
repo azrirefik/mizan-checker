@@ -173,7 +173,7 @@ describe('the Quran page', () => {
         const cut = (a: string, b: string) => index.slice(index.indexOf(a), index.indexOf(b, index.indexOf(a)));
         const engine =
             cut('let verseMap = null', 'function renderSingle(') + cut('// ---- AI answers', 'function renderAnswer(') + cut('function analyzeFabrication(', 'function clearAll()');
-        expect(createHash('sha256').update(engine).digest('hex')).toBe('d1673a22d808a32bfdb20b1b1cf672de59c80f3561563eadae1db3273b0c1811');
+        expect(createHash('sha256').update(engine).digest('hex')).toBe('4828d19969f1e0418ca849216560248bd5131ea6f3f5d0a1d52a7757306f779d');
     });
     it('has the switch and one line to the Hadith module', () => {
         expect(index).toContain('<a href="hadith.html">Hadith</a>');

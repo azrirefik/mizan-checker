@@ -279,6 +279,8 @@ function bareLetters(text: string): { bare: string; at: number[] } {
     return { bare, at };
 }
 const SURAH_ARABIC = new Map(NAMES_ARABIC.split(',').flatMap((names, i) => names.split('|').map((n) => [bareLetters(n).bare, i + 1] as [string, number])));
+/** The Arabic names of the surahs, without marks. Some have more than one. */
+export const SURAH_NAMES: string[] = [...SURAH_ARABIC.keys()];
 const SURAH_LATIN = new Map(NAMES_LATIN.split(',').flatMap((names, i) => names.split('|').map((n) => [latinKey(n), i + 1] as [string, number])));
 const SURAH_WORD = `(?:(?<![a-z])(?:surah|surat|sura|soorah|q\\.?\\s?s\\.?|chapter)|(?<![${ARABIC}])[وفبل]{0,2}سور[ةه])`;
 const SURAH_FIRST = new RegExp(`^${SURAH_WORD}`);
@@ -392,7 +394,7 @@ function findNamedReferences(text: string, known: FoundReference[]): FoundRefere
 // "10:30 pm", "10:30:45", "12/05/26, 10:30" and "John 3:16" are not verses of the Quran.
 const A_DATE = `[${DIGITS}]{1,4}[/.-][${DIGITS}]{1,2}[/.-][${DIGITS}]{2,4}`;
 const BEFORE_TIME = new RegExp(`(?:(?<![${DIGITS}])(?:${A_DATE}|(?:19|20)[0-9]{2})[ \\t,\u060C]+(?:at\\s+|pukul\\s+|jam\\s+)?|(?<![a-z])(?:pukul|jam)\\s+|الساعة\\s+)$`, 'i');
-const AFTER_TIME = new RegExp(`^(?::[${DIGITS}]{2}(?![${DIGITS}])|[ \\t,\u060C-]+${A_DATE}|[ \\t]*(?:[ap]\\.?\\s?m(?![a-z])|(?:pagi|petang|malam)(?![a-z])|(?:صباحا|مساء|[صم])(?![${ARABIC}])))`, 'i');
+const AFTER_TIME = new RegExp(`^(?::[${DIGITS}]{2}(?![${DIGITS}])|[ \\t,\u060C-]+${A_DATE}|[ \\t]*(?:[ap]\\.?\\s?m(?![a-z])|(?:pagi|petang|malam)(?![a-z])|(?:صباحا|مساء|[صم])(?![${ARABIC}\u064B-\u0652\u0670])))`, 'i');
 const BIBLE = /(?<![a-z])(?:john|matthew|mark|luke|genesis|exodus|deuteronomy|psalms?|isaiah)\s+$/i;
 function isTime(text: string, start: number, end: number): boolean {
     const [before, after] = [text.slice(Math.max(0, start - 24), start), text.slice(end, end + 24)];
@@ -530,24 +532,35 @@ const A_TAG = `#[${ARABIC}]+(?:_[${ARABIC}]+)?(?![_${ARABIC}])`;
 const GREETING =
     '(?:صباح|مساء)\\s+(?:الخير|النور)|جمع[ةه]\\s+(?:مبارك|طيب)[ةه]|رمضان\\s+(?:كريم|مبارك)|عيد(?:كم)?\\s+(?:سعيد|مبارك)' +
     `|السلام\\s+عليكم(?:\\s+ورحم[ةه]\\s+الله(?:\\s+(?:تعال[ىي]\\s+)?وبركاته)?|(?=[^${ARABIC}]*$))|جزا(?:كم|ك)\\s+الله\\s+(?:كل\\s+)?خيرا?`;
+const AMEN = 'امين(?:\\s+يا\\s*رب(?:\\s+العالمين)?)?';
 const BEFORE_VERSE = new RegExp(
     `^[^${ARABIC}]*(?:اعوذ\\s+بالله\\s+(?:السميع\\s+العليم\\s+)?من\\s+الشيطان\\s+الرجيم|(?:من\\s+)?القران\\s+الكريم|اي[ةه]\\s+الكرسي|${A_SURAH}|${GREETING}|${A_TAG}|(?:نص\\s+)?${A_VERSE}(?:\\s+(?:الكريم|القراني)[ةه])*\\s*[:\uFF1A]` +
         `|${SAID}\\s+(?:(?:الله|ربنا|المول[ىي]|الحق)\\s+)?${PRAISE}(?:[\\s،,]+(?:و?${PRAISE}|في\\s+(?:محكم\\s+)?(?:كتابه|تنزيله|القران)(?:\\s+(?:الكريم|العزيز|الحكيم))?))*)(?![${ARABIC}])`
 );
+// "And God knows best", at the end of a reply. In 3:36 more words come after it.
+const CLOSING = '(?:هذا\\s+)?والله\\s+(?:(?:تعال[ىي]\\s+)?(?:اعل[ىي]\\s+و)?اعلم|ول[ىي]\\s+التوفيق|الموفق)';
 // After a verse also its source with no number of the surah: "(سورة الشرح)", "[الشرح]", "(الآية 6)", "(ص: 45)". A name without
 // "surah" needs a bracket or a dash, because it can also be a word too many.
 const AFTER_VERSE = new RegExp(
-    `(?<![${ARABIC}_])(?:صدق\\s+الله(?:\\s+العلي)?(?:\\s+العظيم)?|(?<!(?:رسول|قوي|مكين|ناصح|مقام|ثم)\\s+)(?:اللهم\\s+)?امين(?:\\s+يا\\s*رب(?:\\s+العالمين)?)?|${GREETING}|${A_TAG}|${A_NAME}\\s+(?=[${DIGITS}])` +
+    `(?<![${ARABIC}_])(?:صدق\\s+الله(?:\\s+العلي)?(?:\\s+العظيم)?|(?<!(?:رسول|قوي|مكين|ناصح|مقام|ثم)\\s+)(?:اللهم\\s+)?${AMEN}|${CLOSING}|${GREETING}|${A_TAG}|${A_NAME}\\s+(?=[${DIGITS}])` +
         `|(?:(?:من\\s+)?${A_SURAH}|[([{${A_SIGN}]\\s*${A_NAME})(?:[\\s،,:]*${A_VERSE}(?:\\s+رقم)?)?` +
         `|[([]\\s*(?:${A_VERSE}(?:\\s+رقم)?|(?:ال)?صفح[ةه]|ص|ج|(?:ال)?جز\u0621(?:\\s+[${ARABIC}]+){0,2}|(?:ال)?قران(?:\\s+(?:ال)?كريم)?))[^${ARABIC}]*$`
 );
+// With a madda, "amen" is never the word "trustworthy" of 81:21: "... a secure place. Amen"
+const AMEN_LAST = new RegExp(`(?<![${ARABIC}_])(?:اللهم\\s+)?${AMEN}[^${ARABIC}]*$`);
 /** The place of the text between these words */
 function betweenFormulas(text: string): Range {
     const { bare, at } = bareLetters(text);
     let start = 0;
     for (let m = bare.match(BEFORE_VERSE); m; m = bare.slice(start).match(BEFORE_VERSE)) start += m[0].length;
     let end = bare.length;
-    for (let m = bare.slice(start).match(AFTER_VERSE); m; m = bare.slice(start, end).match(AFTER_VERSE)) end -= m[0].length;
+    for (;;) {
+        const rest = bare.slice(start, end);
+        const amen = rest.match(AMEN_LAST);
+        const m = amen && text[at[start + amen.index! + amen[0].indexOf('امين')]] === '\u0622' ? amen : rest.match(AFTER_VERSE);
+        if (!m) break;
+        end -= m[0].length;
+    }
     return trimSpan(text, start < bare.length ? at[start] : text.length, end < bare.length ? at[end] : text.length);
 }
 /** Is this nothing but such words? */
@@ -559,6 +572,16 @@ function isFormula(text: string): boolean {
 // The first word of a heading: prayer, dhikr, verse, merit, the last verses, explanation ...
 const HEADING = new RegExp(`^(?:(?:ال)?دعاء|ادعي[ةه]|(?:ال)?اذكار|اي[ةه]|ايات|فضل|خواتيم|اواخر|تفسير|تدبر|رسال[ةه]|وقف[ةه]|فائد[ةه])(?![${ARABIC}])`);
 
+// What an explanation says: "this verse", "it shows", "the meaning"
+const THIS_VERSE = `(?<![${ARABIC}])[وفبل]{0,2}(?:هذه|هذا|هاتان|هاتين|هذان)\\s+(?:ال)?(?:اي[ةه]|ايات|ايتان|ايتين|سور[ةه])(?![${ARABIC}])`;
+const ABOUT = new RegExp(
+    `${THIS_VERSE}|^[وف]?(?:(?:ال)?معن[ىي]|معناها|تفسيرها|يعني|تعني|[تي]بين|[تي]وضح|[تي]دل|[تي]شير|[تي]حث|[تي][ؤو]كد|[تي]علمنا|[تي]ذكرنا|[تي]خبرنا|نتعلم|نستفيد|يستفاد)(?![${ARABIC}])`
+);
+// The words before and after a text that say that it is a verse: "I seek refuge in Allah ...", "the verse:", "(surah al-Tin)",
+// "Allah the Great has spoken the truth"
+const CLAIM_BEFORE = /الشيطان|[:\uFF1A]\s*$/;
+const CLAIM_AFTER = new RegExp(`صدق|[([{\u2013\u2014|-]\\s*(?:من\\s+)?(?:سور[ةه]|(?:ال)?اي[ةه]|${A_NAME})`);
+
 // Where a verse can start in a sentence
 const PART_START = new RegExp(`[:：،؛,;]|(?<![${ARABIC}])${SAID}\\s+${SPEAKER}(?:[\\s،,()]+${AFTER_SPEAKER})*(?![${ARABIC}])`, 'g');
 
@@ -569,8 +592,19 @@ const PART_START = new RegExp(`[:：،؛,;]|(?<![${ARABIC}])${SAID}\\s+${SPEAKER
  */
 function findProse(text: string, isReal: (part: string) => boolean, isClose: (part: string) => boolean): { hidden: Range[]; unchecked: string[] } {
     const refs = findReferences(text);
-    const isVerse = (part: string) => isReal(part) || isClose(part);
-    const others = otherLanguages(text, isVerse);
+    const near = (part: string) => isReal(part) || isClose(part);
+    const isCut = (part: string) => /\.{2}|\u2026/.test(part) && part.split(/\.{2,}|\u2026/).every((p) => /\S\s+\S/.test(p.trim()) && near(p));
+    // Also a verse that is cut with dots, and a verse with "I seek refuge in Allah ..." before it or its source after it
+    const isVerse = (part: string) => {
+        if (near(part)) return true;
+        const { start, end } = betweenFormulas(part);
+        const core = part.slice(start, end);
+        return isCut(core) || (core.length < part.length && /\S\s+\S/.test(core) && near(core)) || (/\S\s+\S/.test(core) && claims(part, start, end));
+    };
+    /** Do the words around it say that this is a verse? Then a reader must see it in red when it is not. */
+    const claims = (part: string, start: number, end: number) =>
+        (CLAIM_BEFORE.test(bareLetters(part.slice(0, start)).bare) || CLAIM_AFTER.test(bareLetters(part.slice(end)).bare)) && !new RegExp(THIS_VERSE).test(bareLetters(part).bare);
+    const others = otherLanguages(text, near);
     // The text without vowel marks and with one alif, the kind of each character, and its place in the text.
     // Kinds: A Arabic letter, L other letter, R reference, n new line, . end of a sentence, 0 number
     let bare = '';
@@ -605,7 +639,7 @@ function findProse(text: string, isReal: (part: string) => boolean, isClose: (pa
     const leftOut = (hidden: Range[], sentences: Range[]) => ({
         hidden: [...others, ...hidden.map(place)],
         unchecked: [...others.map((o) => ({ ...o, text: text.slice(o.start, o.end) })), ...sentences.map((a) => ({ ...place(a), text: source(a) }))]
-            .filter((a) => /\S\s+\S/.test(a.text) && !isFormula(a.text))
+            .filter((a) => /\S\s+\S/.test(a.text) && !isFormula(text.slice(withSign(text, a).start, a.start) + a.text))
             .sort((a, b) => a.start - b.start)
             .map((a) => a.text),
     });
@@ -748,8 +782,11 @@ function findProse(text: string, isReal: (part: string) => boolean, isClose: (pa
         const l = line(a, stop);
         return quotes.some((q) => q.start >= l.start && q.end <= l.end);
     };
-    const inArabic =
-        count('L') * 10 < count('A') && (leadIns.length > 0 || ornate.length > 0 || pieces.some((a) => words(a) > 2 && nextTo(a, /[Ln]/)));
+    // Under a verse in quotation marks: "This verse shows that ...". Under a verse with vowel marks: a sentence with none.
+    const hasVowels = (a: Range) => vowels.slice(a.start, a.end).reduce((x, y) => x + y, 0) > words(a);
+    const voweled = quotes.some((q) => words(q) > 2 && hasVowels(q) && isReal(source(q)));
+    const isProse = (a: Range) => words(a) > 2 && (nextTo(a, /[Ln]/) || ABOUT.test(bare.slice(a.start, a.end)) || (voweled && !hasVowels(a))) && !isVerse(source(a));
+    const inArabic = count('L') * 10 < count('A') && (leadIns.length > 0 || ornate.length > 0 || pieces.some((a) => isProse(a)));
     const hasOwnReference = (q: Range) => {
         return /^[^ALR]*R/.test(kinds.slice(q.end));
     };
@@ -855,6 +892,8 @@ function trimSpan(text: string, start: number, end: number): Range {
     return { start, end };
 }
 
+/** The text from the sign right before it on: "#" makes a word a hashtag, and "[" makes a name the source of a verse. */
+const withSign = (text: string, a: Range): Range => (/[#[({]/.test(text[a.start - 1] ?? '') ? { start: a.start - 1, end: a.end } : a);
 const NUMBER_NEXT = new RegExp(`^[^\\S\\n]+[${DIGITS}]+`);
 /**
  * The quotes to check. A span that is not in the Quran as it stands can still be right: when it has other words before or
@@ -862,11 +901,18 @@ const NUMBER_NEXT = new RegExp(`^[^\\S\\n]+[${DIGITS}]+`);
  */
 function splitSpans(text: string, spans: Range[], isReal: (part: string) => boolean): Range[] {
     const real = (a: Range) => isReal(text.slice(a.start, a.end));
+    const formula = (a: Range) => {
+        const { start, end } = withSign(text, a);
+        return isFormula(text.slice(start, end));
+    };
     const inParts = (a: Range): Range[] | undefined => {
         // With the number after it: "... الرعد ٢٨" is a source, and "... الرعد" can be a word too many.
-        const between = betweenFormulas(text.slice(a.start, a.end) + (text.slice(a.end).match(NUMBER_NEXT)?.[0] ?? ''));
-        const core = { start: a.start + between.start, end: Math.min(a.end, a.start + between.end) };
+        const { start: from } = withSign(text, a);
+        const between = betweenFormulas(text.slice(from, a.end) + (text.slice(a.end).match(NUMBER_NEXT)?.[0] ?? ''));
+        const core = { start: from + between.start, end: Math.min(a.end, from + between.end) };
         if (core.start >= core.end) return [];
+        // Inside the brackets of a verse, "amen" is a word that the verse does not have.
+        if (/^\s*[\uFD3E\uFD3F]/.test(text.slice(a.end)) && /\u0622مين/.test(text.slice(core.end, a.end))) return undefined;
         if (core.end - core.start < a.end - a.start && real(core)) return [core];
         const parts: Range[] = [];
         let start = core.start;
@@ -878,12 +924,12 @@ function splitSpans(text: string, spans: Range[], isReal: (part: string) => bool
         return parts.length > 1 && parts.every((p) => /\S\s+\S/.test(text.slice(p.start, p.end)) && real(p)) ? parts : undefined;
     };
     const quotes = spans.flatMap((a) => {
-        if (isFormula(text.slice(a.start, a.end))) return [];
+        if (formula(a)) return [];
         if (real(a)) return [a];
         const parts = inParts(a);
         if (parts) return parts;
         const lines = lineSpans(text, a);
-        return lines.length > 1 ? lines.flatMap((l) => (real(l) && !isFormula(text.slice(l.start, l.end)) ? [l] : (inParts(l) ?? [l]))) : [a];
+        return lines.length > 1 ? lines.flatMap((l) => (real(l) && !formula(l) ? [l] : (inParts(l) ?? [l]))) : [a];
     });
     return quotes.length > 0 ? quotes : spans;
 }
